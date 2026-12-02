@@ -162,3 +162,5 @@
 - Prevent duplicate concurrent login submissions and improve form busy semantics.
 - Pin build tooling to observed versions; bootstrap a real dependency lockfile in Cloudflare CI. Add security-header regression coverage and backup/recovery runbook.
 - No database migrations, production data writes, credentials or approved design changes.
+
+- Replace temporary lockfile bootstrap with committed Bun lockfile and frozen dependency validation. Pin Wrangler to the previously successful deployment version.

@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/capture-lock.mjs && npm run test && tsc --noEmit && vite build",
+    "build": "npm run check:deps && npm run test && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/auth/*.test.mjs"
+    "test": "node --test tests/auth/*.test.mjs",
+    "check:deps": "bun install --frozen-lockfile && git diff --exit-code -- bun.lock",
+    "audit": "bun audit"
   },
   "dependencies": {
     "react": "19.3.1",
