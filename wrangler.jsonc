@@ -20,7 +20,9 @@
   "vars": {
     "SUPABASE_URL": "https://umxwhyxiosuamcwoukwn.supabase.co",
     "APP_ORIGIN": "https://romantika.4b9fgkmtpy.workers.dev",
-    "AUTH_ENABLED": "true"
+    "AUTH_ENABLED": "true",
+    "RECOVERY_ENABLED": "true",
+    "ACTIVATION_ENABLED": "false"
   },
   "preview_urls": false
 }

@@ -143,3 +143,7 @@
 - Gated account activation using administrator-issued Supabase invite proof, server-verified email and current pending workspace invitation.
 - Dedicated short-lived activation cookie, encrypted credentials, conditional one-time claim and account approval, no automatic workspace membership.
 - Compact bilingual activation steps with password validation, accessible progress, light/dark and reduced motion. Email setup and live test required before enabling.
+
+### 0.9.4.2 — Recovery rollout (2026-12-03)
+- Enable production password recovery after confirmed SMTP delivery and user confirmation of template setup.
+- Keep partner activation disabled. No data migration or account credential change. End-to-end owner reset and sign-in verification pending.
