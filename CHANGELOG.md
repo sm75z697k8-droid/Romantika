@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.6 — Seamless authenticated navigation
+- Keep the app shell and Liquid Bubble Dock mounted during section changes; only section content changes.
+- Revalidate sessions in the background on hash changes, coalescing overlapping requests and throttling recently successful checks to 15 seconds. Recheck on visibility return and block on restored history documents or initial entry.
+- Fail closed on invalid sessions or unavailable verification; provide retry, prevent stale in-flight verification from overriding logout, and bound client session checks to 15 seconds. Server authorization and session policies unchanged.
+
 ## 0.7.5 — Login focus polish
 - Remove the duplicate native input focus rectangle from the login email and password fields. Preserve the existing rounded theme-aware focus ring on the containing field and keyboard focus on buttons.
 - No authentication, credential handling or session changes.

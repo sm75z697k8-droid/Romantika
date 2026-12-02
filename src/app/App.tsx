@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Header } from '../components/Header/Header';
 import { BottomNavigation } from '../components/BottomNavigation/BottomNavigation';
 import { readSection, sections } from './routes';
@@ -6,45 +6,92 @@ import { DesktopSidebar } from '../components/DesktopSidebar/DesktopSidebar';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import './shell.css';
 
+type SessionGate = 'checking' | 'authorized' | 'unavailable';
+const MIN_CHECK_INTERVAL = 15000;
+
 export function App(){
   const login=window.location.pathname==='/login';
   const [active,setActive]=useState(readSection);
-  const [authorized,setAuthorized]=useState(false);
-  const [checking,setChecking]=useState(!login);
+  const [gate,setGate]=useState<SessionGate>('checking');
   const [problem,setProblem]=useState('');
   const [busy,setBusy]=useState(false);
+  const signingOut=useRef(false);
+  const retryCheck=useRef<()=>void>(()=>{});
   useEffect(()=>{
     if(login)return;
-    const controller=new AbortController();let sequence=0;
-    async function verify(){
-      const current=++sequence;setChecking(true);setAuthorized(false);setProblem('');
+    let disposed=false;
+    let pending:AbortController|null=null;
+    let lastVerified=0;
+    async function verify({force=false,block=false}={}){
+      if(disposed||signingOut.current)return;
+      // Keep the shell mounted during normal hash navigation. Initial entry and
+      // restored history documents must still pass a blocking check.
+      if(block){
+        setGate('checking');
+        pending?.abort();
+        pending=null;
+      }
+      if(pending||(!force&&Date.now()-lastVerified<MIN_CHECK_INTERVAL))return;
+      const controller=new AbortController();
+      pending=controller;
+      const timeout=window.setTimeout(()=>controller.abort(),15000);
       try{
         const r=await fetch('/api/auth/session',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
-        if(controller.signal.aborted||current!==sequence)return;
-        if(r.status===401){window.location.replace('/login');return;}
+        if(disposed||signingOut.current||pending!==controller)return;
+        if(r.status===401){setGate('checking');window.location.replace('/login');return;}
         if(!r.ok)throw Error();
-        const data=await r.json();if(current!==sequence||controller.signal.aborted)return;
-        if(data.authenticated!==true){window.location.replace('/login');return;}
-        setAuthorized(true);
-      }catch{if(!controller.signal.aborted&&current===sequence)setProblem('Secure connection unavailable. Reload to try again.');}
-      finally{if(!controller.signal.aborted&&current===sequence)setChecking(false);}
+        const data=await r.json();
+        if(disposed||signingOut.current||pending!==controller)return;
+        if(data.authenticated!==true){setGate('checking');window.location.replace('/login');return;}
+        lastVerified=Date.now();
+        setGate('authorized');
+      }catch{
+        if(!disposed&&!signingOut.current&&pending===controller){
+          lastVerified=0;
+          setProblem('Secure connection unavailable. Try again.');
+          setGate('unavailable');
+        }
+      }finally{
+        window.clearTimeout(timeout);
+        if(pending===controller)pending=null;
+      }
     }
+    retryCheck.current=()=>{void verify({force:true,block:true});};
     const onHash=()=>{setActive(readSection());window.scrollTo(0,0);void verify();};
-    const onVisible=()=>{if(document.visibilityState==='visible')void verify();};
-    const onPage=(event:PageTransitionEvent)=>{if(event.persisted)void verify();};
-    void verify();
-    window.addEventListener('hashchange',onHash);window.addEventListener('pageshow',onPage);document.addEventListener('visibilitychange',onVisible);
-    return ()=>{controller.abort();window.removeEventListener('hashchange',onHash);window.removeEventListener('pageshow',onPage);document.removeEventListener('visibilitychange',onVisible);};
+    const onVisible=()=>{if(document.visibilityState==='visible')void verify({force:true});};
+    const onPage=(event:PageTransitionEvent)=>{if(event.persisted)void verify({force:true,block:true});};
+    void verify({force:true,block:true});
+    window.addEventListener('hashchange',onHash);
+    window.addEventListener('pageshow',onPage);
+    document.addEventListener('visibilitychange',onVisible);
+    return ()=>{
+      disposed=true;pending?.abort();retryCheck.current=()=>{};
+      window.removeEventListener('hashchange',onHash);
+      window.removeEventListener('pageshow',onPage);
+      document.removeEventListener('visibilitychange',onVisible);
+    };
   },[login]);
   const section=sections.find(x=>x.id===active)!;
   useEffect(()=>{document.title=(login?'Sign in':section.label)+' · Romantika';},[login,section.label]);
   async function signOut(){
-    if(busy)return;setBusy(true);setProblem('');
-    try{const r=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error();setAuthorized(false);window.location.replace('/login');}
-    catch{setProblem('Sign-out could not be confirmed. Please try again.');}finally{setBusy(false);}
+    if(signingOut.current)return;
+    signingOut.current=true;setBusy(true);setProblem('');
+    try{
+      const r=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
+      if(!r.ok)throw Error();
+      setGate('checking');window.location.replace('/login');
+    }catch{
+      signingOut.current=false;
+      setProblem('Sign-out could not be confirmed. Please try again.');
+      setBusy(false);
+    }
   }
   if(login)return <LoginScreen/>;
-  if(checking||!authorized)return <main className="preview-stage" aria-live="polite"><h1>{checking?'Opening our space…':'Connection unavailable'}</h1><p>{checking?'Checking your session.':problem}</p>{!checking&&<a href="/login">Return to sign in</a>}</main>;
+  if(gate!=='authorized')return <main className="preview-stage" aria-live="polite">
+    <h1>{gate==='checking'?'Opening our space…':'Connection unavailable'}</h1>
+    <p>{gate==='checking'?'Checking your session.':problem}</p>
+    {gate==='unavailable'&&<div className="session-recovery"><button className="session-signout" onClick={()=>retryCheck.current()}>Try again</button><a href="/login">Return to sign in</a></div>}
+  </main>;
   return <div className="app-shell">
     <Header/><DesktopSidebar active={active}/>
     <main className="preview-stage" id="main-content" aria-labelledby="section-title">

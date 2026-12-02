@@ -19,3 +19,7 @@
   }
   .app-shell > .bottom-nav { display: none; }
 }
+
+.session-recovery { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-top:18px; }
+.session-recovery .session-signout { margin-top:0; }
+.session-recovery a { color:var(--accent); padding-block:12px; }
