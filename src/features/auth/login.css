@@ -1,0 +1,46 @@
+/* Private Entrance · Phase 3.2 design preview */
+.login-page { min-height: 100vh; min-height: 100dvh; }
+.login-page .app-header { position: relative; }
+.login-page .app-header::after { display: none; }
+.login-page .brand-lockup { visibility: hidden; }
+.login-page .header-inner { min-height: 52px; }
+.login-layout { width: 100%; min-width: 0; padding: 0 max(24px,env(safe-area-inset-right,0px)) max(32px,env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px)); }
+.login-editorial { display: none; }
+.login-form-column { max-width: 400px; margin: 0 auto; }
+.login-mobile-brand { text-align:center; margin: 6px 0 30px; }
+.login-mark { margin: 0 auto 2px; width: 48px; height: 44px; background: url('/brand/monogram-light.svg') center / contain no-repeat; }
+:root[data-theme='dark'] .login-mark { background-image:url('/brand/monogram-dark.svg'); }
+@media(prefers-color-scheme:dark) { :root:not([data-theme]) .login-mark { background-image:url('/brand/monogram-dark.svg'); } }
+.login-wordmark { font: 400 49px/1.1 var(--font-signature); color: var(--accent); }
+.login-mobile-brand p { margin:5px 0 0; font-size:11px; letter-spacing:.025em; color:var(--text-muted); }
+.login-intro { margin-bottom: 16px; }
+.login-intro h1 { margin:0; font:italic 500 clamp(32px,8vw,42px)/1.12 var(--font-display); }
+.login-intro p { margin:6px 0 0; font-size:14px; color:var(--text-muted); }
+.login-preview-note { color:var(--text-muted); font-size:12px; line-height:1.5; padding:10px 12px; border:1px solid var(--border); border-radius:12px; margin-bottom:18px; }
+.login-form { display:flex; flex-direction:column; gap:8px; }
+.login-form label { font-size:13px; font-weight:600; }
+.login-field { display:flex; align-items:center; gap:10px; min-height:54px; padding:0 13px; border:1px solid var(--control-border); border-radius:18px; background:var(--surface); color:var(--text-muted); margin-bottom:8px; }
+.login-field > svg { flex:none; }
+.login-field input { flex:1; min-width:0; height:48px; border:0; padding:0; background:transparent; font:400 16px/1.4 var(--font-ui); color:var(--text); outline:none; }
+.login-field input:disabled { opacity:1; -webkit-text-fill-color:var(--text-muted); }
+.login-field input::placeholder { color:var(--text-muted); opacity:1; }
+.login-eye { border:0; background:transparent; min-width:44px; height:44px; display:grid; place-items:center; color:var(--text-muted); cursor:pointer; border-radius:50%; margin-right:-9px; }
+.login-forgot { align-self:flex-end; border:0; background:none; min-height:44px; padding:0; color:var(--accent); font-size:12px; font-weight:600; }
+.login-submit { display:flex; align-items:center; justify-content:center; min-height:50px; position:relative; border:0; border-radius:999px; background:var(--gradient-brand); color:var(--on-brand); font-size:14px; font-weight:600; }
+.login-submit svg { position:absolute; right:18px; }
+.login-submit:disabled { opacity:.72; cursor:not-allowed; }
+.login-invite { display:flex; flex-direction:column; align-items:center; margin-top:18px; font-size:12px; color:var(--text-muted); }
+.login-invite button { background:none; border:0; min-height:44px; color:var(--accent); font-size:13px; font-weight:600; }
+.login-forgot:disabled,.login-invite button:disabled { cursor:not-allowed; }
+.login-footer { display:flex; align-items:center; flex-direction:column; gap:10px; border-top:1px solid var(--border); margin-top:12px; padding-top:16px; font-size:11px; color:var(--text-muted); }
+.login-footer span,.login-footer a { display:flex; align-items:center; gap:6px; }
+.login-footer a { color:var(--accent); min-height:44px; text-decoration:none; }
+@media(min-width:1024px) {
+  .login-layout { max-width:1280px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(36px,7vw,100px); align-items:center; }
+  .login-editorial { display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; min-height:640px; padding:36px; border-radius:36px; background:var(--gradient-brand); color:var(--on-brand); overflow:hidden; text-align:center; }
+  .login-editorial .login-wordmark { color:var(--on-brand); font-size:60px; margin-top:12px; }
+  .login-editorial p { color:var(--on-brand-muted); font-size:12px; margin:10px 0; }
+  .login-editorial-quote { font:italic 500 32px/1.2 var(--font-display); margin-top:70px; }
+  .login-form-column { width:100%; padding-block:24px; }
+  .login-mobile-brand { display:none; }
+}

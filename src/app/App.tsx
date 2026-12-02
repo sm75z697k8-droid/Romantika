@@ -4,13 +4,16 @@ import { BottomNavigation } from '../components/BottomNavigation/BottomNavigatio
 import { readSection, sections } from './routes';
 import { DesktopSidebar } from '../components/DesktopSidebar/DesktopSidebar';
 import './shell.css';
+import { LoginScreen } from '../features/auth/LoginScreen';
 
 export function App(){
   const [active,setActive] = useState(readSection);
+  const [loginPreview,setLoginPreview] = useState(()=>window.location.hash === '#login-preview');
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(()=>{
     function onHashChange(){
       setActive(readSection());
+      setLoginPreview(window.location.hash === '#login-preview');
       window.scrollTo(0,0);
     }
     window.addEventListener('hashchange',onHashChange);
@@ -18,8 +21,9 @@ export function App(){
   },[]);
   const section = sections.find(item=>item.id===active)!;
   useEffect(()=>{
-    document.title = section.label + ' · Romantika';
-  },[section.label]);
+    document.title = (loginPreview ? 'Login preview' : section.label) + ' · Romantika';
+  },[section.label,loginPreview]);
+  if(loginPreview) return <LoginScreen/>;
   return (
     <div className="app-shell">
       <Header/>

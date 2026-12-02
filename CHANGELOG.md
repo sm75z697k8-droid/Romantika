@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 — Phase 3.2 Private Entrance preview
+- Responsive standalone login design at #login-preview; no credentials collected and no fake authentication. Existing shell remains accessible only as a public design preview.
+- Server-only Supabase password grant verifier and five mock contract tests; tests run before the existing build.
+- Provider configuration checklist. Live authentication, session store, protected routes and recovery remain blocked until provider setup and security integration.
+
 ## 0.5.0 — Phase 2.3 Desktop Sidebar
 - Responsive application shell switches to a sticky, rounded desktop sidebar at 1024px and above; mobile and tablet retain the approved Liquid Bubble Dock.
 - Shared five-section routes, accessible active links, theme-specific translucent selection, and signature monogram footer.
