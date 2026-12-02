@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 — Liquid Bubble Dock
+- Full-height translucent bubble encloses selected icon and label, with no outline and a softened highlight.
+- Direction-aware stretch, glide and settle using a 420ms CSS position transition and Web Animations API deformation; rapid taps retarget position, unsupported browsers retain a CSS slide, reduced motion disables both effects.
+- Thinner inactive icons, subtle selected icon enlargement, semibold selected label.
+- Preserve 66px minimum dock height, fully rounded silhouette, safe areas, header, routes and theme settings.
+
 ## 0.4.2 — Rounded Bubble Dock
 - Fully pill-shaped dock with a 66px minimum overall height.
 - Replace underline with a translucent 46×31px oval gradient bubble behind the active icon; adapt colours to light and dark themes.
