@@ -14,7 +14,7 @@ export function createIdentityProvider({projectUrl,publishableKey,fetchImpl=(...
       if(!r.ok)throw new AuthFailure('unavailable');
       const user=await r.json();
       if(typeof user?.id!=='string'||!user.id||user.is_anonymous===true||typeof user.email_confirmed_at!=='string'||!Number.isFinite(Date.parse(user.email_confirmed_at)))return null;
-      return {subject:user.id};
+      return {subject:user.id,...(typeof user.email==='string'&&user.email?{email:user.email}:{} )};
     },
     async revokeProvider(token){
       const r=await call('/auth/v1/logout?scope=local',token,'POST');

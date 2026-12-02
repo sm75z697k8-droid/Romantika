@@ -7,6 +7,8 @@ import {createProfileHandler,createProfileStore} from './profile/handler.mjs';
 
 import {createWorkspaceHandler,createWorkspaceStore} from './workspace/handler.mjs';
 
+import {createInvitationHandler,createInvitationStore} from './invitation/handler.mjs';
+
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
 const redirect=(path)=>new Response(null,{status:303,headers:{...headers,location:path}});
@@ -47,6 +49,7 @@ export function createWorker({resolveServices=services}={}){
         if(!svc)return json({error:'unavailable'},503);
         if(path==='/api/profile')return createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/workspace')return createWorkspaceHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createWorkspaceStore(env.AUTH_DB)})(request);
+        if(path==='/api/invitation'||path.startsWith('/api/invitation/'))return createInvitationHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createInvitationStore(env.AUTH_DB),rateStore:svc.store})(request);
         return createAuthHandler({enabled:true,origin:env.APP_ORIGIN,...svc})(request);
       }
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 — Better, Together
+- Compact invitation envelope, verified-recipient email, actual expiry, single-use hashed token, native sharing/copy, replacement and revocation with confirmation. Manage later through More.
+- Conditional acceptance by an already approved, email-confirmed account; atomic membership and progress via D1 trigger. No change to allowlist or account provisioning. Partner activation and two-account testing remain pending.
+
 ## 0.8.2 — A Future for Two final polish
 - Compact saved-profile monogram and visibly unoccupied partner slot, with a one-time connection entrance. Unified milestone timeline, localized civil-date formatting and native date controls.
 - Lift unsaved workspace draft into the persistent onboarding shell to preserve selections on previous-chapter navigation. Direction-aware motion, stable saving feedback, focus visibility and reduced-motion support.

@@ -4,6 +4,8 @@ import {Header} from '../../components/Header/Header';
 import './profile.css';
 import {WorkspaceChapter,type Workspace,type WorkspaceDraft} from '../workspace/WorkspaceChapter';
 
+import {InvitationChapter} from '../invitation/InvitationChapter';
+
 export type Locale='en'|'ms';
 export type Profile={displayName:string;locale:Locale;completedChapters:number};
 export function isProfile(value:unknown):value is Profile{
@@ -15,7 +17,7 @@ const copy={
  en:{chapter:'THE FIRST CHAPTER',heading:'It begins',accent:'with you.',intro:'Every future starts with a little introduction.',identity:'YOUR IDENTITY',yourName:'Your name',monogram:'Your personal monogram',label:'What should we call you?',placeholder:'Your preferred name',language:'Preferred language',begin:'Begin our journey',saving:'Saving…',privacy:'Private by design. Personal by nature.',invalid:'Enter a name between 1 and 60 characters.',failed:'We couldn’t save your profile. Please try again.',edit:'Edit your profile.',save:'Save changes',back:'Back',next:'A future',nextAccent:'for two.',saved:'Your profile is saved. The shared-space chapter is next, and is not available yet.',continue:'Continue to Romantika',signout:'Sign out',progress:'Onboarding progress'},
  ms:{chapter:'BAB PERTAMA',heading:'Bermula',accent:'denganmu.',intro:'Setiap masa depan bermula dengan sebuah perkenalan.',identity:'IDENTITI ANDA',yourName:'Nama anda',monogram:'Monogram peribadi anda',label:'Apakah nama panggilan anda?',placeholder:'Nama panggilan anda',language:'Bahasa pilihan',begin:'Mulakan perjalanan',saving:'Menyimpan…',privacy:'Privasi dan peribadi untuk anda.',invalid:'Masukkan nama antara 1 hingga 60 aksara.',failed:'Profil tidak dapat disimpan. Sila cuba lagi.',edit:'Edit profil anda.',save:'Simpan perubahan',back:'Kembali',next:'Masa depan',nextAccent:'untuk berdua.',saved:'Profil anda telah disimpan. Bab ruang bersama akan datang dan belum tersedia.',continue:'Teruskan ke Romantika',signout:'Log keluar',progress:'Kemajuan persediaan'}
 };
-export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,signingOut,signOutError,workspaceMode,workspaceEditing,workspace,onWorkspaceSaved,onWorkspaceBack}:{initial:Profile|null;editing:boolean;onSaved:(profile:Profile)=>void;onFinish:()=>void;onSignOut:()=>void;signingOut:boolean;signOutError:string;workspaceMode:boolean;workspaceEditing:boolean;workspace:Workspace|null;onWorkspaceSaved:(workspace:Workspace)=>void;onWorkspaceBack:()=>void}){
+export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,signingOut,signOutError,workspaceMode,workspaceEditing,workspace,onWorkspaceSaved,onWorkspaceBack,invitationMode,joining,inviteToken,onInvitationFinish,onInvitationCancel}:{initial:Profile|null;editing:boolean;onSaved:(profile:Profile)=>void;onFinish:()=>void;onSignOut:()=>void;signingOut:boolean;signOutError:string;workspaceMode:boolean;workspaceEditing:boolean;workspace:Workspace|null;onWorkspaceSaved:(workspace:Workspace)=>void;onWorkspaceBack:()=>void;invitationMode:boolean;joining:boolean;inviteToken:string;onInvitationFinish:()=>void;onInvitationCancel:()=>void}){
  const [name,setName]=useState(initial?.displayName??'');
  const [locale,setLocale]=useState<Locale>(initial?.locale??'en');
  const [saving,setSaving]=useState(false);
@@ -31,7 +33,7 @@ export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,si
  const lang=copy[locale],trimmed=name.trim();
  const initialLetter=Array.from(trimmed)[0]?.toLocaleUpperCase(locale)??'';
  const completed=initial?.completedChapters??0;
- const currentChapter=workspaceMode?(completed>=2&&!workspaceEditing?3:2):1;
+ const currentChapter=invitationMode?3:workspaceMode?(completed>=2&&!workspaceEditing?3:2):1;
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  function choose(next:Locale){setLocale(next);setError('');}
  function languageKeys(e:KeyboardEvent<HTMLDivElement>){
@@ -63,7 +65,7 @@ export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,si
        <div className="chapter-counter"><span>{lang.chapter}</span><span>{String(currentChapter).padStart(2,'0')} — 03</span></div>
        <div className="chapter-track" aria-hidden="true">{[1,2,3].map(n=><span key={n} className={n<=completed?'done':n===currentChapter?'current':''}/>)}</div>
      </div>
-     {workspaceMode?<WorkspaceChapter displayName={initial?.displayName??''} draft={draft} onDraftChange={setDraft} locale={locale} editing={workspaceEditing} signingOut={signingOut} onSaving={setWorkspaceSaving} onSaved={onWorkspaceSaved} onFinish={onFinish} onBack={onWorkspaceBack}/>:<form className={"chapter-content chapter-arrive"+(backward?" chapter-return":"")} onSubmit={save} noValidate>
+     {invitationMode?<InvitationChapter locale={locale} displayName={initial?.displayName??''} joining={joining} token={inviteToken} signingOut={signingOut} onSaving={setWorkspaceSaving} onFinish={onInvitationFinish} onCancel={onInvitationCancel}/>:workspaceMode?<WorkspaceChapter displayName={initial?.displayName??''} draft={draft} onDraftChange={setDraft} locale={locale} editing={workspaceEditing} signingOut={signingOut} onSaving={setWorkspaceSaving} onSaved={onWorkspaceSaved} onFinish={onFinish} onBack={onWorkspaceBack}/>:<form className={"chapter-content chapter-arrive"+(backward?" chapter-return":"")} onSubmit={save} noValidate>
        <div className="chapter-intro"><h1 id="chapter-title" ref={profileHeading} tabIndex={-1}>{editing?lang.edit:<>{lang.heading}<br/><em>{lang.accent}</em></>}</h1><p>{lang.intro}</p></div>
        <div className="chapter-identity">
          <div className="chapter-identity-top">

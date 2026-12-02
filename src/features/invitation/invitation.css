@@ -1,0 +1,32 @@
+.invitation-chapter{gap:18px}
+.invitation-form{display:flex;flex-direction:column;gap:18px}
+.invitation-card{border-radius:24px;background:linear-gradient(135deg,#F3E4E5,#E9DFEF);padding:15px}
+:root[data-theme='dark'] .invitation-card{background:linear-gradient(135deg,#40202F,#342139)}
+.invitation-card-top{display:flex;align-items:center;gap:12px}
+.invitation-card-top>div{min-width:0;display:flex;flex-direction:column;gap:4px}
+.invitation-envelope{width:106px;height:auto;flex:none}
+.invitation-letter{animation:invite-letter .5s var(--ease-standard) both;transform-origin:center}
+.invitation-card small{font-size:10px;color:var(--text-muted);letter-spacing:.09em}
+.invitation-card strong{font-size:19px;font-weight:600;color:var(--accent)}
+.invitation-card p,.invitation-muted{font-size:12px;line-height:1.55;color:var(--text-muted);margin:0;overflow-wrap:anywhere}
+.invitation-card-foot{display:flex;align-items:center;gap:7px;border-top:1px solid var(--border);margin-top:10px;padding-top:12px;font-size:12px;color:var(--text-muted)}
+.invitation-security,.invitation-state,.invitation-confirm{background:var(--surface);border-radius:20px;padding:14px}
+.invitation-security>div{display:flex;align-items:flex-start;gap:12px}
+.invitation-security>div+div{border-top:1px solid var(--border);margin-top:12px;padding-top:12px}
+.invitation-security svg,.invitation-state>svg{color:var(--accent);flex:none}
+.invitation-security span{display:flex;flex-direction:column;gap:4px}
+.invitation-security strong{font-size:13px;font-weight:600}
+.invitation-security small,.invitation-state p,.invitation-state small{font-size:12px;line-height:1.5;color:var(--text-muted);overflow-wrap:anywhere;margin:4px 0}
+.invitation-state{display:flex;gap:12px;align-items:flex-start}
+.invitation-state>div{min-width:0;flex:1}
+.invitation-state h2{font-size:17px;margin:0 0 5px}
+.invitation-tools,.invitation-confirm>div{display:flex;flex-wrap:wrap;gap:8px}
+.invitation-tools button,.invitation-confirm button{flex:1;min-height:44px;border:1px solid var(--control-border);background:transparent;border-radius:999px;color:var(--accent);font:inherit;font-size:12px;padding:8px;display:flex;justify-content:center;align-items:center;gap:6px;cursor:pointer}
+.invitation-confirm p{font-size:13px;margin:0 0 12px}
+.invitation-link{min-width:0;width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text)}
+.invitation-connected{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:20px;border-radius:24px;background:var(--surface);color:var(--accent)}
+.invitation-connected>span{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--gradient-brand);color:var(--on-brand);font:italic 500 34px var(--font-display)}
+.invitation-connected p{flex-basis:100%;text-align:center;overflow-wrap:anywhere;font-size:13px}
+@keyframes invite-letter{from{transform:translateY(10px);opacity:.5}to{transform:none;opacity:1}}
+@media(max-width:340px){.invitation-envelope{width:80px}.invitation-card strong{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.invitation-letter{animation:none}}

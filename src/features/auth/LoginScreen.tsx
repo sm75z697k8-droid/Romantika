@@ -23,7 +23,7 @@ export function LoginScreen() {
     setBusy(true);setMessage('');
     try{
       const r=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});
-      if(r.ok){setPassword('');window.location.replace('/app');return;}
+      if(r.ok){setPassword('');window.location.replace('/app'+(/^#invite=[0-9a-f]{64}$/.test(window.location.hash)?window.location.hash:''));return;}
       let reference='';
       if(r.status>=500){try{const data=await r.json();if(typeof data.reference==='string'&&/^AUTH-[A-Z]+$/.test(data.reference))reference=' ('+data.reference+')';}catch{/* generic failure */}}
       setMessage(r.status===429?'Too many attempts. Try again later.':r.status===401?'Unable to sign in. Check your email and password.':'Sign-in is unavailable. Please try again.'+reference);
@@ -52,7 +52,7 @@ export function LoginScreen() {
           <div className="login-intro">
             <p className="login-eyebrow">Our private space</p>
             <h1 id="login-title">Welcome back, love.</h1>
-            <p className="login-subtitle">Your next chapter awaits.</p>
+            <p className="login-subtitle">{/^#invite=[0-9a-f]{64}$/.test(window.location.hash)?"Sign in with your approved account to accept your invitation.":"Your next chapter awaits."}</p>
           </div>
           {(!ready||message)&&<div className="login-preview-note" role={message?"alert":"status"} id="login-preview-note">
             <Info size={16} strokeWidth={1.7} aria-hidden="true"/>

@@ -58,7 +58,7 @@ export function createSessions({store,vault,verifyIdentity,now=()=>Math.floor(Da
       if(checkedAt>=row.expires_at||checkedAt>=row.idle_expires_at)return null;
       // Conditional touch rechecks revocation and allowlist after the provider call.
       if(!(await store.touch(hash,checkedAt,Math.min(row.expires_at,checkedAt+1800))))return null;
-      return {subject:row.subject};
+      return {subject:row.subject,...(typeof identity.email==='string'&&identity.email?{email:identity.email}:{})};
     },
     async logout(id) { if(id&&/^[0-9a-f]{64}$/.test(id))await store.revoke(await digest(id),now()); }
   };
