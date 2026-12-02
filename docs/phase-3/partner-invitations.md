@@ -12,3 +12,5 @@ Workspace reads return only the other enabled member's display name for the auth
 
 ## V0.9.3.1 — Our Little World
 More replaces placeholder settings with a responsive, member-scoped identity and functional settings groups. Read-only milestones remain visible to partners; only the owner can modify dates or manage an unconnected invitation. Synchronization uses existing secure profile checks. The timestamp advances only for applied server snapshots. Sign-out confirmation uses a native modal dialog, with explicit confirmation and no dismissal during the request. Package version uses valid SemVer 0.9.3+patch.1 and the build derives display V0.9.3.1. No migrations, account provisioning, or production data changes.
+
+V0.9.4.2 adds gated separate account activation; existing workspace invitation and acceptance remain unchanged. See account-activation.md.

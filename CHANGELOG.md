@@ -138,3 +138,8 @@
 ## 0.9.4.1 — A Way Back
 - Password recovery request/reset UI, provider recovery proof and server-side cooldown; disabled until SMTP and recovery template are configured.
 - Additive D1 password reset fence and conditional login issuance prevent stale password login during reset; revoke old app sessions before update. No existing records changed.
+
+## 0.9.4.2 — An Invitation for Two
+- Gated account activation using administrator-issued Supabase invite proof, server-verified email and current pending workspace invitation.
+- Dedicated short-lived activation cookie, encrypted credentials, conditional one-time claim and account approval, no automatic workspace membership.
+- Compact bilingual activation steps with password validation, accessible progress, light/dark and reduced motion. Email setup and live test required before enabling.

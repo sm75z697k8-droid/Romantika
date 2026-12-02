@@ -6,6 +6,13 @@ export function createRecoveryProvider({projectUrl,publishableKey,fetchImpl=(...
  }
  return {
   async request(email,origin){const r=await call('/auth/v1/recover?redirect_to='+encodeURIComponent(origin+'/recover'),{email});return r.ok;},
+  async verifyInvite(hash){
+   const r=await call('/auth/v1/verify',{type:'invite',token_hash:hash});
+   if([400,401,403,422].includes(r.status))return null;if(!r.ok)throw Error('Activation unavailable');
+   const data=await r.json();
+   if(typeof data.access_token!=='string'||!data.access_token||typeof data.user?.id!=='string'||!data.user.id||data.user.is_anonymous===true||!Number.isFinite(Date.parse(data.user.email_confirmed_at)))return null;
+   return {subject:data.user.id,accessToken:data.access_token};
+  },
   async verify(hash){
    const r=await call('/auth/v1/verify',{type:'recovery',token_hash:hash});
    if([400,401,403,422].includes(r.status))return null;if(!r.ok)throw Error('Recovery unavailable');

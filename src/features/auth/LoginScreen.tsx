@@ -78,7 +78,7 @@ export function LoginScreen() {
             <button className="login-submit" type="submit" disabled={!ready||busy}><span>{busy?"Signing in…":recovery?"Sign in again":"Sign in"}</span><span className="login-submit-arrow" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.65}/></span></button>
           </form>
           <div className="login-invite"><span>Received an invitation?</span><button type="button" aria-expanded={activationHelp} aria-controls="activation-help" onClick={()=>setActivationHelp(v=>!v)}>Account activation help</button></div>
-          {activationHelp&&<div className="login-preview-note" id="activation-help"><Info size={16} aria-hidden="true"/><span>Romantika is invitation-only. Ask the workspace owner to arrange your verified account and send you a private invitation link. Once approved, sign in with your own credentials. Never share your password.</span></div>}
+          {activationHelp&&<div className="login-preview-note" id="activation-help"><Info size={16} aria-hidden="true"/><span>Romantika is invitation-only. Ask the workspace owner to arrange your account invitation email. Open that email to activate your own account, then sign in and accept the separate workspace invitation. Never share your password. <a href="/activate">Account activation information</a></span></div>}
           <footer className="login-footer"><span><Heart size={14} strokeWidth={1.5} aria-hidden="true"/> A private space for two.</span></footer>
         </section>
       </main>

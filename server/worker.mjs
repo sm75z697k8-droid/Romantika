@@ -2,6 +2,8 @@ import {createPasswordVerifier,createRefreshVerifier} from './auth/provider.mjs'
 import {createIdentityProvider} from './auth/identity.mjs';
 import {createD1Store} from './auth/d1-store.mjs';
 import {createVault,createSessions,readCookie,clearCookie,digest} from './auth/session.mjs';
+import {createActivationHandler} from './auth/activation-handler.mjs';
+import {createActivationStore} from './auth/activation-store.mjs';
 import {createRecoveryHandler} from './auth/recovery-handler.mjs';
 import {createRecoveryProvider} from './auth/recovery-provider.mjs';
 import {createAuthHandler} from './auth/handler.mjs';
@@ -32,7 +34,7 @@ async function services(env){
       try{const creds=await vault.open(row.encrypted_credentials,hash+':'+row.subject);await provider.revokeProvider(creds.accessToken);}catch{/* local session already revoked */}
     }
   };
-  return {sessions,store,verifyPassword,recoveryProvider:createRecoveryProvider(config),verifyIdentity:provider.verifyIdentity};
+  return {sessions,store,vault,verifyPassword,recoveryProvider:createRecoveryProvider(config),verifyIdentity:provider.verifyIdentity};
 }
 export function createWorker({resolveServices=services}={}){
   return {async fetch(request,env){
@@ -49,6 +51,7 @@ export function createWorker({resolveServices=services}={}){
       if(path.startsWith('/api/')){
         const svc=await resolveServices(env);
         if(!svc)return json({error:'unavailable'},503);
+        if(path.startsWith('/api/activation/'))return createActivationHandler({enabled:env.ACTIVATION_ENABLED==='true',origin:env.APP_ORIGIN,store:createActivationStore(env.AUTH_DB),rateStore:svc.store,vault:svc.vault,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path.startsWith('/api/recovery/'))return createRecoveryHandler({enabled:env.RECOVERY_ENABLED==='true',origin:env.APP_ORIGIN,store:svc.store,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path==='/api/profile')return createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/workspace')return createWorkspaceHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createWorkspaceStore(env.AUTH_DB)})(request);
@@ -56,7 +59,7 @@ export function createWorker({resolveServices=services}={}){
         return createAuthHandler({enabled:true,origin:env.APP_ORIGIN,...svc})(request);
       }
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
-      if(path!=='/login'&&path!=='/recover'){
+      if(path!=='/login'&&path!=='/recover'&&path!=='/activate'){
         const svc=await resolveServices(env);
         const identity=svc?await svc.sessions.authenticate(readCookie(request)):null;
         if(!identity)return redirect(readCookie(request)?'/login?session=ended':'/login');
