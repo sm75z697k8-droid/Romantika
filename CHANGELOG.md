@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2 — A Future for Two final polish
+- Compact saved-profile monogram and visibly unoccupied partner slot, with a one-time connection entrance. Unified milestone timeline, localized civil-date formatting and native date controls.
+- Lift unsaved workspace draft into the persistent onboarding shell to preserve selections on previous-chapter navigation. Direction-aware motion, stable saving feedback, focus visibility and reduced-motion support.
+- Existing workspace endpoints, database schema, authorization and Chapter 01 visual styling retained. Partner invitation remains pending.
+
 ## 0.8.1 — A Future for Two
 - Create one authenticated workspace per owner with atomic membership and saved Chapter 02 progress. Optional civil-calendar dates use Malaysia timezone and validation. Persist and edit via More; authorization is server-side, no client-provided owner or membership IDs.
 - Extend the existing onboarding shell with Chapter 02 and an honest Chapter 03 pending screen. Preserve Chapter 01 and navigation. Partner invitations, join flow and shared financial data remain pending.

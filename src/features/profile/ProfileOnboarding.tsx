@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type FormEvent,type KeyboardEvent} from 'react
 import {ArrowRight,LockKeyhole,UserRound,ArrowLeft} from 'lucide-react';
 import {Header} from '../../components/Header/Header';
 import './profile.css';
-import {WorkspaceChapter,type Workspace} from '../workspace/WorkspaceChapter';
+import {WorkspaceChapter,type Workspace,type WorkspaceDraft} from '../workspace/WorkspaceChapter';
 
 export type Locale='en'|'ms';
 export type Profile={displayName:string;locale:Locale;completedChapters:number};
@@ -21,6 +21,11 @@ export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,si
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
  const [workspaceSaving,setWorkspaceSaving]=useState(false);
+ const [draft,setDraft]=useState<WorkspaceDraft>(()=>({anniversary:workspace?.anniversary??'',weddingDate:workspace?.weddingDate??''}));
+ const previousMode=useRef(workspaceMode);
+ const [backward,setBackward]=useState(false);
+ const profileHeading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{if(previousMode.current!==workspaceMode){setBackward(!workspaceMode);previousMode.current=workspaceMode;if(!workspaceMode)profileHeading.current?.focus({preventScroll:true});}},[workspaceMode]);
  const locked=useRef(false);
  const alive=useRef(true);
  const lang=copy[locale],trimmed=name.trim();
@@ -58,8 +63,8 @@ export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,si
        <div className="chapter-counter"><span>{lang.chapter}</span><span>{String(currentChapter).padStart(2,'0')} — 03</span></div>
        <div className="chapter-track" aria-hidden="true">{[1,2,3].map(n=><span key={n} className={n<=completed?'done':n===currentChapter?'current':''}/>)}</div>
      </div>
-     {workspaceMode?<WorkspaceChapter initial={workspace} locale={locale} editing={workspaceEditing} signingOut={signingOut} onSaving={setWorkspaceSaving} onSaved={onWorkspaceSaved} onFinish={onFinish} onBack={onWorkspaceBack}/>:<form className="chapter-content chapter-arrive" onSubmit={save} noValidate>
-       <div className="chapter-intro"><h1 id="chapter-title">{editing?lang.edit:<>{lang.heading}<br/><em>{lang.accent}</em></>}</h1><p>{lang.intro}</p></div>
+     {workspaceMode?<WorkspaceChapter displayName={initial?.displayName??''} draft={draft} onDraftChange={setDraft} locale={locale} editing={workspaceEditing} signingOut={signingOut} onSaving={setWorkspaceSaving} onSaved={onWorkspaceSaved} onFinish={onFinish} onBack={onWorkspaceBack}/>:<form className={"chapter-content chapter-arrive"+(backward?" chapter-return":"")} onSubmit={save} noValidate>
+       <div className="chapter-intro"><h1 id="chapter-title" ref={profileHeading} tabIndex={-1}>{editing?lang.edit:<>{lang.heading}<br/><em>{lang.accent}</em></>}</h1><p>{lang.intro}</p></div>
        <div className="chapter-identity">
          <div className="chapter-identity-top">
            <div className="chapter-monogram" aria-hidden="true"><span key={initialLetter} className="chapter-initial">{initialLetter||<UserRound size={27} strokeWidth={1.4}/>}</span></div>
