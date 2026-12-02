@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — Rounded Bubble Dock
+- Fully pill-shaped dock with a 66px minimum overall height.
+- Replace underline with a translucent 46×31px oval gradient bubble behind the active icon; adapt colours to light and dark themes.
+- Gentle 360ms spring-like sliding motion, subtle active icon lift and scale, and stronger selected label.
+- Retain accessible touch targets, safe-area positioning, reduced-motion support, routes and approved header.
+
 ## 0.4.1 — Signature Dock
 - Slim 64px floating navigation, 28px radius, softer theme-specific surfaces, borders and shadows.
 - Replace the active icon capsule with a sliding 15×3px gradient underline. Dark mode uses a brighter rose-to-lavender indicator for contrast.
