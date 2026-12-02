@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 — Signature Entrance
+- One Parisienne wordmark, white in Midnight and maroon in Pearl; subtle brand-colour ambience without decorative duplication.
+- Clearer editorial hierarchy, compact mobile spacing, rounded tonal fields, quieter but explicit preview notice and streamlined invitation/footer layout.
+- Refined desktop gradient panel, safe-area spacing and reduced-motion-aware entrance transition.
+- All credential, recovery and activation controls remain disabled; password visibility affordance is disabled in preview too. No authentication endpoints, provider code, session logic or existing app shell changed.
+
 ## 0.6.0 — Phase 3.2 Private Entrance preview
 - Responsive standalone login design at #login-preview; no credentials collected and no fake authentication. Existing shell remains accessible only as a public design preview.
 - Server-only Supabase password grant verifier and five mock contract tests; tests run before the existing build.
