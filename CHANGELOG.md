@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2 — Signature Entrance Final Polish
+- Pill-shaped tonal fields, lighter icons, softer disabled-only borders, 16px input text and retained focus outlines.
+- Glass arrow accent on the gradient action, enabled-only press feedback, and login-scoped bubble theme selector.
+- Tighter vertical rhythm and staggered entrance with focus/reduced-motion overrides.
+- Preserve logo, heading, preview warning, return link, desktop layout, server authentication code and all disabled credential controls.
+
 ## 0.6.1 — Signature Entrance
 - One Parisienne wordmark, white in Midnight and maroon in Pearl; subtle brand-colour ambience without decorative duplication.
 - Clearer editorial hierarchy, compact mobile spacing, rounded tonal fields, quieter but explicit preview notice and streamlined invitation/footer layout.
