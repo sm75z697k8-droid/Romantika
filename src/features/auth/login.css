@@ -142,3 +142,21 @@
 .secure-recovery-main footer{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--text-muted);font-size:11px;margin-top:8px}
 @keyframes secure-check{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media(prefers-reduced-motion:reduce){.secure-recovery-progress span{animation:none;margin:auto}}
+
+/* Refined Beginnings — shared auth only; keep 44px controls and 16px input text. */
+.login-page .login-submit { text-align:center; line-height:1.35; padding-block:12px; }
+.login-page .login-submit:disabled { background:var(--surface-soft); color:var(--text-muted); box-shadow:none; opacity:1; border:1px solid var(--border); }
+.login-page .login-submit:disabled .login-submit-arrow { background:var(--surface); box-shadow:none; }
+.login-page :is(button,a):focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
+.login-page .login-field { scroll-margin-block:20px; }
+@media(max-width:1023px) {
+ .login-page .header-inner { min-height:48px; padding-block:2px; }
+ .login-page .login-mobile-brand { margin:2px 0 clamp(14px,2.2svh,22px); }
+ .login-page .login-wordmark { font-size:clamp(43px,11.5vw,55px); }
+ .login-page .login-layout { padding-bottom:max(20px,env(safe-area-inset-bottom,0px)); }
+}
+@media(max-width:1023px) and (max-height:740px) {
+ .login-page .login-mobile-brand { margin-bottom:12px; }
+ .login-page .login-wordmark { font-size:clamp(39px,10vw,48px); }
+ .login-page .login-footer { padding-top:10px; }
+}

@@ -151,3 +151,8 @@
 ### 0.9.4.2 — Partner activation rollout (2026-12-03)
 - Verified completed owner recovery and subsequent authenticated session; existing workspace records unchanged.
 - Enable partner account activation after owner approval and confirmation of pending invitation. Preserve recovery and all existing bindings. No database migration or account provisioning. End-to-end partner onboarding verification pending.
+
+### V0.9.5.1 — Refined Beginnings (2026-12-03)
+- Distinguish missing, malformed and unverified activation links; show progress only for eligible stages. No verification or workspace membership is implied by URL syntax.
+- Compact mobile authentication spacing, clear disabled actions, independent password visibility, accessible stage focus and reduced-motion transitions. Preserve desktop editorial layout and brand tokens.
+- No backend, migration, email, invitation or account changes. Add activation fragment classification regression tests. Real iPhone rendering and partner onboarding remain pending.

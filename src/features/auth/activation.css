@@ -1,1 +1,10 @@
 .activation-progress{display:flex;flex-direction:column;gap:8px;margin:0 0 18px;color:var(--text-muted);font-size:10px;letter-spacing:.12em;font-weight:600}.activation-progress>div:first-child{display:flex;justify-content:space-between}.activation-progress>div+div{display:flex;gap:5px}.activation-progress>div+div span{flex:1;height:3px;border-radius:999px;background:var(--border);transition:background var(--duration-normal)}.activation-progress>div+div .active{background:linear-gradient(90deg,#A65975,#9872C1)}.activation-identity{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:14px;color:var(--accent)}.activation-identity>.recovery-emblem{flex:none;width:42px;height:42px;border-radius:50%}.activation-identity>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}.activation-identity small{font-size:10px;letter-spacing:.1em;color:var(--text-muted)}.activation-identity strong{font-size:13px;color:var(--text)}.activation-identity>div>span,.activation-expiry{font-size:11px;color:var(--text-muted);margin:0}.activation-result{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px;font-size:12px}.activation-result span{display:flex;align-items:center;gap:9px;color:var(--text-muted)}.activation-result span:first-child{color:var(--success)}@media(prefers-reduced-motion:reduce){.activation-progress span{transition:none!important}}
+
+/* Contextual invitation panel and legible progress labels. */
+.activation-progress { margin-bottom:14px; font-size:11px; letter-spacing:.04em; }
+.activation-progress > div:first-child { gap:8px; flex-wrap:wrap; }
+.activation-progress > div:first-child > span:last-child { color:var(--accent); }
+.activation-identity { padding:12px 14px; border-radius:16px; }
+.activation-identity > svg { flex:none; }
+.activation-identity strong { font-size:13px; line-height:1.4; }
+.activation-identity > div > span { font-size:12px; line-height:1.5; }

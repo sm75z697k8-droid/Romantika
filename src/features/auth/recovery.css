@@ -1,1 +1,19 @@
 .recovery-entry{display:flex;align-items:center;text-decoration:none}.recovery-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.recovery-top a,.recovery-top button,.recovery-link{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:12px;font-weight:600;color:var(--accent);background:none;border:0;text-decoration:none;cursor:pointer}.recovery-top button{min-width:44px;justify-content:center;border-radius:999px;background:var(--surface-soft)}.recovery-content{display:flex;flex-direction:column;gap:13px;animation:recovery-enter .24s var(--ease-standard) both}.recovery-emblem{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--surface-soft);color:var(--accent)}.recovery-content h1{font:italic 500 clamp(38px,9vw,48px)/1.02 var(--font-display);margin:0}.recovery-content h1 em{color:var(--accent);font-style:inherit}.recovery-content .login-eyebrow,.recovery-content .login-subtitle,.recovery-content .login-preview-note{margin:0}.recovery-content .login-form{margin-top:6px}.recovery-requirements{display:flex;flex-direction:column;gap:5px;color:var(--text-muted);font-size:12px}.recovery-requirements span{display:flex;align-items:center;gap:7px}.recovery-requirements span[data-valid=true]{color:var(--success)}.recovery-link{justify-content:center}.recovery-link:disabled{color:var(--text-muted);cursor:default}.recovery-error{color:var(--danger);font-size:12px}.recovery-submit-link{text-decoration:none}.password-recovery .login-footer{margin-top:22px}@keyframes recovery-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.recovery-content{animation:none}}
+
+/* Programmatic headings aren't tab stops; interactive controls retain focus rings. */
+.recovery-content h1[tabindex="-1"]:focus { outline:none; scroll-margin-block:18px; }
+.password-recovery .recovery-top { margin-bottom:12px; }
+.password-recovery .recovery-content { gap:12px; }
+.password-recovery .recovery-content > .recovery-emblem { width:42px; height:42px; border-radius:13px; }
+.password-recovery .login-footer { margin-top:16px; }
+.password-recovery .login-form-column > .recovery-content { animation:recovery-enter 220ms var(--ease-standard) both; }
+.password-recovery .login-form-column:focus-within > .recovery-content { animation:recovery-enter 220ms var(--ease-standard) both; }
+@media(max-width:1023px) and (max-height:740px) {
+ .password-recovery .recovery-content { gap:10px; }
+ .password-recovery .recovery-content h1 { font-size:clamp(34px,8.8vw,43px); }
+ .password-recovery .login-footer { margin-top:12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .password-recovery .login-form-column > .recovery-content,
+ .password-recovery .login-form-column:focus-within > .recovery-content { animation:none; }
+}
