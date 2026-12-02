@@ -30,7 +30,7 @@ export function PartnerActivation(){
    const verifying=stage==='verify';
    const r=await fetch('/api/activation/'+(verifying?'verify':'complete'),{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(verifying?{token:proof}:{password})});
    const d=await r.json();
-   if(verifying&&r.ok&&d.verified===true&&typeof d.maskedEmail==='string'&&Number.isFinite(d.expiresAt)){setProof('');setMasked(d.maskedEmail);setClock(Date.now());setDeadline(Date.now()+Math.min(600,Math.max(0,d.expiresAt-Math.floor(Date.now()/1000)))*1000);setStage('activate');}
+   if(verifying&&r.ok&&d.verified===true&&typeof d.maskedEmail==='string'&&Number.isFinite(d.expiresAt)&&Number.isFinite(d.serverTime)){setProof('');setMasked(d.maskedEmail);setClock(Date.now());setDeadline(Date.now()+Math.min(600,Math.max(0,d.expiresAt-d.serverTime))*1000);setStage('activate');}
    else if(!verifying&&r.ok&&d.activated===true){setStage('done');}
    else if(r.status===429){setError(c.failure);}
    else{setProof('');setMasked('');setError(c.failure);setStage('invalid');}

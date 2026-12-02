@@ -17,7 +17,7 @@ async function fixture(){
  const db={prepare(q){return{bind(...a){return{first:async()=>sql.prepare(q).get(...a)??null,run:async()=>({meta:{changes:sql.prepare(q).run(...a).changes}})}}}},batch:async statements=>{const rows=[];sql.exec('BEGIN');try{for(const s of statements)rows.push(await s.run());sql.exec('COMMIT');return rows;}catch(e){sql.exec('ROLLBACK');throw e;}}};
  const store=createActivationStore(db),vault=await createVault('ab'.repeat(32));
  let t=now,email='partner@example.test',updates=0,used=false;
- const provider={verifyInvite:async token=>{if(token!==proof||used)return null;used=true;return{subject:'partner',accessToken:'private-token'};},update:async()=>{updates++;return true;},revoke:async()=>{}};
+ const provider={verifyInvite:async token=>{if(token!==proof||used)return null;used=true;return{subject:'partner',accessToken:'private-token'};},update:async()=>{updates++;return true;},revokeActivation:async()=>{}};
  const handler=createActivationHandler({enabled:true,origin,store,vault,provider,rateStore:{rate:async()=>1},verifyIdentity:async()=>({subject:'partner',email}),now:()=>t});
  const send=(action,body,cookie='',extra={})=>handler(new Request(origin+'/api/activation/'+action,{method:body===undefined?'GET':'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.1',cookie,...extra},...(body===undefined?{}:{body:JSON.stringify(body)})}));
  return {sql,send,store,setTime:n=>t=n,setEmail:s=>email=s,updates:()=>updates};
@@ -25,7 +25,7 @@ async function fixture(){
 test('verified invite creates restricted cookie, masked identity and no membership; explicit completion approves only the account',async()=>{
  const f=await fixture();try{
   assert.equal((await f.send('verify',{token:proof},'',{origin:'https://other.test'})).status,403);
-  const r=await f.send('verify',{token:proof});assert.equal(r.status,200);assert.deepEqual(await r.json(),{verified:true,maskedEmail:'p••••@example.test',expiresAt:now+600});const cookie=r.headers.get('set-cookie');assert.match(cookie,/HttpOnly; SameSite=Strict/);assert.ok(!cookie.includes('private-token'));
+  const r=await f.send('verify',{token:proof});assert.equal(r.status,200);assert.deepEqual(await r.json(),{verified:true,maskedEmail:'p••••@example.test',expiresAt:now+600,serverTime:now});const cookie=r.headers.get('set-cookie');assert.match(cookie,/HttpOnly; SameSite=Strict/);assert.ok(!cookie.includes('private-token'));
   assert.equal(f.sql.prepare("SELECT count(*) n FROM auth_allowed_users").get().n,1);
   assert.equal(f.sql.prepare("SELECT count(*) n FROM workspace_members").get().n,1);
   assert.equal((await f.send('complete',{password:'a secure passphrase'})).status,400);

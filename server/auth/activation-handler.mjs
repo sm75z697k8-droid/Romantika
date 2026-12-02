@@ -36,8 +36,8 @@ export function createActivationHandler({enabled,origin,store,rateStore,vault,pr
      if(!await store.create({handle_hash:hash,subject:identity.subject,invitation_id:invitation.id,recipient_email:email,encrypted_credentials:encrypted,created_at:t,expires_at:t+TTL},t))return unavailable();
      if(!await store.read(hash,now())){await store.fail(hash);return unavailable();}
      retained=true;
-     return json({verified:true,maskedEmail:mask(email),expiresAt:t+TTL},200,cookie(handle,TTL));
-    }finally{if(!retained)try{await provider.revoke(verified.accessToken);}catch{}}
+     return json({verified:true,maskedEmail:mask(email),expiresAt:t+TTL,serverTime:t},200,cookie(handle,TTL));
+    }finally{if(!retained)try{await provider.revokeActivation(verified.accessToken);}catch{}}
    }
    if(path==='/api/activation/complete'){
     if(Object.keys(body).length!==1||!validPassword(body.password))return json({error:'invalid_request'},400);
@@ -51,13 +51,13 @@ export function createActivationHandler({enabled,origin,store,rateStore,vault,pr
      const identity=await verifyIdentity(creds.accessToken);
      if(!identity||identity.subject!==row.subject||normalizeEmail(identity.email)!==row.recipient_email)return unavailable();
      if(!await provider.update(creds.accessToken,body.password))return json({error:'activation_not_confirmed'},409,cookie('',0));
-     try{await provider.revoke(creds.accessToken);}catch{/* no app session was issued */}
+     try{await provider.revokeActivation(creds.accessToken);}catch{/* no app session was issued */}
      if(!await store.finish(hash,now()))return json({error:'activation_not_confirmed'},409,cookie('',0));
      completed=true;
      return json({activated:true},200,cookie('',0));
     }finally{
      if(!completed)await store.fail(hash);
-     try{await provider.revoke(creds.accessToken);}catch{}
+     try{await provider.revokeActivation(creds.accessToken);}catch{}
     }
    }
    return json({error:'not_found'},404);

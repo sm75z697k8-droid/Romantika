@@ -21,6 +21,7 @@ export function createRecoveryProvider({projectUrl,publishableKey,fetchImpl=(...
    return {subject:data.user.id,accessToken:data.access_token};
   },
   async update(token,password){const r=await call('/auth/v1/user',{password},token,'PUT');if(!r.ok){if([400,422].includes(r.status))return false;throw Error('Recovery unavailable');}return true;},
-  async revoke(token){await call('/auth/v1/logout?scope=global',undefined,token);}
+  async revoke(token){await call('/auth/v1/logout?scope=global',undefined,token);},
+  async revokeActivation(token){await call('/auth/v1/logout?scope=local',undefined,token);}
  };
 }
