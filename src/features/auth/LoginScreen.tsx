@@ -74,7 +74,7 @@ export function LoginScreen() {
               <label htmlFor="login-password">Password</label>
               <div className="login-field"><LockKeyhole size={19} strokeWidth={1.45} aria-hidden="true"/><input id="login-password" type={visible?"text":"password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} required maxLength={1024} disabled={!ready||busy}/><button type="button" className="login-eye" aria-label={visible?"Hide password":"Show password"} aria-pressed={visible} disabled={!ready||busy} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19} strokeWidth={1.45}/>:<Eye size={19} strokeWidth={1.45}/>}</button></div>
             </div>
-            <button className="login-forgot" type="button" disabled>Forgot password?</button>
+            <a className="login-forgot recovery-entry" href="/recover">Forgot password?</a>
             <button className="login-submit" type="submit" disabled={!ready||busy}><span>{busy?"Signing in…":recovery?"Sign in again":"Sign in"}</span><span className="login-submit-arrow" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.65}/></span></button>
           </form>
           <div className="login-invite"><span>Received an invitation?</span><button type="button" aria-expanded={activationHelp} aria-controls="activation-help" onClick={()=>setActivationHelp(v=>!v)}>Account activation help</button></div>

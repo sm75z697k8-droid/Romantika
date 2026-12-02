@@ -134,3 +134,7 @@
 - Safe-area spacing and reduced-motion support.
 - Initial source import. SVG assets included; PNG PWA icons and deployment pending.
 - Build and actual iPhone behavior not yet verified.
+
+## 0.9.4.1 — A Way Back
+- Password recovery request/reset UI, provider recovery proof and server-side cooldown; disabled until SMTP and recovery template are configured.
+- Additive D1 password reset fence and conditional login issuance prevent stale password login during reset; revoke old app sessions before update. No existing records changed.

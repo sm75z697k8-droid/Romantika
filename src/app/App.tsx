@@ -3,6 +3,7 @@ import { Header } from '../components/Header/Header';
 import { BottomNavigation } from '../components/BottomNavigation/BottomNavigation';
 import { readSection, sections } from './routes';
 import { DesktopSidebar } from '../components/DesktopSidebar/DesktopSidebar';
+import {PasswordRecovery} from '../features/auth/PasswordRecovery';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import './shell.css';
 import {ProfileOnboarding,isProfile,type Profile} from '../features/profile/ProfileOnboarding';
@@ -16,7 +17,8 @@ type SessionGate = 'checking' | 'authorized' | 'unavailable';
 const MIN_CHECK_INTERVAL = 15000;
 
 export function App(){
-  const login=window.location.pathname==='/login';
+  const recovering=window.location.pathname==='/recover';
+  const login=window.location.pathname==='/login'||recovering;
   const [active,setActive]=useState(readSection);
   const [gate,setGate]=useState<SessionGate>('checking');
   const [problem,setProblem]=useState('');
@@ -118,6 +120,7 @@ export function App(){
       setBusy(false);
     }
   }
+  if(recovering)return <PasswordRecovery/>;
   if(login)return <LoginScreen/>;
   if(gate!=='authorized')return <SessionRecovery checking={gate==='checking'} locale={profile?.locale??'en'} onRetry={()=>retryCheck.current()}/>;
   const joining=!!inviteToken||recipientFlow||(!workspace&&!canCreateWorkspace);

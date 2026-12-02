@@ -42,7 +42,7 @@ const markerPattern=/^refreshing\.(\d+)\.[0-9a-f]{64}$/;
 export function createSessions({store,vault,verifyIdentity,refreshIdentity,now=()=>Math.floor(Date.now()/1000),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}) {
   const live=(row,t)=>!!row&&row.revoked_at===null&&row.expires_at>t&&row.idle_expires_at>t;
   return {
-    async start(identity,oldId=null) {
+    async start(identity,oldId=null,authStartedAt=now()) {
       if(!identity?.subject||!identity.accessToken||!Number.isFinite(identity.expiresIn)||!(await store.allowed(identity.subject)))return null;
       const created=now(), accessExpiresAt=created+Math.min(3600,Math.floor(identity.expiresIn)-30);
       if(accessExpiresAt<=created)return null;
@@ -50,7 +50,8 @@ export function createSessions({store,vault,verifyIdentity,refreshIdentity,now=(
       const expires=renewable?created+SESSION_ABSOLUTE_SECONDS:accessExpiresAt;
       const id=randomId(),hash=await digest(id);
       const encrypted=await vault.seal({accessToken:identity.accessToken,...(renewable?{refreshToken:identity.refreshToken,accessExpiresAt}:{})},hash+':'+identity.subject);
-      await store.replace(oldId?await digest(oldId):null,{session_hash:hash,subject:identity.subject,encrypted_credentials:encrypted,created_at:created,expires_at:expires,idle_expires_at:Math.min(expires,created+SESSION_IDLE_SECONDS)});
+      const replaced=await store.replace(oldId?await digest(oldId):null,{session_hash:hash,subject:identity.subject,encrypted_credentials:encrypted,created_at:created,expires_at:expires,idle_expires_at:Math.min(expires,created+SESSION_IDLE_SECONDS)},authStartedAt);
+      if(replaced===false)return null;
       return {id,maxAge:expires-created};
     },
     async authenticate(id) {

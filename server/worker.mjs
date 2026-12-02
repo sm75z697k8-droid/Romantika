@@ -2,6 +2,8 @@ import {createPasswordVerifier,createRefreshVerifier} from './auth/provider.mjs'
 import {createIdentityProvider} from './auth/identity.mjs';
 import {createD1Store} from './auth/d1-store.mjs';
 import {createVault,createSessions,readCookie,clearCookie,digest} from './auth/session.mjs';
+import {createRecoveryHandler} from './auth/recovery-handler.mjs';
+import {createRecoveryProvider} from './auth/recovery-provider.mjs';
 import {createAuthHandler} from './auth/handler.mjs';
 import {createProfileHandler,createProfileStore} from './profile/handler.mjs';
 
@@ -15,7 +17,7 @@ const redirect=(path)=>new Response(null,{status:303,headers:{...headers,locatio
 const publicAsset=path=>/^\/(?:assets|brand)\/[a-zA-Z0-9._-]+$/.test(path)&&!path.endsWith('.html');
 async function services(env){
   if(env.AUTH_ENABLED!=='true'||!env.AUTH_DB||!env.SUPABASE_PUBLISHABLE_KEY||!env.SESSION_KEY)return null;
-  const store=createD1Store(env.AUTH_DB),vault=await createVault(env.SESSION_KEY);
+  const store=createD1Store(env.AUTH_DB,{recoveryEnabled:true}),vault=await createVault(env.SESSION_KEY);
   const config={projectUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY};
   const verifyPassword=createPasswordVerifier(config);
   const provider=createIdentityProvider(config);
@@ -30,7 +32,7 @@ async function services(env){
       try{const creds=await vault.open(row.encrypted_credentials,hash+':'+row.subject);await provider.revokeProvider(creds.accessToken);}catch{/* local session already revoked */}
     }
   };
-  return {sessions,store,verifyPassword};
+  return {sessions,store,verifyPassword,recoveryProvider:createRecoveryProvider(config),verifyIdentity:provider.verifyIdentity};
 }
 export function createWorker({resolveServices=services}={}){
   return {async fetch(request,env){
@@ -47,13 +49,14 @@ export function createWorker({resolveServices=services}={}){
       if(path.startsWith('/api/')){
         const svc=await resolveServices(env);
         if(!svc)return json({error:'unavailable'},503);
+        if(path.startsWith('/api/recovery/'))return createRecoveryHandler({enabled:env.RECOVERY_ENABLED==='true',origin:env.APP_ORIGIN,store:svc.store,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path==='/api/profile')return createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/workspace')return createWorkspaceHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/invitation'||path.startsWith('/api/invitation/'))return createInvitationHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createInvitationStore(env.AUTH_DB),rateStore:svc.store})(request);
         return createAuthHandler({enabled:true,origin:env.APP_ORIGIN,...svc})(request);
       }
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
-      if(path!=='/login'){
+      if(path!=='/login'&&path!=='/recover'){
         const svc=await resolveServices(env);
         const identity=svc?await svc.sessions.authenticate(readCookie(request)):null;
         if(!identity)return redirect(readCookie(request)?'/login?session=ended':'/login');

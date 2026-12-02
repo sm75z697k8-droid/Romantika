@@ -39,9 +39,10 @@ export function createAuthHandler({enabled=false,origin,sessions,verifyPassword,
       let body;try{body=JSON.parse(new TextDecoder().decode(input));}catch{return json({error:'invalid_request'},400);}
       if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'invalid_request'},400);
       stage='AUTH-PROVIDER';
+      const authStartedAt=now();
       const identity=await verifyPassword({email:body.email,password:body.password});
       stage='AUTH-SESSION';
-      const created=await sessions.start(identity,id);
+      const created=await sessions.start(identity,id,authStartedAt);
       return created?json({ok:true},200,sessionCookie(created.id,created.maxAge)):json({error:'invalid_credentials'},401);
     }catch(error){
       if(error instanceof AuthFailure){
