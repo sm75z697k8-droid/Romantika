@@ -22,7 +22,7 @@
     "APP_ORIGIN": "https://romantika.4b9fgkmtpy.workers.dev",
     "AUTH_ENABLED": "true",
     "RECOVERY_ENABLED": "true",
-    "ACTIVATION_ENABLED": "false"
+    "ACTIVATION_ENABLED": "true"
   },
   "preview_urls": false
 }

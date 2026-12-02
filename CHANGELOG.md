@@ -147,3 +147,7 @@
 ### 0.9.4.2 — Recovery rollout (2026-12-03)
 - Enable production password recovery after confirmed SMTP delivery and user confirmation of template setup.
 - Keep partner activation disabled. No data migration or account credential change. End-to-end owner reset and sign-in verification pending.
+
+### 0.9.4.2 — Partner activation rollout (2026-12-03)
+- Verified completed owner recovery and subsequent authenticated session; existing workspace records unchanged.
+- Enable partner account activation after owner approval and confirmation of pending invitation. Preserve recovery and all existing bindings. No database migration or account provisioning. End-to-end partner onboarding verification pending.
