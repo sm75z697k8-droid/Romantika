@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — Phase 2.3 Desktop Sidebar
+- Responsive application shell switches to a sticky, rounded desktop sidebar at 1024px and above; mobile and tablet retain the approved Liquid Bubble Dock.
+- Shared five-section routes, accessible active links, theme-specific translucent selection, and signature monogram footer.
+- Existing header component, theme settings and mobile navigation source remain unchanged; desktop-only alignment overrides.
+- No dashboard, account or financial functionality introduced. Browser/device verification pending.
+
 ## 0.4.3 — Liquid Bubble Dock
 - Full-height translucent bubble encloses selected icon and label, with no outline and a softened highlight.
 - Direction-aware stretch, glide and settle using a 420ms CSS position transition and Web Animations API deformation; rapid taps retarget position, unsupported browsers retain a CSS slide, reduced motion disables both effects.

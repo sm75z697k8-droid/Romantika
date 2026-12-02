@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Header } from '../components/Header/Header';
 import { BottomNavigation } from '../components/BottomNavigation/BottomNavigation';
 import { readSection, sections } from './routes';
+import { DesktopSidebar } from '../components/DesktopSidebar/DesktopSidebar';
+import './shell.css';
 
 export function App(){
   const [active,setActive] = useState(readSection);
@@ -19,17 +21,18 @@ export function App(){
     document.title = section.label + ' · Romantika';
   },[section.label]);
   return (
-    <>
+    <div className="app-shell">
       <Header/>
+      <DesktopSidebar active={active}/>
       <main className="preview-stage" id="main-content" aria-labelledby="section-title">
         <div className="section-preview" key={active}>
-          <small>Phase 2.2 · {section.label}</small>
+          <small>Phase 2.3 · {section.label}</small>
           <h1 id="section-title" ref={titleRef}>{section.title}</h1>
           <p>{section.description}</p>
           <div className="preview-note">{section.phase} · Feature not built yet</div>
         </div>
       </main>
       <BottomNavigation active={active}/>
-    </>
+    </div>
   );
 }

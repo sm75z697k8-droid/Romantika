@@ -1,0 +1,21 @@
+/* Mobile shell remains in normal document flow. Desktop uses one responsive grid. */
+.app-shell { min-height: 100vh; min-height: 100dvh; }
+@media (min-width: 1024px) {
+  .app-shell {
+    --shell-gutter: clamp(20px, 2.3vw, 40px);
+    display: grid;
+    grid-template-columns: minmax(208px, 244px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(24px, 3vw, 48px);
+    padding-inline: max(var(--shell-gutter),env(safe-area-inset-left,0px)) max(var(--shell-gutter),env(safe-area-inset-right,0px));
+  }
+  .app-shell > .app-header { grid-column: 1 / -1; }
+  .app-shell > .app-header .header-inner { max-width: none; padding-inline: 0; }
+  .app-shell > .desktop-sidebar { grid-column: 1; grid-row: 2; margin-block: 20px; }
+  .app-shell > .preview-stage {
+    grid-column: 2; grid-row: 2; width: 100%; min-width: 0;
+    max-width: 1280px; margin: 0 auto;
+    padding: clamp(44px, 5vw, 80px) 8px 64px;
+  }
+  .app-shell > .bottom-nav { display: none; }
+}
