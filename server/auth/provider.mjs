@@ -3,7 +3,7 @@
 export class AuthFailure extends Error {
   constructor(code, reference = 'AUTH-PROVIDER') { super(code); this.code = code; this.reference = reference; }
 }
-export function createPasswordVerifier({ projectUrl, publishableKey, fetchImpl = fetch }) {
+export function createPasswordVerifier({ projectUrl, publishableKey, fetchImpl = (...args) => globalThis.fetch(...args) }) {
   const url = new URL(projectUrl);
   if (url.protocol !== 'https:' || !/^[a-z0-9]+\.supabase\.co$/.test(url.hostname) ||
       url.port || url.username || url.password || url.pathname !== '/' || url.search || url.hash ||
@@ -20,10 +20,13 @@ export function createPasswordVerifier({ projectUrl, publishableKey, fetchImpl =
         method: 'POST',
         headers: { apikey: publishableKey, 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ email: email.trim(), password }),
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(10000)
       });
     } catch { throw new AuthFailure('unavailable', 'AUTH-NETWORK'); }
+    // Workers with older compatibility dates reject redirect:error at request construction.
+    // Manual mode never follows a redirect carrying credentials.
+    if (response.status >= 300 && response.status < 400) throw new AuthFailure('unavailable', 'AUTH-REDIRECT');
     if (response.status === 429) throw new AuthFailure('rate_limited');
     if (response.status === 400 || response.status === 401 || response.status === 403) throw new AuthFailure('invalid_credentials');
     if (!response.ok) throw new AuthFailure('unavailable', 'AUTH-UPSTREAM');

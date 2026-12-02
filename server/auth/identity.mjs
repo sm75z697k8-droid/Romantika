@@ -1,9 +1,9 @@
 import {AuthFailure} from './provider.mjs';
-export function createIdentityProvider({projectUrl,publishableKey,fetchImpl=fetch}){
+export function createIdentityProvider({projectUrl,publishableKey,fetchImpl=(...args)=>globalThis.fetch(...args)}){
   const base=new URL(projectUrl);
   if(base.protocol!=='https:'||!/^([a-z0-9]+)\.supabase\.co$/.test(base.hostname)||base.username||base.password||base.port||base.pathname!=='/'||base.search||base.hash||!publishableKey)throw Error('Invalid provider configuration');
   async function call(path,token,method='GET'){
-    try{return await fetchImpl(new URL(path,base),{method,headers:{apikey:publishableKey,authorization:'Bearer '+token,accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});}
+    try{const r=await fetchImpl(new URL(path,base),{method,headers:{apikey:publishableKey,authorization:'Bearer '+token,accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)});if(r.status>=300&&r.status<400)throw new AuthFailure('unavailable','AUTH-REDIRECT');return r;}
     catch{throw new AuthFailure('unavailable');}
   }
   return {

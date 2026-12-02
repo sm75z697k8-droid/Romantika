@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4 — Worker transport compatibility
+- Use manual redirect mode with explicit rejection of redirects for Supabase authentication, identity checks and logout. Preserve the runtime fetch receiver using an arrow wrapper.
+- Retain timeout, fixed HTTPS provider validation, credential isolation and session allowlist. Add receiver and redirect regression tests. No account changes.
+
 ## 0.7.3 — Authentication troubleshooting
 - Distinguish network, upstream, response, rate-limit storage and session-creation service failures with fixed non-sensitive diagnostic references. Keep invalid credentials generic and preserve authorization checks.
 - Production account allowlist corrected after verified identity recreation; no account identifiers or secrets in source.

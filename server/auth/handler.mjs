@@ -48,7 +48,7 @@ export function createAuthHandler({enabled=false,origin,sessions,verifyPassword,
         if(error.code==='invalid_credentials')return json({error:'invalid_credentials'},401);
         if(error.code==='rate_limited')return json({error:'rate_limited'},429);
       }
-      const reference=error instanceof AuthFailure && ['AUTH-NETWORK','AUTH-UPSTREAM','AUTH-RESPONSE','AUTH-PROVIDER'].includes(error.reference)?error.reference:stage;
+      const reference=error instanceof AuthFailure && ['AUTH-NETWORK','AUTH-UPSTREAM','AUTH-RESPONSE','AUTH-PROVIDER','AUTH-REDIRECT'].includes(error.reference)?error.reference:stage;
       return json({error:'unavailable',reference},503);
     }
   };

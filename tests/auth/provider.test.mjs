@@ -9,7 +9,7 @@ test('sends password grant only to configured HTTPS provider', async()=>{
   const verify=createPasswordVerifier({...config,fetchImpl:async(url,opts)=>{
     assert.equal(url.href,'https://example.supabase.co/auth/v1/token?grant_type=password');
     assert.equal(opts.headers.apikey,config.publishableKey);
-    assert.equal(opts.redirect,'error');
+    assert.equal(opts.redirect,'manual');
     assert.deepEqual(JSON.parse(opts.body),{email:'test@example.com',password:'example-only'});
     return Response.json(valid);
   }});
@@ -38,4 +38,21 @@ test('rejects unsafe project URLs and invalid input before network', async()=>{
   }
   const verify=createPasswordVerifier({...config,fetchImpl:async()=>{throw Error('should not call')}});
   await assert.rejects(()=>verify({email:'invalid',password:'x'}),{code:'invalid_credentials'});
+});
+
+test('default transport preserves the global fetch receiver and refuses redirects',async()=>{
+  const original=globalThis.fetch;
+  try {
+    globalThis.fetch=async function(url,opts){
+      assert.equal(this,globalThis);
+      assert.equal(opts.redirect,'manual');
+      assert.equal(url.hostname,'example.supabase.co');
+      return Response.json(valid);
+    };
+    assert.equal((await createPasswordVerifier(config)(credentials)).subject,'example-user');
+  } finally {globalThis.fetch=original;}
+  let calls=0;
+  const verify=createPasswordVerifier({...config,fetchImpl:async()=>{calls++;return new Response(null,{status:307,headers:{location:'https://other.example.test'}});}});
+  await assert.rejects(()=>verify(credentials),{code:'unavailable',reference:'AUTH-REDIRECT'});
+  assert.equal(calls,1);
 });
