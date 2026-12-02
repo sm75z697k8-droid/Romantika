@@ -1,23 +1,66 @@
-.app-header { position:sticky; top:0; z-index:20; background:var(--bg); padding-top:env(safe-area-inset-top,0px); border-bottom:1px solid var(--border); }
-.header-inner { min-height:74px; max-width:1280px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px max(18px,env(safe-area-inset-right)) 8px max(18px,env(safe-area-inset-left)); }
-.brand-lockup { display:flex; align-items:center; gap:9px; min-width:0; }
-.brand-mark { width:38px; height:38px; flex:none; color:var(--accent); }
-.brand-mark .accent { stroke:var(--accent-secondary); }
-.brand-name { font:400 36px/1 var(--font-signature); color:var(--accent); white-space:nowrap; }
-.brand-tag { font-size:10px; color:var(--text-muted); letter-spacing:.035em; display:none; margin-top:3px; }
-.header-actions { display:flex; align-items:center; gap:6px; flex:none; }
-.theme-button { width:44px; height:44px; border:1px solid var(--border); border-radius:50%; background:var(--surface); display:grid; place-items:center; cursor:pointer; transition:background var(--duration-fast),transform var(--duration-fast); }
-.theme-button:hover { background:var(--surface-soft); }
-.theme-button:active { transform:scale(.94); }
+/* Phase 2.1 — refined signature header */
+.app-header {
+  position:sticky; top:0; z-index:20;
+  background:var(--bg);
+  padding-top:env(safe-area-inset-top,0px);
+}
+.app-header::after {
+  content:""; position:absolute; inset-inline:0; bottom:0; height:1px;
+  background:linear-gradient(90deg,transparent,var(--border) 18%,var(--border) 82%,transparent);
+  opacity:.55; pointer-events:none;
+}
+.header-inner {
+  min-height:62px; max-width:1280px; margin-inline:auto;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:6px max(20px,env(safe-area-inset-right)) 6px max(20px,env(safe-area-inset-left));
+}
+.brand-lockup { min-width:0; display:flex; flex-direction:column; align-items:flex-start; }
+.brand-name {
+  font:400 32px/1.25 var(--font-signature); color:var(--accent);
+  white-space:nowrap; padding-inline-end:4px; letter-spacing:-.02em;
+}
+:root[data-theme='dark'] .brand-name { color:var(--brand-pearl); }
+@media(prefers-color-scheme:dark) { :root:not([data-theme]) .brand-name { color:var(--brand-pearl); } }
+.brand-tag { display:none; color:var(--text-muted); font-size:10px; letter-spacing:.04em; margin-top:1px; }
+.header-actions { display:flex; align-items:center; flex:none; }
 .theme-wrap { position:relative; }
-.theme-panel { position:absolute; inset-inline-end:0; top:calc(100% + 12px); width:190px; max-width:calc(100vw - 36px); border:1px solid var(--border); border-radius:16px; background:var(--surface); padding:7px; box-shadow:var(--shadow); animation:reveal var(--duration-normal) var(--ease-standard); }
+.theme-button {
+  width:44px; height:44px; padding:0; border:0; background:transparent;
+  display:grid; place-items:center; border-radius:50%; cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.theme-button-face {
+  width:36px; height:36px; display:grid; place-items:center; border-radius:50%;
+  color:var(--accent); background:var(--surface-soft); border:1px solid transparent;
+  transition:background var(--duration-fast), border-color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
+}
+.theme-button[aria-expanded=true] .theme-button-face { border-color:var(--control-border); background:var(--surface); }
+@media(hover:hover) { .theme-button:hover .theme-button-face { background:var(--surface); border-color:var(--border); } }
+.theme-button:active .theme-button-face { transform:scale(.91); }
+.theme-panel {
+  position:absolute; inset-inline-end:0; top:calc(100% + 9px);
+  width:218px; max-width:calc(100vw - 40px); background:var(--surface);
+  border:1px solid var(--border); border-radius:18px; padding:8px;
+  box-shadow:var(--shadow); transform-origin:top right;
+  animation:reveal var(--duration-normal) var(--ease-standard);
+}
 .theme-panel[hidden] { display:none; }
-.theme-heading { padding:8px 10px 5px; font-size:11px; font-weight:600; color:var(--text-muted); }
-.theme-option { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; background:transparent; border:0; border-radius:10px; padding:8px 10px; font-size:13px; cursor:pointer; text-align:left; }
+.theme-heading { padding:7px 10px 0; font-size:13px; font-weight:600; color:var(--text); }
+.theme-description { padding:3px 10px 10px; font-size:11px; line-height:1.45; color:var(--text-muted); }
+.theme-option {
+  display:flex; align-items:center; gap:10px; width:100%; min-height:44px;
+  background:transparent; border:0; border-radius:11px; padding:8px 10px;
+  font-size:13px; cursor:pointer; text-align:left; color:var(--text);
+}
 .theme-option:hover,.theme-option[aria-pressed=true] { background:var(--surface-soft); }
+.theme-option[aria-pressed=true] { color:var(--accent); font-weight:600; }
 .theme-option .selection { margin-inline-start:auto; visibility:hidden; }
 .theme-option[aria-pressed=true] .selection { visibility:visible; }
-@keyframes reveal { from { opacity:0; transform:translateY(-5px) scale(.98); } to { opacity:1; transform:none; } }
-@media(min-width:768px) { .header-inner { min-height:88px; padding-inline:32px; } .brand-tag { display:block; } .brand-name { font-size:42px; } .brand-mark { width:47px; height:47px; } .brand-lockup { gap:14px; } }
-@media(max-width:340px) { .brand-mark { width:32px;height:32px; } .brand-name { font-size:30px; } .header-inner { gap:6px; padding-inline:12px; } }
-@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:0s!important; transition-duration:0s!important; } }
+@keyframes reveal { from { opacity:0; transform:translateY(-4px) scale(.97); } to { opacity:1; transform:none; } }
+@media(min-width:768px) {
+  .header-inner { min-height:78px; padding-inline:max(32px,env(safe-area-inset-left)) max(32px,env(safe-area-inset-right)); }
+  .brand-tag { display:block; }
+  .brand-name { font-size:38px; }
+  .theme-button-face { width:40px; height:40px; }
+}
+@media(max-width:340px) { .brand-name { font-size:29px; } .header-inner { gap:8px; padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right)); } }
+@media(prefers-reduced-motion:reduce) { .theme-button-face,.theme-panel { animation:none; transition:none; } }
