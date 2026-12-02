@@ -24,7 +24,9 @@ export function LoginScreen() {
     try{
       const r=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({email,password})});
       if(r.ok){setPassword('');window.location.replace('/app');return;}
-      setMessage(r.status===429?'Too many attempts. Try again later.':r.status===401?'Unable to sign in. Check your email and password.':'Sign-in is unavailable. Please try again.');
+      let reference='';
+      if(r.status>=500){try{const data=await r.json();if(typeof data.reference==='string'&&/^AUTH-[A-Z]+$/.test(data.reference))reference=' ('+data.reference+')';}catch{/* generic failure */}}
+      setMessage(r.status===429?'Too many attempts. Try again later.':r.status===401?'Unable to sign in. Check your email and password.':'Sign-in is unavailable. Please try again.'+reference);
     }catch{setMessage('Unable to connect. Please try again.');}
     finally{setPassword('');setBusy(false);}
   }

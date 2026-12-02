@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 — Authentication troubleshooting
+- Distinguish network, upstream, response, rate-limit storage and session-creation service failures with fixed non-sensitive diagnostic references. Keep invalid credentials generic and preserve authorization checks.
+- Production account allowlist corrected after verified identity recreation; no account identifiers or secrets in source.
+
 ## 0.7.2 — Phase 3.3C First account activation
 - Confirmed both required Worker secret bindings exist and exactly one approved account is enrolled. Enable authentication in production configuration while retaining server-side allowlist, expiry and origin enforcement.
 - No secrets, account identifiers or credentials in source. Real sign-in/sign-out and iPhone verification pending deployment and user testing. No refresh, recovery or invitation changes.

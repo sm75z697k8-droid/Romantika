@@ -1,7 +1,7 @@
 // Server-only Supabase password grant. Never import this module into src/.
 // A verified provider response is NOT an application session.
 export class AuthFailure extends Error {
-  constructor(code) { super(code); this.code = code; }
+  constructor(code, reference = 'AUTH-PROVIDER') { super(code); this.code = code; this.reference = reference; }
 }
 export function createPasswordVerifier({ projectUrl, publishableKey, fetchImpl = fetch }) {
   const url = new URL(projectUrl);
@@ -23,12 +23,12 @@ export function createPasswordVerifier({ projectUrl, publishableKey, fetchImpl =
         redirect: 'error',
         signal: AbortSignal.timeout(10000)
       });
-    } catch { throw new AuthFailure('unavailable'); }
+    } catch { throw new AuthFailure('unavailable', 'AUTH-NETWORK'); }
     if (response.status === 429) throw new AuthFailure('rate_limited');
     if (response.status === 400 || response.status === 401 || response.status === 403) throw new AuthFailure('invalid_credentials');
-    if (!response.ok) throw new AuthFailure('unavailable');
+    if (!response.ok) throw new AuthFailure('unavailable', 'AUTH-UPSTREAM');
     let data;
-    try { data = await response.json(); } catch { throw new AuthFailure('unavailable'); }
+    try { data = await response.json(); } catch { throw new AuthFailure('unavailable', 'AUTH-RESPONSE'); }
     if (!data || typeof data.access_token !== 'string' || !data.access_token ||
         typeof data.refresh_token !== 'string' || !data.refresh_token ||
         !Number.isFinite(data.expires_in) || data.expires_in <= 0 ||
