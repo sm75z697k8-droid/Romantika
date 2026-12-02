@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3.1 — Our Little World
+- Dedicated responsive More settings page with compact member identity, grouped personal/shared and account settings, real last-checked time, and no placeholder labels.
+- Owner-only milestone edits preserved; partner reads the same saved dates. Existing invitation management and profile edits retained, with consistent settings return and focus restoration.
+- Native modal sign-out confirmation, reduced-motion support, actual membership-driven monogram transition, version injected at build time. No database or credential changes.
+
 ## 0.9.3 — Together in Sync
 - Member-scoped partner identity in workspace snapshot, real partner summary and role in More, manual refresh and 30-second refresh while recently active in visible More settings. No persistent polling while idle.
 - Workspace edit reflects the actual joined partner. Existing invitation lifecycle and data unchanged.

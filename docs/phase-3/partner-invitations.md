@@ -9,3 +9,6 @@ Authenticated POST /api/invitation/preview checks recipient email, token hash, e
 
 ## V0.9.3 — Together in Sync
 Workspace reads return only the other enabled member's display name for the authenticated member. Owner-only date edits remain unchanged; the other member can read shared dates. More supports manual refresh and active-page periodic refresh, alongside existing foreground verification. SQLite tests use the actual production SQL and triggers in a disposable database, not production. Real account provisioning and two-device acceptance still require a separately verified approved account.
+
+## V0.9.3.1 — Our Little World
+More replaces placeholder settings with a responsive, member-scoped identity and functional settings groups. Read-only milestones remain visible to partners; only the owner can modify dates or manage an unconnected invitation. Synchronization uses existing secure profile checks. The timestamp advances only for applied server snapshots. Sign-out confirmation uses a native modal dialog, with explicit confirmation and no dismissal during the request. Package version uses valid SemVer 0.9.3+patch.1 and the build derives display V0.9.3.1. No migrations, account provisioning, or production data changes.
