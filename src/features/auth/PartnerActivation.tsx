@@ -12,9 +12,8 @@ const copy={
 };
 export function PartnerActivation(){
  const [locale,setLocale]=useState<'en'|'ms'>('en'),c=copy[locale];
- const [initial]=useState(()=>initialActivation(location.hash));
- const [proof,setProof]=useState(initial.proof);
- const [stage,setStage]=useState<Stage>(initial.stage);
+ const [proof,setProof]=useState(()=>initialActivation(location.hash).proof);
+ const [stage,setStage]=useState<Stage>(()=>initialActivation(location.hash).stage);
  const [ready,setReady]=useState(false),[checking,setChecking]=useState(true),[attempt,setAttempt]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [masked,setMasked]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[visible,setVisible]=useState(false),[confirmVisible,setConfirmVisible]=useState(false),[deadline,setDeadline]=useState(0),[clock,setClock]=useState(Date.now());
  const locked=useRef(false),heading=useRef<HTMLHeadingElement>(null),previousStage=useRef(stage);
