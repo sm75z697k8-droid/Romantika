@@ -7,3 +7,12 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--focus); outline-o
 .preview-stage small { color:var(--text-muted); font-size:11px; letter-spacing:.18em; font-weight:600; text-transform:uppercase; }
 .preview-stage h1 { font:italic 500 clamp(36px,7vw,56px)/1.06 var(--font-display); margin:14px 0; }
 .preview-stage p { font-size:14px; color:var(--text-muted); max-width:340px; }
+
+/* Preserve space for the fixed navigation and iPhone home indicator. */
+.preview-stage {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+}
+.section-preview { animation: section-enter var(--duration-normal) var(--ease-standard); }
+.preview-note { color: var(--text-muted); font-size: 11px; margin-top: 24px; }
+@keyframes section-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion:reduce) { .section-preview { animation: none; } }

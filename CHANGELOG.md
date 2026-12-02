@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — Phase 2.2 Mobile navigation
+- Floating five-section navigation with an animated gradient active indicator, Lucide icons, safe-area spacing and reduced-motion support.
+- Real hash-based navigation, refresh and browser back/forward support; clearly marked feature placeholders.
+- Approved header unchanged. Desktop uses the same navigation temporarily until Phase 2.3 sidebar.
+- Production build and iPhone rendering pending verification.
+
 ## 0.3.1 — Header refinement
 - Use the Parisienne wordmark alone in the header; retain signature R in brand assets.
 - Reduce mobile header height from 74px to 62px, desktop from 88px to 78px.
