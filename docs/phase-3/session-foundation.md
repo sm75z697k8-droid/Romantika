@@ -1,0 +1,8 @@
+# Phase 3.3A — Secure session foundation (v0.7.0)
+Status: staged server modules and D1 schema, not attached to a deployed Worker route. Login remains disabled. The existing shell is still a public design preview and contains no private data.
+
+D1 database romantika-auth created with APAC location hint and replication disabled. Schema verified: auth_sessions, auth_allowed_users, auth_rate_limits. Allowlist starts empty. No real user has been enrolled.
+
+Session IDs are 256-bit random values, hashed at rest, with AES-256-GCM encrypted access credentials bound to session identity. Cookie is host-only Secure HttpOnly SameSite=Lax. Session is capped at the earlier of one hour or provider token expiry minus 30 seconds, with 30-minute idle expiry. Rotation on login, local revocation on logout, provider identity and allowlist validation on each authenticated check. Rate counter uses atomic D1 UPSERT. Same-origin mutations, bounded request bodies, no-store responses and generic failure messages.
+
+Deliberate staging: refresh tokens are not retained yet, automatic refresh and provider-side logout are not implemented. No protected route middleware, live provider /user validation adapter, Worker binding, production secrets, or login UI wiring in this revision. An expired session will require reauthentication when integrated. Before activation implement and test refresh rotation/concurrency, provider revocation, origin/rate enforcement in deployed Worker, expiry cleanup, and identity enrollment. Confirm Supabase public signup/anonymous disabled, email confirmation enabled and invitation/recovery delivery. Do not enter real credentials or financial information until reviewed. Do not enable handler merely by changing enabled=true.

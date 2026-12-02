@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 — Phase 3.3A Secure session foundation
+- D1 auth schema, explicit user allowlist, opaque hashed session IDs, AES-GCM vault, expiry and local revocation.
+- Staged server auth handler with same-origin checks, rate limits, bounded request bodies and no-store responses. Added mock security contract tests.
+- Deliberately leave the production login preview disabled; no live routes, refresh tokens, provider-side logout or protected data yet.
+
 ## 0.6.2 — Signature Entrance Final Polish
 - Pill-shaped tonal fields, lighter icons, softer disabled-only borders, 16px input text and retained focus outlines.
 - Glass arrow accent on the gradient action, enabled-only press feedback, and login-scoped bubble theme selector.
