@@ -3,12 +3,12 @@ import {ArrowRight,CalendarDays,Heart,Check,ArrowLeft,X,Gem,UserRound,Info,Loade
 import type {Locale} from '../profile/ProfileOnboarding';
 
 export type WorkspaceDraft={anniversary:string;weddingDate:string};
-export type Workspace={anniversary:string|null;weddingDate:string|null;role:'owner'|'partner'};
+export type Workspace={anniversary:string|null;weddingDate:string|null;role:'owner'|'partner';partnerName?:string|null};
 export function isWorkspace(value:unknown):value is Workspace{
  if(!value||typeof value!=='object')return false;
  const w=value as Partial<Workspace>;
  const date=(v:unknown)=>v===null||(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v));
- return date(w.anniversary)&&date(w.weddingDate)&&(w.role==='owner'||w.role==='partner');
+ return date(w.anniversary)&&date(w.weddingDate)&&(w.role==='owner'||w.role==='partner')&&(w.partnerName===undefined||w.partnerName===null||typeof w.partnerName==='string'&&w.partnerName.trim().length>0);
 }
 const copy={
  en:{title:'A future',accent:'for two.',intro:'Every little moment brings us closer to forever.',space:'OUR PRIVATE SPACE',spaceName:'Made for two.',spaceNote:'Your partner can join in the next chapter.',dates:'Our milestones',optional:'Optional',beginning:'Where it all began',day:'The day we say I do',undecided:'Not decided yet',hint:'No rush. Leave the dates empty if you’re still deciding together.',previous:'Previous chapter',reserved:'A place reserved for your partner',anniversary:'Relationship anniversary',wedding:'Target wedding date',clear:'Clear date',create:'Create our space',edit:'Edit our dates.',save:'Save changes',saving:'Saving…',back:'Back',saved:'Chapter 02 saved',next:'Better,',nextAccent:'together.',pending:'Your shared space is ready. Secure partner invitations will be available in Chapter 03.',continue:'Continue to Romantika',invalid:'Choose valid dates. Your anniversary cannot be in the future or after the wedding date.',failed:'We couldn’t save your space. Please try again.',denied:'This account cannot create or edit this space.'},
@@ -25,7 +25,7 @@ export function formatMilestone(value:string|null,locale:Locale){
  if(!Number.isFinite(date.getTime()))return locale==='ms'?'Belum ditetapkan':'Not decided yet';
  return new Intl.DateTimeFormat(locale==='ms'?'ms-MY':'en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(date);
 }
-export function WorkspaceChapter({displayName,draft,onDraftChange,locale,editing,signingOut,onSaving,onSaved,onFinish,onBack}:{displayName:string;draft:WorkspaceDraft;onDraftChange:(draft:WorkspaceDraft)=>void;locale:Locale;editing:boolean;signingOut:boolean;onSaving:(busy:boolean)=>void;onSaved:(workspace:Workspace)=>void;onFinish:()=>void;onBack:()=>void}){
+export function WorkspaceChapter({displayName,partnerName,draft,onDraftChange,locale,editing,signingOut,onSaving,onSaved,onFinish,onBack}:{displayName:string;partnerName?:string|null;draft:WorkspaceDraft;onDraftChange:(draft:WorkspaceDraft)=>void;locale:Locale;editing:boolean;signingOut:boolean;onSaving:(busy:boolean)=>void;onSaved:(workspace:Workspace)=>void;onFinish:()=>void;onBack:()=>void}){
  const {anniversary,weddingDate}=draft;
  const setAnniversary=(value:string)=>onDraftChange({...draft,anniversary:value});
  const setWeddingDate=(value:string)=>onDraftChange({...draft,weddingDate:value});
@@ -60,12 +60,12 @@ export function WorkspaceChapter({displayName,draft,onDraftChange,locale,editing
  return <form className="chapter-content chapter-arrive workspace-chapter" onSubmit={submit} aria-busy={saving}>
   <div className="chapter-intro"><h1 id="chapter-title" ref={heading} tabIndex={-1}>{editing?lang.edit:<>{lang.title}<br/><em>{lang.accent}</em></>}</h1><p>{lang.intro}</p></div>
   <div className="chapter-identity workspace-identity workspace-pair">
-   <div className="workspace-pair-avatars" role="img" aria-label={displayName+' · '+lang.reserved}>
+   <div className="workspace-pair-avatars" role="img" aria-label={displayName+' · '+(partnerName||lang.reserved)}>
     <span className="workspace-avatar workspace-avatar-self" aria-hidden="true">{monogram||<UserRound size={24}/>}</span>
-    <span className="workspace-avatar workspace-avatar-empty" aria-hidden="true"><UserRound size={25} strokeWidth={1.4}/></span>
+    <span className={"workspace-avatar "+(partnerName?"workspace-avatar-joined":"workspace-avatar-empty")} aria-hidden="true">{partnerName?Array.from(partnerName)[0]?.toLocaleUpperCase(locale):<UserRound size={25} strokeWidth={1.4}/>}</span>
     <span className="workspace-pair-heart" aria-hidden="true"><Heart size={13} fill="currentColor" strokeWidth={1.5}/></span>
    </div>
-   <div><small>{lang.space}</small><strong>{lang.spaceName}</strong><p>{lang.spaceNote}</p></div>
+   <div><small>{lang.space}</small><strong>{lang.spaceName}</strong><p>{partnerName?(locale==='ms'?'Dua akaun telah disambungkan.':'Both accounts are connected.'):lang.spaceNote}</p></div>
   </div>
   <div className="workspace-dates">
    <div className="workspace-milestone-heading"><h2>{lang.dates}</h2><span>{lang.optional}</span></div>

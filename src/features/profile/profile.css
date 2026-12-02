@@ -115,3 +115,9 @@
 @keyframes workspace-spin { to { transform:rotate(360deg); } }
 @media(max-width:360px) { .workspace-pair { padding:12px;gap:8px; } .workspace-pair-avatars { width:94px;height:56px; } .workspace-avatar { width:48px;height:48px;top:4px; } .workspace-pair-heart { left:37px;top:18px;width:20px;height:20px; } .workspace-pair strong { font-size:16px; } .workspace-milestone-panel { padding:12px; } .workspace-milestone { gap:8px; } }
 @media(prefers-reduced-motion:reduce) { .workspace-avatar,.workspace-pair-heart,.workspace-milestone,.workspace-saving-icon,.chapter-return { animation:none; } .workspace-milestone-icon { transition:none; } }
+
+.workspace-avatar-joined { right:0;background:linear-gradient(135deg,#4A0D3A,#5B2A86);color:var(--on-brand);border:1px solid var(--control-border);font:italic 500 34px/1 var(--font-display);animation:workspace-partner-enter 300ms 70ms var(--ease-standard) both; }
+.couple-sync>span { display:flex;flex-direction:column;gap:4px; }
+.couple-sync>span>small { font-size:11px;letter-spacing:0;text-transform:none;color:var(--text-muted); }
+.couple-sync>span>strong { font-size:17px;font-weight:600;color:var(--accent); }
+.couple-sync-names { font-size:13px;overflow-wrap:anywhere; }

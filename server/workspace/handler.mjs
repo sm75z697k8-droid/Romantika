@@ -28,7 +28,7 @@ export function createWorkspaceStore(db){
    return !!(await db.prepare("SELECT 1 AS allowed WHERE "+guard+" AND (NOT EXISTS (SELECT 1 FROM workspaces) OR EXISTS (SELECT 1 FROM workspaces WHERE owner_id=?))").bind(hash,subject,now,now,subject).first());
   },
   async read(subject,hash,now){
-   return await db.prepare('SELECT w.anniversary,w.wedding_date AS weddingDate,m.role FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? AND '+guard).bind(subject,hash,subject,now,now).first();
+   return await db.prepare('SELECT w.anniversary,w.wedding_date AS weddingDate,m.role,(SELECT p.display_name FROM workspace_members other JOIN profiles p ON p.user_id=other.user_id JOIN auth_allowed_users u ON u.subject=other.user_id AND u.enabled=1 WHERE other.workspace_id=m.workspace_id AND other.user_id<>m.user_id LIMIT 1) AS partnerName FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? AND '+guard).bind(subject,hash,subject,now,now).first();
   },
   async save(subject,hash,dates,now){
    // The INSERT trigger creates owner membership and advances progress in the same transaction.

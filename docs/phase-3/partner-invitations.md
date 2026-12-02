@@ -6,3 +6,6 @@ This deployment is deliberately single-couple. A second approved account must jo
 
 ## V0.9.2 — Recipient experience
 Authenticated POST /api/invitation/preview checks recipient email, token hash, expiry, revocation, prior use, session and both membership eligibility and active owner before displaying the inviter's name. Only the matching eligible recipient may receive an expiry-specific state. Other failures are deliberately generic. Accept rechecks all conditions atomically. UI confirms membership/profile and actual partner before showing connected monograms; enter transitions in-place. No account activation or production data changes.
+
+## V0.9.3 — Together in Sync
+Workspace reads return only the other enabled member's display name for the authenticated member. Owner-only date edits remain unchanged; the other member can read shared dates. More supports manual refresh and active-page periodic refresh, alongside existing foreground verification. SQLite tests use the actual production SQL and triggers in a disposable database, not production. Real account provisioning and two-device acceptance still require a separately verified approved account.

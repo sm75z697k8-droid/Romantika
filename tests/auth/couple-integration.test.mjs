@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {createInvitationStore,createInvitationHandler} from '../../server/invitation/handler.mjs';
+import {createWorkspaceStore,createWorkspaceHandler} from '../../server/workspace/handler.mjs';
+import {createProfileStore,createProfileHandler} from '../../server/profile/handler.mjs';
+import {digest,COOKIE_NAME} from '../../server/auth/session.mjs';
+const origin='https://example.test',now=2000000000;
+const accounts={a:{subject:'a',email:'owner@example.test',token:'a'.repeat(64)},b:{subject:'b',email:'partner@example.test',token:'b'.repeat(64)},c:{subject:'c',email:'other@example.test',token:'c'.repeat(64)},d:{subject:'d',email:'partner@example.test',token:'d'.repeat(64)}};
+async function fixture(){
+ const sql=new DatabaseSync(':memory:');
+ sql.exec('PRAGMA foreign_keys=ON');
+ for(const filename of ['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql'])sql.exec(readFileSync(new URL('../../server/migrations/'+filename,import.meta.url),'utf8'));
+ // All records are disposable test data. Use the production prepared SQL and triggers.
+ const db={prepare(query){return {bind(...args){return {async first(){const row=sql.prepare(query).get(...args);return row?{...row}:null;}};}};}};
+ const profileStore=createProfileStore(db),workspaceStore=createWorkspaceStore(db),store=createInvitationStore(db);
+ const sessions={authenticate:async token=>Object.values(accounts).find(a=>a.token===token)??null};
+ let time=now;
+ for(const a of Object.values(accounts)){
+  sql.prepare('INSERT INTO auth_allowed_users(subject,enabled) VALUES(?,1)').run(a.subject);
+  sql.prepare('INSERT INTO auth_sessions(session_hash,subject,encrypted_credentials,created_at,expires_at,idle_expires_at) VALUES(?,?,?,?,?,?)').run(await digest(a.token),a.subject,'test-only',now-1,now+200000,now+200000);
+ }
+ const profile=createProfileHandler({origin,sessions,store:profileStore,workspaceStore,now:()=>time});
+ const workspace=createWorkspaceHandler({origin,sessions,store:workspaceStore,now:()=>time});
+ const invite=createInvitationHandler({origin,sessions,store,now:()=>time});
+ const send=async(handler,path,account,body,method=body===undefined?'GET':'POST')=>handler(new Request(origin+path,{method,headers:{origin,'content-type':'application/json',...(account?{cookie:COOKIE_NAME+'='+accounts[account].token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})}));
+ for(const [account,displayName] of [['a','Owner'],['b','Partner'],['c','Stranger'],['d','Second recipient']]){
+  assert.equal((await send(profile,'/api/profile',account,{displayName,locale:'en'},'PUT')).status,200);
+ }
+ return {sql,send,profile,workspace,invite,setTime:t=>time=t};
+}
+const dates={anniversary:'2020-02-29',weddingDate:'2035-12-03'};
+test('real SQLite: workspace isolation, recipient preview, atomic acceptance, shared reads and owner-only dates',async()=>{
+ const f=await fixture(),{sql,send,profile,workspace,invite}=f;
+ try{
+  assert.equal((await send(workspace,'/api/workspace','a',dates,'PUT')).status,200);
+  assert.equal((await send(workspace,'/api/workspace','b',dates,'PUT')).status,403);
+  assert.equal((await(await send(profile,'/api/profile','b')).json()).workspace,null);
+  assert.equal((await send(invite,'/api/invitation/create','b',{email:'other@example.test'})).status,403);
+  const created=await(await send(invite,'/api/invitation/create','a',{email:'partner@example.test'})).json();assert.match(created.token,/^[0-9a-f]{64}$/);
+  const token=created.token;
+  assert.equal(sql.prepare('SELECT token_hash FROM workspace_invitations').get().token_hash,await digest(token));
+  const preview=async account=>(await(await send(invite,'/api/invitation/preview',account,{token})).json()).preview;
+  assert.deepEqual(await preview('c'),{status:'unavailable'});
+  assert.deepEqual(await preview('b'),{status:'verified',displayName:'Owner',expiresAt:now+86400});
+  assert.equal((await send(invite,'/api/invitation/accept','c',{token})).status,403);
+  assert.equal((await send(invite,'/api/invitation/accept','b',{token})).status,200);
+  assert.equal((await send(invite,'/api/invitation/accept','b',{token})).status,403);
+  assert.equal((await send(invite,'/api/invitation/accept','d',{token})).status,403);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM workspace_members').get().n,2);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM workspaces').get().n,1);
+  const a=await(await send(profile,'/api/profile','a')).json(),b=await(await send(profile,'/api/profile','b')).json(),c=await(await send(profile,'/api/profile','c')).json();
+  assert.deepEqual(a.workspace,{...dates,role:'owner',partnerName:'Partner'});
+  assert.deepEqual(b.workspace,{...dates,role:'partner',partnerName:'Owner'});
+  assert.equal(a.profile.completedChapters,3);assert.equal(b.profile.completedChapters,3);assert.equal(c.workspace,null);
+  assert.equal((await send(workspace,'/api/workspace','b',{anniversary:null,weddingDate:null},'PUT')).status,403);
+  assert.equal((await send(invite,'/api/invitation/revoke','a',{id:created.invitation.id})).status,409);
+  assert.equal((await send(invite,'/api/invitation/create','a',{email:'other@example.test'})).status,403);
+  const updated={...dates,weddingDate:'2036-12-03'};
+  assert.equal((await send(workspace,'/api/workspace','a',updated,'PUT')).status,200);
+  assert.equal((await(await send(workspace,'/api/workspace','b')).json()).workspace.weddingDate,updated.weddingDate);
+  assert.equal((await send(profile,'/api/profile','b',{displayName:'New Partner',locale:'ms'},'PUT')).status,200);
+  assert.equal((await(await send(profile,'/api/profile','a')).json()).workspace.partnerName,'New Partner');
+  sql.prepare('UPDATE auth_allowed_users SET enabled=0 WHERE subject=?').run('b');
+  assert.equal((await(await send(profile,'/api/profile','a')).json()).workspace.partnerName,null);
+  assert.equal((await(await send(workspace,'/api/workspace','b')).json()).workspace,null);
+ }finally{sql.close();}
+});
+test('real SQLite: replacement, revocation, expiry and revoked session block preview and acceptance',async()=>{
+ const f=await fixture(),{sql,send,workspace,invite,setTime}=f;
+ try{
+  assert.equal((await send(workspace,'/api/workspace','a',dates,'PUT')).status,200);
+  const create=async()=>{const r=await send(invite,'/api/invitation/create','a',{email:'partner@example.test'});assert.equal(r.status,200);return r.json();};
+  const a=await create(),b=await create();assert.notEqual(a.token,b.token);
+  const preview=async(account,token)=>(await(await send(invite,'/api/invitation/preview',account,{token})).json()).preview;
+  assert.deepEqual(await preview('b',a.token),{status:'unavailable'});
+  assert.equal((await send(invite,'/api/invitation/revoke','a',{id:a.invitation.id})).status,409);
+  assert.equal((await send(invite,'/api/invitation/revoke','b',{id:b.invitation.id})).status,409);
+  assert.equal((await send(invite,'/api/invitation/revoke','a',{id:b.invitation.id})).status,200);
+  assert.deepEqual(await preview('b',b.token),{status:'unavailable'});
+  const c=await create();setTime(now+86400);
+  assert.deepEqual(await preview('b',c.token),{status:'expired'});
+  assert.deepEqual(await preview('c',c.token),{status:'unavailable'});
+  assert.equal((await send(invite,'/api/invitation/accept','b',{token:c.token})).status,403);
+  const d=await create();
+  sql.prepare('UPDATE auth_sessions SET revoked_at=? WHERE subject=?').run(now+86400,'b');
+  assert.deepEqual(await preview('b',d.token),{status:'unavailable'});
+  assert.equal((await send(invite,'/api/invitation/accept','b',{token:d.token})).status,403);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM workspace_members').get().n,1);
+ }finally{sql.close();}
+});

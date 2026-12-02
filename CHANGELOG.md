@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3 — Together in Sync
+- Member-scoped partner identity in workspace snapshot, real partner summary and role in More, manual refresh and 30-second refresh while recently active in visible More settings. No persistent polling while idle.
+- Workspace edit reflects the actual joined partner. Existing invitation lifecycle and data unchanged.
+- SQLite integration tests execute production SQL and migration triggers against isolated disposable accounts, including isolation, revocation, expiry, replacement, membership and shared date updates.
+
 ## 0.9.2 — The Invitation
 - Dedicated editorial recipient entrance, verified inviter identity, explicit accept, safe expiry/unavailable recovery and account switching.
 - Membership confirmation before paired monograms and in-app transition; no schema or credential changes. Tests cover preview transport and SQL eligibility guards.
