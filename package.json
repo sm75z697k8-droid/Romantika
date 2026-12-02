@@ -10,15 +10,30 @@
     "test": "node --test tests/auth/*.test.mjs"
   },
   "dependencies": {
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "lucide-react": "^0.468.0"
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "0.468.0"
   },
   "devDependencies": {
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "typescript": "~5.7.2",
-    "vite": "^6.0.0",
-    "@vitejs/plugin-react": "^4.3.4"
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "4.7.0",
+    "typescript": "5.7.3",
+    "vite": "6.4.6"
+  },
+  "overrides": {
+    "@babel/core": "7.28.5",
+    "@babel/generator": "7.28.5",
+    "@babel/parser": "7.28.5",
+    "@babel/traverse": "7.28.5",
+    "@babel/types": "7.28.5",
+    "@babel/helpers": "7.28.4",
+    "@babel/helper-module-transforms": "7.28.3",
+    "@babel/template": "7.27.2",
+    "@babel/code-frame": "7.27.1",
+    "@babel/helper-compilation-targets": "7.27.2",
+    "@babel/helper-string-parser": "7.27.1",
+    "@babel/helper-validator-identifier": "7.28.5",
+    "@babel/helper-globals": "7.28.0"
   }
 }
