@@ -13,7 +13,7 @@ export function BottomNavigation({ active }: Props) {
         {sections.map(({ id, label, Icon }) => (
           <a key={id} href={'#' + id} className="bottom-nav-link"
             aria-current={active === id ? 'page' : undefined}>
-            <span className="bottom-nav-icon"><Icon size={22} strokeWidth={active === id ? 1.9 : 1.6} aria-hidden="true"/></span>
+            <span className="bottom-nav-icon"><Icon size={21} strokeWidth={active === id ? 1.9 : 1.65} aria-hidden="true"/></span>
             <span className="bottom-nav-label">{label}</span>
           </a>
         ))}

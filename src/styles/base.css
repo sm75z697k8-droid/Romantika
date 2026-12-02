@@ -10,9 +10,9 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--focus); outline-o
 
 /* Preserve space for the fixed navigation and iPhone home indicator. */
 .preview-stage {
-  padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(102px + env(safe-area-inset-bottom, 0px));
 }
-.section-preview { animation: section-enter var(--duration-normal) var(--ease-standard); }
+.section-preview { animation: section-enter 180ms var(--ease-standard); }
 .preview-note { color: var(--text-muted); font-size: 11px; margin-top: 24px; }
-@keyframes section-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes section-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion:reduce) { .section-preview { animation: none; } }

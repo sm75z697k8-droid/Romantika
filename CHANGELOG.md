@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — Signature Dock
+- Slim 64px floating navigation, 28px radius, softer theme-specific surfaces, borders and shadows.
+- Replace the active icon capsule with a sliding 15×3px gradient underline. Dark mode uses a brighter rose-to-lavender indicator for contrast.
+- 21px icons, 11px labels, subtle icon lift and spring-like press/release feedback.
+- Shorter page fade, reduced-motion support, full-size tap targets and landscape-safe horizontal insets.
+- Preserve header, navigation destinations, appearance settings and placeholder content.
+
 ## 0.4.0 — Phase 2.2 Mobile navigation
 - Floating five-section navigation with an animated gradient active indicator, Lucide icons, safe-area spacing and reduced-motion support.
 - Real hash-based navigation, refresh and browser back/forward support; clearly marked feature placeholders.
