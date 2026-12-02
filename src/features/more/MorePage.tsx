@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {CalendarHeart,ChevronRight,Heart,HeartHandshake,LockKeyhole,LogOut,MailHeart,RefreshCw,ShieldCheck,UserRound,X} from 'lucide-react';
+import {CalendarHeart,ChevronRight,Heart,HeartHandshake,LockKeyhole,LogOut,MailCheck,RefreshCw,ShieldCheck,UserRound,X} from 'lucide-react';
 import type {Profile} from '../profile/ProfileOnboarding';
 import {formatMilestone,type Workspace} from '../workspace/WorkspaceChapter';
 import './more.css';
@@ -46,7 +46,7 @@ export function MorePage({profile,workspace,syncing,lastSynced,busy,problem,onOp
     <h2 className="more-eyebrow" id="more-personal-title">{c.personal}</h2>
     <div className="more-panel">
      <SettingsRow id="more-edit" icon={<UserRound size={20}/>} title={c.profile} sub={profile.displayName+' · '+(locale==='ms'?'Bahasa Melayu':'English')} onClick={()=>onOpen('edit')} disabled={busy}/>
-     {(workspace.role==='owner'||connected)?<SettingsRow id="more-invitation" icon={connected?<HeartHandshake size={20}/>:<MailHeart size={20}/>} title={connected?c.partner:c.invite} sub={partner?partner+' · '+c.partnerNote:c.inviteNote} onClick={()=>onOpen('invitation')} disabled={busy}/>:<SettingsRow icon={<HeartHandshake size={20}/>} title={c.partner} sub={c.notAvailable}/>}
+     {(workspace.role==='owner'||connected)?<SettingsRow id="more-invitation" icon={connected?<HeartHandshake size={20}/>:<MailCheck size={20}/>} title={connected?c.partner:c.invite} sub={partner?partner+' · '+c.partnerNote:c.inviteNote} onClick={()=>onOpen('invitation')} disabled={busy}/>:<SettingsRow icon={<HeartHandshake size={20}/>} title={c.partner} sub={c.notAvailable}/>}
      <SettingsRow id="more-workspace-edit" icon={<CalendarHeart size={20}/>} title={c.milestones} sub={milestones} onClick={workspace.role==='owner'?()=>onOpen('workspace-edit'):undefined} disabled={busy}/>
     </div>
    </section>
