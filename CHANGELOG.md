@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1 — Partner activation readiness
+- Protect the existing single-couple workspace at the server write boundary: additional approved accounts must join rather than create another space. Expose server-derived eligibility to onboarding.
+- Accept a shared invitation link or paste it after sign-in, and show actual account activation guidance. No public registration or automatic allowlisting. Existing owner and saved data preserved.
+
 ## 0.9.0 — Better, Together
 - Compact invitation envelope, verified-recipient email, actual expiry, single-use hashed token, native sharing/copy, replacement and revocation with confirmation. Manage later through More.
 - Conditional acceptance by an already approved, email-confirmed account; atomic membership and progress via D1 trigger. No change to allowlist or account provisioning. Partner activation and two-account testing remain pending.

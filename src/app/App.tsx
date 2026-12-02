@@ -20,6 +20,7 @@ export function App(){
   const [profile,setProfile]=useState<Profile|null>(null);
   const [profileFlow,setProfileFlow]=useState<'workspace'|'workspace-edit'|'previous'|'edit'|'invitation'|null>(null);
   const [inviteToken,setInviteToken]=useState(()=>/^#invite=[0-9a-f]{64}$/.test(window.location.hash)?window.location.hash.slice(8):'');
+  const [canCreateWorkspace,setCanCreateWorkspace]=useState(false);
   const [workspace,setWorkspace]=useState<Workspace|null>(null);
   const profileRevision=useRef(0);
   const signingOut=useRef(false);
@@ -46,14 +47,15 @@ export function App(){
       try{
         const r=await fetch('/api/profile',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
         if(disposed||signingOut.current||pending!==controller)return;
-        if(r.status===401){setGate('checking');window.location.replace('/login'+(inviteToken?'#invite='+inviteToken:''));return;}
+        if(r.status===401){setGate('checking');window.location.replace('/login'+(/^#invite=[0-9a-f]{64}$/.test(window.location.hash)?window.location.hash:''));return;}
         if(!r.ok)throw Error();
         const data=await r.json();
         if(disposed||signingOut.current||pending!==controller)return;
         if(data.authenticated!==true){setGate('checking');window.location.replace('/login');return;}
         if(data.profile!==null&&!isProfile(data.profile))throw Error();
         if(data.workspace!==null&&!isWorkspace(data.workspace))throw Error();
-        if(revision===profileRevision.current){setProfile(data.profile);setWorkspace(data.workspace);}
+        if(typeof data.canCreateWorkspace!=='boolean')throw Error();
+        if(revision===profileRevision.current){setProfile(data.profile);setWorkspace(data.workspace);setCanCreateWorkspace(data.canCreateWorkspace);}
         lastVerified=Date.now();
         setGate('authorized');
       }catch{
@@ -103,8 +105,9 @@ export function App(){
     <p>{gate==='checking'?'Checking your session.':problem}</p>
     {gate==='unavailable'&&<div className="session-recovery"><button className="session-signout" onClick={()=>retryCheck.current()}>Try again</button><a href="/login">Return to sign in</a></div>}
   </main>;
-  const invitationMode=!!profile&&(!!inviteToken||!!workspace&&(profileFlow==='invitation'||(!profileFlow&&profile.completedChapters<3)));
-  if(!profile||!workspace||profileFlow||invitationMode)return <ProfileOnboarding invitationMode={invitationMode} joining={!!inviteToken} inviteToken={inviteToken} onInvitationFinish={()=>{profileRevision.current++;setProfile(p=>p?{...p,completedChapters:3}:p);setProfileFlow(null);window.scrollTo(0,0);}} onInvitationCancel={()=>{window.history.replaceState(null,'','/app');setInviteToken('');setProfileFlow(null);window.scrollTo(0,0);}} initial={profile} editing={profileFlow==='edit'} workspaceMode={!!profile&&profileFlow!=='edit'&&profileFlow!=='previous'&&(!workspace||profileFlow==='workspace'||profileFlow==='workspace-edit')} workspaceEditing={profileFlow==='workspace-edit'} workspace={workspace} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':inviteToken?'invitation':'workspace');}} onWorkspaceSaved={saved=>{profileRevision.current++;setWorkspace(saved);setProfile(p=>p?{...p,completedChapters:Math.max(2,p.completedChapters)}:p);setProfileFlow(mode=>mode==='workspace-edit'?'workspace-edit':'invitation');}} onWorkspaceBack={()=>{setProfileFlow(profileFlow==='workspace-edit'?null:'previous');window.scrollTo(0,0);}} onFinish={()=>{setProfileFlow(null);window.scrollTo(0,0);}} onSignOut={signOut} signingOut={busy} signOutError={problem}/>;
+  const joining=!!inviteToken||(!workspace&&!canCreateWorkspace);
+  const invitationMode=!!profile&&(joining||!!workspace&&(profileFlow==='invitation'||(!profileFlow&&profile.completedChapters<3)));
+  if(!profile||!workspace||profileFlow||invitationMode)return <ProfileOnboarding invitationMode={invitationMode} joining={joining} inviteToken={inviteToken} onInvitationFinish={()=>{profileRevision.current++;setProfile(p=>p?{...p,completedChapters:3}:p);setProfileFlow(null);window.scrollTo(0,0);}} onInvitationCancel={()=>{window.history.replaceState(null,'','/app');setInviteToken('');setProfileFlow(null);window.scrollTo(0,0);}} initial={profile} editing={profileFlow==='edit'} workspaceMode={!!profile&&profileFlow!=='edit'&&profileFlow!=='previous'&&(!workspace||profileFlow==='workspace'||profileFlow==='workspace-edit')} workspaceEditing={profileFlow==='workspace-edit'} workspace={workspace} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':joining?'invitation':'workspace');}} onWorkspaceSaved={saved=>{profileRevision.current++;setWorkspace(saved);setProfile(p=>p?{...p,completedChapters:Math.max(2,p.completedChapters)}:p);setProfileFlow(mode=>mode==='workspace-edit'?'workspace-edit':'invitation');}} onWorkspaceBack={()=>{setProfileFlow(profileFlow==='workspace-edit'?null:'previous');window.scrollTo(0,0);}} onFinish={()=>{setProfileFlow(null);window.scrollTo(0,0);}} onSignOut={signOut} signingOut={busy} signOutError={problem}/>;
   return <div className="app-shell">
     <Header/><DesktopSidebar active={active}/>
     <main className="preview-stage" id="main-content" aria-labelledby="section-title">

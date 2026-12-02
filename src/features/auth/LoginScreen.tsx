@@ -4,6 +4,7 @@ import { Header } from '../../components/Header/Header';
 import './login.css';
 
 export function LoginScreen() {
+  const [activationHelp,setActivationHelp]=useState(false);
   const [ready,setReady]=useState(false);
   const [checking,setChecking]=useState(true);
   const [busy,setBusy]=useState(false);
@@ -70,7 +71,8 @@ export function LoginScreen() {
             <button className="login-forgot" type="button" disabled>Forgot password?</button>
             <button className="login-submit" type="submit" disabled={!ready||busy}><span>{busy?"Signing in…":"Sign in"}</span><span className="login-submit-arrow" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.65}/></span></button>
           </form>
-          <div className="login-invite"><span>Received an invitation?</span><button type="button" disabled>Activate your account</button></div>
+          <div className="login-invite"><span>Received an invitation?</span><button type="button" aria-expanded={activationHelp} aria-controls="activation-help" onClick={()=>setActivationHelp(v=>!v)}>Account activation help</button></div>
+          {activationHelp&&<div className="login-preview-note" id="activation-help"><Info size={16} aria-hidden="true"/><span>Romantika is invitation-only. Ask the workspace owner to arrange your verified account and send you a private invitation link. Once approved, sign in with your own credentials. Never share your password.</span></div>}
           <footer className="login-footer"><span><Heart size={14} strokeWidth={1.5} aria-hidden="true"/> A private space for two.</span></footer>
         </section>
       </main>

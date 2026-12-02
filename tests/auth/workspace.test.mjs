@@ -22,5 +22,15 @@ test('workspace store binds owner and session and protects member role',async()=
  let query,args;const db={prepare(s){query=s;return{bind(...p){args=p;return{first:async()=>null};}}}};
  await createWorkspaceStore(db).save('a','hash',{anniversary:null,weddingDate:null},now);
  assert.match(query,/s\.revoked_at IS NULL/);assert.match(query,/role='owner'/);assert.match(query,/ON CONFLICT\(owner_id\)/);
- assert.deepEqual(args.slice(1),['a',null,null,now,now,'hash','a',now,now,'a','a']);
+ assert.deepEqual(args.slice(1),['a',null,null,now,now,'hash','a',now,now,'a','a','a']);
+});
+
+test('single-couple deployment prevents a second workspace at the write boundary',async()=>{
+ let query,args;const db={prepare(s){query=s;return{bind(...p){args=p;return{first:async()=>null};}}}};
+ const store=createWorkspaceStore(db);
+ assert.equal(await store.canCreate('b','hash',now),false);
+ assert.match(query,/NOT EXISTS \(SELECT 1 FROM workspaces\)/);
+ assert.deepEqual(args,['hash','b',now,now,'b']);
+ await store.save('b','hash',{anniversary:null,weddingDate:null},now);
+ assert.match(query,/NOT EXISTS \(SELECT 1 FROM workspaces\) OR EXISTS \(SELECT 1 FROM workspaces WHERE owner_id=\?\)/);
 });

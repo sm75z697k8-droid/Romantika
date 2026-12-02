@@ -22,13 +22,18 @@ export function validateWorkspace(body,now){
 const guard="EXISTS (SELECT 1 FROM auth_sessions s JOIN auth_allowed_users u ON u.subject=s.subject AND u.enabled=1 WHERE s.session_hash=? AND s.subject=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.idle_expires_at>?)";
 export function createWorkspaceStore(db){
  return {
+  async canCreate(subject,hash,now){
+   // This deployment is a single private couple space. Existing owners may edit;
+   // additional approved accounts must join, not create a separate workspace.
+   return !!(await db.prepare("SELECT 1 AS allowed WHERE "+guard+" AND (NOT EXISTS (SELECT 1 FROM workspaces) OR EXISTS (SELECT 1 FROM workspaces WHERE owner_id=?))").bind(hash,subject,now,now,subject).first());
+  },
   async read(subject,hash,now){
    return await db.prepare('SELECT w.anniversary,w.wedding_date AS weddingDate,m.role FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? AND '+guard).bind(subject,hash,subject,now,now).first();
   },
   async save(subject,hash,dates,now){
    // The INSERT trigger creates owner membership and advances progress in the same transaction.
    // An existing partner can never create a second space or modify owner-only settings.
-   return await db.prepare("INSERT INTO workspaces(id,owner_id,anniversary,wedding_date,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE "+guard+" AND EXISTS (SELECT 1 FROM profiles WHERE user_id=?) AND NOT EXISTS (SELECT 1 FROM workspace_members WHERE user_id=? AND role<>'owner') ON CONFLICT(owner_id) DO UPDATE SET anniversary=excluded.anniversary,wedding_date=excluded.wedding_date,updated_at=excluded.updated_at WHERE EXISTS (SELECT 1 FROM workspace_members WHERE user_id=excluded.owner_id AND workspace_id=workspaces.id AND role='owner') RETURNING anniversary,wedding_date AS weddingDate,'owner' AS role").bind(randomId(),subject,dates.anniversary,dates.weddingDate,now,now,hash,subject,now,now,subject,subject).first();
+   return await db.prepare("INSERT INTO workspaces(id,owner_id,anniversary,wedding_date,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE "+guard+" AND (NOT EXISTS (SELECT 1 FROM workspaces) OR EXISTS (SELECT 1 FROM workspaces WHERE owner_id=?)) AND EXISTS (SELECT 1 FROM profiles WHERE user_id=?) AND NOT EXISTS (SELECT 1 FROM workspace_members WHERE user_id=? AND role<>'owner') ON CONFLICT(owner_id) DO UPDATE SET anniversary=excluded.anniversary,wedding_date=excluded.wedding_date,updated_at=excluded.updated_at WHERE EXISTS (SELECT 1 FROM workspace_members WHERE user_id=excluded.owner_id AND workspace_id=workspaces.id AND role='owner') RETURNING anniversary,wedding_date AS weddingDate,'owner' AS role").bind(randomId(),subject,dates.anniversary,dates.weddingDate,now,now,hash,subject,now,now,subject,subject,subject).first();
   }
  };
 }

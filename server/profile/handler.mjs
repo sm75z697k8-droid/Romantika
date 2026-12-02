@@ -35,7 +35,7 @@ export function createProfileHandler({origin,sessions,store,workspaceStore,now=(
       const id=readCookie(request),identity=await sessions.authenticate(id);
       if(!id||!identity?.subject)return json({error:'unauthorized'},401,true);
       const hash=await digest(id);
-      if(request.method==='GET'){const t=now();const profile=await store.read(identity.subject,hash,t)??null;return json({authenticated:true,profile,...(workspaceStore?{workspace:profile?await workspaceStore.read(identity.subject,hash,t)??null:null}:{})});}
+      if(request.method==='GET'){const t=now();const profile=await store.read(identity.subject,hash,t)??null;return json({authenticated:true,profile,...(workspaceStore?{workspace:profile?await workspaceStore.read(identity.subject,hash,t)??null:null,canCreateWorkspace:await workspaceStore.canCreate(identity.subject,hash,t)}:{})});}
       if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
       const profile=validateProfile(await readBody(request));
       if(!profile)return json({error:'invalid_profile'},400);
