@@ -1,0 +1,62 @@
+import {createPasswordVerifier} from './auth/provider.mjs';
+import {createIdentityProvider} from './auth/identity.mjs';
+import {createD1Store} from './auth/d1-store.mjs';
+import {createVault,createSessions,readCookie,clearCookie,digest} from './auth/session.mjs';
+import {createAuthHandler} from './auth/handler.mjs';
+
+const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
+const redirect=(path)=>new Response(null,{status:303,headers:{...headers,location:path}});
+const publicAsset=path=>/^\/(?:assets|brand)\/[a-zA-Z0-9._-]+$/.test(path)&&!path.endsWith('.html');
+async function services(env){
+  if(env.AUTH_ENABLED!=='true'||!env.AUTH_DB||!env.SUPABASE_PUBLISHABLE_KEY||!env.SESSION_KEY)return null;
+  const store=createD1Store(env.AUTH_DB),vault=await createVault(env.SESSION_KEY);
+  const config={projectUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY};
+  const verifyPassword=createPasswordVerifier(config);
+  const provider=createIdentityProvider(config);
+  const sessions=createSessions({store,vault,verifyIdentity:provider.verifyIdentity});
+  // Local revocation must complete even if upstream sign-out fails.
+  const logout=sessions.logout.bind(sessions);
+  sessions.logout=async id=>{
+    if(!id)return;
+    const hash=await digest(id),row=await store.find(hash);
+    await logout(id);
+    if(row&&row.revoked_at===null&&row.encrypted_credentials){
+      try{const creds=await vault.open(row.encrypted_credentials,hash+':'+row.subject);await provider.revokeProvider(creds.accessToken);}catch{/* local session already revoked */}
+    }
+  };
+  return {sessions,store,verifyPassword};
+}
+export function createWorker({resolveServices=services}={}){
+  return {async fetch(request,env){
+    try{
+      const url=new URL(request.url),path=url.pathname;
+      if(url.origin!==env.APP_ORIGIN)return json({error:'forbidden'},403);
+      if(publicAsset(path)&&['GET','HEAD'].includes(request.method))return env.ASSETS.fetch(request);
+      if(path==='/api/auth/status'&&request.method==='GET'){
+        const svc=await resolveServices(env);
+        if(!svc)return json({ready:false});
+        const count=await env.AUTH_DB.prepare('SELECT count(*) AS n FROM auth_allowed_users WHERE enabled=1').first();
+        return json({ready:count.n>0});
+      }
+      if(path.startsWith('/api/')){
+        const svc=await resolveServices(env);
+        if(!svc)return json({error:'unavailable'},503);
+        return createAuthHandler({enabled:true,origin:env.APP_ORIGIN,...svc})(request);
+      }
+      if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
+      if(path!=='/login'){
+        const svc=await resolveServices(env);
+        const identity=svc?await svc.sessions.authenticate(readCookie(request)):null;
+        if(!identity)return redirect('/login');
+        if(path!=='/app')return redirect('/app');
+      }
+      const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:request.method}));
+      const h=new Headers(asset.headers);for(const [k,v] of Object.entries(headers))h.set(k,v);
+      h.delete('etag');h.delete('last-modified');
+      h.set('content-security-policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+      return new Response(asset.body,{status:asset.status,headers:h});
+    }catch{return json({error:'unavailable'},503);}
+  }};
+}
+export default createWorker();

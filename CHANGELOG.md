@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 — Phase 3.3B Live gateway
+- Worker-first protected document routing, same-origin auth API, Supabase identity verification adapter, D1 binding and explicit activation switch.
+- Login and sign-out UI wired to server, no app shell displayed without session verification; login remains disabled while configuration/enrollment incomplete.
+- Added mock gateway tests. Access-token-only expiry remains; refresh rotation, real account activation and recovery deferred.
+
 ## 0.7.0 — Phase 3.3A Secure session foundation
 - D1 auth schema, explicit user allowlist, opaque hashed session IDs, AES-GCM vault, expiry and local revocation.
 - Staged server auth handler with same-origin checks, rate limits, bounded request bodies and no-store responses. Added mock security contract tests.

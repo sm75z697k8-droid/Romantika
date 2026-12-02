@@ -1,0 +1,26 @@
+{
+  "name": "romantika",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-11-29",
+  "keep_vars": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "romantika-auth",
+      "database_id": "6965156a-f527-4992-bab3-3f4f18ce5e5f"
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://umxwhyxiosuamcwoukwn.supabase.co",
+    "APP_ORIGIN": "https://romantika.4b9fgkmtpy.workers.dev",
+    "AUTH_ENABLED": "false"
+  },
+  "preview_urls": false
+}

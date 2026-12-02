@@ -110,3 +110,6 @@
 .login-page .theme-option { border-radius:999px; }
 .login-page .theme-option[aria-pressed=true] { background:var(--entrance-bubble); }
 
+
+.login-eye:not(:disabled) { cursor:pointer; }
+.session-signout { margin-top:24px; min-height:44px; padding:10px 24px; border-radius:999px; border:1px solid var(--control-border); background:var(--surface); color:var(--accent); cursor:pointer; }
