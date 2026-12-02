@@ -5,6 +5,7 @@ import { readSection, sections } from './routes';
 import { DesktopSidebar } from '../components/DesktopSidebar/DesktopSidebar';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import './shell.css';
+import {ProfileOnboarding,isProfile,type Profile} from '../features/profile/ProfileOnboarding';
 
 type SessionGate = 'checking' | 'authorized' | 'unavailable';
 const MIN_CHECK_INTERVAL = 15000;
@@ -15,6 +16,9 @@ export function App(){
   const [gate,setGate]=useState<SessionGate>('checking');
   const [problem,setProblem]=useState('');
   const [busy,setBusy]=useState(false);
+  const [profile,setProfile]=useState<Profile|null>(null);
+  const [profileFlow,setProfileFlow]=useState<'new'|'edit'|null>(null);
+  const profileRevision=useRef(0);
   const signingOut=useRef(false);
   const retryCheck=useRef<()=>void>(()=>{});
   useEffect(()=>{
@@ -32,17 +36,20 @@ export function App(){
         pending=null;
       }
       if(pending||(!force&&Date.now()-lastVerified<MIN_CHECK_INTERVAL))return;
+      const revision=profileRevision.current;
       const controller=new AbortController();
       pending=controller;
       const timeout=window.setTimeout(()=>controller.abort(),15000);
       try{
-        const r=await fetch('/api/auth/session',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+        const r=await fetch('/api/profile',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
         if(disposed||signingOut.current||pending!==controller)return;
         if(r.status===401){setGate('checking');window.location.replace('/login');return;}
         if(!r.ok)throw Error();
         const data=await r.json();
         if(disposed||signingOut.current||pending!==controller)return;
         if(data.authenticated!==true){setGate('checking');window.location.replace('/login');return;}
+        if(data.profile!==null&&!isProfile(data.profile))throw Error();
+        if(revision===profileRevision.current)setProfile(data.profile);
         lastVerified=Date.now();
         setGate('authorized');
       }catch{
@@ -92,13 +99,14 @@ export function App(){
     <p>{gate==='checking'?'Checking your session.':problem}</p>
     {gate==='unavailable'&&<div className="session-recovery"><button className="session-signout" onClick={()=>retryCheck.current()}>Try again</button><a href="/login">Return to sign in</a></div>}
   </main>;
+  if(!profile||profileFlow)return <ProfileOnboarding initial={profile} editing={profileFlow==='edit'} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':'new');}} onFinish={()=>setProfileFlow(null)} onSignOut={signOut} signingOut={busy} signOutError={problem}/>;
   return <div className="app-shell">
     <Header/><DesktopSidebar active={active}/>
     <main className="preview-stage" id="main-content" aria-labelledby="section-title">
       <div className="section-preview" key={active}>
         <small>Phase 3.3 · {section.label}</small><h1 id="section-title">{section.title}</h1>
         <p>{section.description}</p><div className="preview-note">{section.phase} · Feature not built yet</div>
-        {active==='more'&&<><button className="session-signout" disabled={busy} onClick={signOut}>{busy?'Signing out…':'Sign out'}</button>{problem&&<p role="alert">{problem}</p>}</>}
+        {active==='more'&&<><div className="profile-summary"><span>{profile.displayName}<br/><small>{profile.locale==='ms'?'Bahasa Melayu':'English'} · Chapter {profile.completedChapters} saved</small></span><button onClick={()=>{setProfileFlow('edit');window.scrollTo(0,0);}}>Edit profile</button></div><button className="session-signout" disabled={busy} onClick={signOut}>{busy?'Signing out…':'Sign out'}</button>{problem&&<p role="alert">{problem}</p>}</>}
       </div>
     </main><BottomNavigation active={active}/>
   </div>;

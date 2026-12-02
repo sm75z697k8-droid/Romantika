@@ -3,6 +3,7 @@ import {createIdentityProvider} from './auth/identity.mjs';
 import {createD1Store} from './auth/d1-store.mjs';
 import {createVault,createSessions,readCookie,clearCookie,digest} from './auth/session.mjs';
 import {createAuthHandler} from './auth/handler.mjs';
+import {createProfileHandler,createProfileStore} from './profile/handler.mjs';
 
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
@@ -42,6 +43,7 @@ export function createWorker({resolveServices=services}={}){
       if(path.startsWith('/api/')){
         const svc=await resolveServices(env);
         if(!svc)return json({error:'unavailable'},503);
+        if(path==='/api/profile')return createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB)})(request);
         return createAuthHandler({enabled:true,origin:env.APP_ORIGIN,...svc})(request);
       }
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);

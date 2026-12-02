@@ -13,3 +13,5 @@ Login: `/login`; protected shell: `/app`. The form is disabled until secure auth
 Phase 3.3A stages server-only session modules and D1 schema; see `docs/phase-3/session-foundation.md`. Live authentication remains disabled.
 
 See `docs/phase-3/live-gateway.md` for activation requirements. Authentication is enabled in production configuration; the Worker still fails closed if required bindings or account authorization are missing.
+
+V0.8.0: The First Chapter. Apply `server/migrations/002_profiles.sql` before deployment. See `docs/phase-3/personal-profile.md`.

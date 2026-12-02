@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 — The First Chapter
+- Authenticated personal profile persistence with a D1 migration, session-derived owner, strict name/locale validation, same-origin writes and no-store responses.
+- Approved editorial onboarding, live monogram, animated language bubble, accessible focus and reduced-motion styles. Save confirmation and actual progress; later chapters marked unavailable.
+- Restore saved profile on sign-in, skip completed Chapter 01, edit via More. Keep existing app navigation and authentication backend intact. Added profile contract tests.
+
 ## 0.7.6 — Seamless authenticated navigation
 - Keep the app shell and Liquid Bubble Dock mounted during section changes; only section content changes.
 - Revalidate sessions in the background on hash changes, coalescing overlapping requests and throttling recently successful checks to 15 seconds. Recheck on visibility return and block on restored history documents or initial entry.
