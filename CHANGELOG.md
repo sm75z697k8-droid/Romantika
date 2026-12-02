@@ -156,3 +156,9 @@
 - Distinguish missing, malformed and unverified activation links; show progress only for eligible stages. No verification or workspace membership is implied by URL syntax.
 - Compact mobile authentication spacing, clear disabled actions, independent password visibility, accessible stage focus and reduced-motion transitions. Preserve desktop editorial layout and brand tokens.
 - No backend, migration, email, invitation or account changes. Add activation fragment classification regression tests. Real iPhone rendering and partner onboarding remain pending.
+
+### V0.9.5.2 — Foundation Assurance (2026-12-03)
+- Tighten document script CSP and deny plugin objects; preserve the existing pre-render appearance initializer through a same-origin static asset.
+- Prevent duplicate concurrent login submissions and improve form busy semantics.
+- Pin build tooling to observed versions; bootstrap a real dependency lockfile in Cloudflare CI. Add security-header regression coverage and backup/recovery runbook.
+- No database migrations, production data writes, credentials or approved design changes.

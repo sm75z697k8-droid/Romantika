@@ -29,3 +29,20 @@ test('provider checks verified non-anonymous identity remotely',async()=>{
     assert.deepEqual(await p.verifyIdentity('test-token'),expected);
   }
 });
+
+test('authentication documents block inline scripts, plugins and framing',async()=>{
+ const worker=createWorker();
+ for(const path of ['/login','/recover','/activate']){
+  const response=await worker.fetch(request(path),env);
+  assert.equal(response.status,200);
+  const csp=response.headers.get('content-security-policy');
+  assert.ok(csp.split(';').map(x=>x.trim()).includes("script-src 'self'"));
+  assert.ok(csp.includes("object-src 'none'"));
+  assert.ok(csp.includes("frame-ancestors 'none'"));
+  assert.equal(response.headers.get('referrer-policy'),'no-referrer');
+  assert.match(response.headers.get('cache-control'),/no-store/);
+ }
+ const script=await worker.fetch(request('/brand/theme-init.js'),env);
+ assert.equal(script.status,200);
+ assert.equal(await script.text(),'/brand/theme-init.js');
+});

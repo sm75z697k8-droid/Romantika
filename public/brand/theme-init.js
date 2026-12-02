@@ -1,0 +1,1 @@
+(function(){try{var t=localStorage.getItem('romantika-theme');var dark=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').setAttribute('content',dark?'#1F0B16':'#F8F3F7');}catch(e){}})();

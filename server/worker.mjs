@@ -68,7 +68,7 @@ export function createWorker({resolveServices=services}={}){
       const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:request.method}));
       const h=new Headers(asset.headers);for(const [k,v] of Object.entries(headers))h.set(k,v);
       h.delete('etag');h.delete('last-modified');
-      h.set('content-security-policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+      h.set('content-security-policy',"default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
       return new Response(asset.body,{status:asset.status,headers:h});
     }catch{return json({error:'unavailable'},503);}
   }};
