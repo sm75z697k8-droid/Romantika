@@ -44,3 +44,20 @@ export function createPasswordVerifier({ projectUrl, publishableKey, fetchImpl =
       refreshToken: data.refresh_token, expiresIn: data.expires_in };
   };
 }
+
+export function createRefreshVerifier({projectUrl,publishableKey,fetchImpl=(...args)=>globalThis.fetch(...args)}){
+  // Reuse strict hosted-origin validation without issuing a password request.
+  createPasswordVerifier({projectUrl,publishableKey,fetchImpl});
+  const url=new URL('/auth/v1/token?grant_type=refresh_token',projectUrl);
+  return async refreshToken=>{
+    if(typeof refreshToken!=='string'||!refreshToken||refreshToken.length>8192)return null;
+    let response;
+    try{response=await fetchImpl(url,{method:'POST',headers:{apikey:publishableKey,'content-type':'application/json',accept:'application/json'},body:JSON.stringify({refresh_token:refreshToken}),redirect:'manual',signal:AbortSignal.timeout(10000)});}
+    catch{throw new AuthFailure('unavailable','AUTH-NETWORK');}
+    if([400,401,403].includes(response.status))return null;
+    if(!response.ok)throw new AuthFailure('unavailable','AUTH-UPSTREAM');
+    let data;try{data=await response.json();}catch{throw new AuthFailure('unavailable','AUTH-RESPONSE');}
+    if(typeof data?.access_token!=='string'||!data.access_token||typeof data.refresh_token!=='string'||!data.refresh_token||!Number.isFinite(data.expires_in)||data.expires_in<=30||typeof data.user?.id!=='string'||!data.user.id||data.user.is_anonymous===true||typeof data.user.email_confirmed_at!=='string'||!Number.isFinite(Date.parse(data.user.email_confirmed_at)))return null;
+    return {subject:data.user.id,accessToken:data.access_token,refreshToken:data.refresh_token,expiresIn:data.expires_in};
+  };
+}

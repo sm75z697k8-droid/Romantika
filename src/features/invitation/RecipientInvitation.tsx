@@ -1,3 +1,4 @@
+import {recoveryUrl} from '../auth/session-navigation';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowRight,Clock,ShieldCheck,LockKeyhole,Heart,LoaderCircle,UserRound,RefreshCw} from 'lucide-react';
 import {Envelope,parseInvitation,OwnerInvitationChapter} from './InvitationChapter';
@@ -21,7 +22,7 @@ function RecipientInvitation({locale,token,signingOut,onSaving,onCancel,onJoined
  useEffect(()=>{if(joined)heading.current?.focus({preventScroll:true});else if(state==='verified'||state==='expired'||state==='unavailable'||state==='recover')panel.current?.focus({preventScroll:true});},[state,joined]);
  async function request(path:string,body?:object){
   const r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
-  if(r.status===401){window.location.replace('/login'+(activeToken.current?'#invite='+activeToken.current:''));throw Error('unauthorized');}
+  if(r.status===401){window.location.replace(recoveryUrl(activeToken.current?'#invite='+activeToken.current:window.location.hash));throw Error('unauthorized');}
   if(!r.ok)throw Error(String(r.status));
   return r.json();
  }

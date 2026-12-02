@@ -11,6 +11,14 @@ export function createD1Store(db) {
       statements.push(db.prepare('INSERT INTO auth_sessions(session_hash,subject,encrypted_credentials,created_at,expires_at,idle_expires_at) VALUES(?,?,?,?,?,?)').bind(row.session_hash,row.subject,row.encrypted_credentials,row.created_at,row.expires_at,row.idle_expires_at));
       await db.batch(statements);
     },
+    async compareCredentials(hash,expected,next,now) {
+      const r=await db.prepare('UPDATE auth_sessions SET encrypted_credentials=? WHERE session_hash=? AND encrypted_credentials=? AND revoked_at IS NULL AND expires_at>? AND idle_expires_at>? AND EXISTS(SELECT 1 FROM auth_allowed_users u WHERE u.subject=auth_sessions.subject AND u.enabled=1)').bind(next,hash,expected,now,now).run();
+      return r.meta.changes===1;
+    },
+    async revokeIfCredentials(hash,expected,now) {
+      const r=await db.prepare("UPDATE auth_sessions SET revoked_at=?,encrypted_credentials='' WHERE session_hash=? AND encrypted_credentials=? AND revoked_at IS NULL").bind(now,hash,expected).run();
+      return r.meta.changes===1;
+    },
     async touch(hash,now,idle) {
       const r=await db.prepare('UPDATE auth_sessions SET idle_expires_at=MAX(idle_expires_at,?) WHERE session_hash=? AND revoked_at IS NULL AND expires_at>? AND idle_expires_at>? AND EXISTS(SELECT 1 FROM auth_allowed_users u WHERE u.subject=auth_sessions.subject AND u.enabled=1)').bind(idle,hash,now,now).run();
       return r.meta.changes===1;

@@ -1,3 +1,4 @@
+import {recoveryUrl} from '../auth/session-navigation';
 import {useEffect,useRef,useState,type FormEvent,type KeyboardEvent} from 'react';
 import {ArrowRight,LockKeyhole,UserRound,ArrowLeft} from 'lucide-react';
 import {Header} from '../../components/Header/Header';
@@ -47,7 +48,7 @@ export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,si
    try{
      const response=await fetch('/api/profile',{method:'PUT',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({displayName:name,locale})});
      if(!alive.current)return;
-     if(response.status===401){window.location.replace('/login'+(inviteToken?'#invite='+inviteToken:''));return;}
+     if(response.status===401){window.location.replace(recoveryUrl(inviteToken?'#invite='+inviteToken:window.location.hash));return;}
      if(response.status===400){setError(lang.invalid);return;}
      if(!response.ok)throw Error();
      const result=await response.json();

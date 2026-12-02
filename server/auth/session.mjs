@@ -35,30 +35,70 @@ export function sessionCookie(id,seconds) {
   return COOKIE_NAME+'='+id+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+seconds;
 }
 export const clearCookie = () => COOKIE_NAME+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0';
-export function createSessions({store,vault,verifyIdentity,now=()=>Math.floor(Date.now()/1000)}) {
+// Local limits apply even when provider-side session limits are not configured.
+export const SESSION_ABSOLUTE_SECONDS=8*60*60, SESSION_IDLE_SECONDS=30*60;
+const REFRESH_MARGIN=90, REFRESH_LOCK_SECONDS=35;
+const markerPattern=/^refreshing\.(\d+)\.[0-9a-f]{64}$/;
+export function createSessions({store,vault,verifyIdentity,refreshIdentity,now=()=>Math.floor(Date.now()/1000),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}) {
+  const live=(row,t)=>!!row&&row.revoked_at===null&&row.expires_at>t&&row.idle_expires_at>t;
   return {
     async start(identity,oldId=null) {
       if(!identity?.subject||!identity.accessToken||!Number.isFinite(identity.expiresIn)||!(await store.allowed(identity.subject)))return null;
-      const created=now(), expires=created+Math.min(3600,Math.floor(identity.expiresIn)-30);
-      if(expires<=created)return null;
+      const created=now(), accessExpiresAt=created+Math.min(3600,Math.floor(identity.expiresIn)-30);
+      if(accessExpiresAt<=created)return null;
+      const renewable=typeof refreshIdentity==='function'&&typeof identity.refreshToken==='string'&&!!identity.refreshToken;
+      const expires=renewable?created+SESSION_ABSOLUTE_SECONDS:accessExpiresAt;
       const id=randomId(),hash=await digest(id);
-      // Stage A: access-token-bounded session. No refresh token retained until refresh rotation is tested.
-      const encrypted=await vault.seal({accessToken:identity.accessToken},hash+':'+identity.subject);
-      await store.replace(oldId?await digest(oldId):null,{session_hash:hash,subject:identity.subject,encrypted_credentials:encrypted,created_at:created,expires_at:expires,idle_expires_at:Math.min(expires,created+1800)});
+      const encrypted=await vault.seal({accessToken:identity.accessToken,...(renewable?{refreshToken:identity.refreshToken,accessExpiresAt}:{})},hash+':'+identity.subject);
+      await store.replace(oldId?await digest(oldId):null,{session_hash:hash,subject:identity.subject,encrypted_credentials:encrypted,created_at:created,expires_at:expires,idle_expires_at:Math.min(expires,created+SESSION_IDLE_SECONDS)});
       return {id,maxAge:expires-created};
     },
     async authenticate(id) {
       if(!id||!/^[0-9a-f]{64}$/.test(id))return null;
-      const hash=await digest(id),row=await store.find(hash),t=now();
-      if(!row||row.revoked_at!==null||row.expires_at<=t||row.idle_expires_at<=t||!(await store.allowed(row.subject)))return null;
-      const creds=await vault.open(row.encrypted_credentials,hash+':'+row.subject);
-      const identity=await verifyIdentity(creds.accessToken);
-      if(!identity||identity.subject!==row.subject)return null;
-      const checkedAt=now();
-      if(checkedAt>=row.expires_at||checkedAt>=row.idle_expires_at)return null;
-      // Conditional touch rechecks revocation and allowlist after the provider call.
-      if(!(await store.touch(hash,checkedAt,Math.min(row.expires_at,checkedAt+1800))))return null;
-      return {subject:row.subject,...(typeof identity.email==='string'&&identity.email?{email:identity.email}:{})};
+      const hash=await digest(id);
+      // One durable compare-and-swap claim per rotation, across Worker isolates.
+      // The lock replaces ciphertext temporarily. A crash cannot replay a possibly consumed token.
+      for(let attempt=0;attempt<5;attempt++){
+        const row=await store.find(hash),t=now();
+        if(!live(row,t)||!(await store.allowed(row.subject)))return null;
+        const current=row.encrypted_credentials,marker=markerPattern.exec(current);
+        if(marker){
+          if(t-Number(marker[1])>=REFRESH_LOCK_SECONDS){
+            // Revoke only the unchanged stale claim, never a newer completed rotation.
+            if(await store.revokeIfCredentials(hash,current,t))return null;
+            continue;
+          }
+          if(attempt===4)throw Error('AUTH-REFRESH-BUSY');
+          await wait(250*(attempt+1));continue;
+        }
+        const context=hash+':'+row.subject,creds=await vault.open(current,context);
+        if(typeof creds.accessToken!=='string'||!creds.accessToken)return null;
+        let access=creds.accessToken;
+        if(typeof creds.refreshToken==='string'&&Number.isSafeInteger(creds.accessExpiresAt)&&t>=creds.accessExpiresAt-REFRESH_MARGIN){
+          if(typeof refreshIdentity!=='function')return null;
+          const lock='refreshing.'+t+'.'+randomId();
+          if(!(await store.compareCredentials(hash,current,lock,t)))continue;
+          let next;
+          try{next=await refreshIdentity(creds.refreshToken);}catch{
+            // Unknown transport outcome: never release a potentially consumed refresh token.
+            // Subsequent requests fail closed until the stale claim is retired.
+            throw Error('AUTH-REFRESH-UNCERTAIN');
+          }
+          if(!next||next.subject!==row.subject||typeof next.accessToken!=='string'||!next.accessToken||typeof next.refreshToken!=='string'||!next.refreshToken||!Number.isFinite(next.expiresIn)||next.expiresIn<=30){
+            await store.revokeIfCredentials(hash,lock,now());return null;
+          }
+          const refreshedAt=now(), encrypted=await vault.seal({accessToken:next.accessToken,refreshToken:next.refreshToken,accessExpiresAt:refreshedAt+Math.min(3600,Math.floor(next.expiresIn)-30)},context);
+          if(!(await store.compareCredentials(hash,lock,encrypted,refreshedAt)))return null;
+          access=next.accessToken;
+        }
+        const identity=await verifyIdentity(access);
+        if(!identity||identity.subject!==row.subject)return null;
+        const checkedAt=now();
+        if(!live(row,checkedAt))return null;
+        if(!(await store.touch(hash,checkedAt,Math.min(row.expires_at,checkedAt+SESSION_IDLE_SECONDS))))return null;
+        return {subject:row.subject,...(typeof identity.email==='string'&&identity.email?{email:identity.email}:{})};
+      }
+      throw Error('AUTH-REFRESH-BUSY');
     },
     async logout(id) { if(id&&/^[0-9a-f]{64}$/.test(id))await store.revoke(await digest(id),now()); }
   };

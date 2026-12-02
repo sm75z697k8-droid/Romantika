@@ -1,4 +1,4 @@
-import {createPasswordVerifier} from './auth/provider.mjs';
+import {createPasswordVerifier,createRefreshVerifier} from './auth/provider.mjs';
 import {createIdentityProvider} from './auth/identity.mjs';
 import {createD1Store} from './auth/d1-store.mjs';
 import {createVault,createSessions,readCookie,clearCookie,digest} from './auth/session.mjs';
@@ -19,7 +19,7 @@ async function services(env){
   const config={projectUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY};
   const verifyPassword=createPasswordVerifier(config);
   const provider=createIdentityProvider(config);
-  const sessions=createSessions({store,vault,verifyIdentity:provider.verifyIdentity});
+  const sessions=createSessions({store,vault,verifyIdentity:provider.verifyIdentity,refreshIdentity:createRefreshVerifier(config)});
   // Local revocation must complete even if upstream sign-out fails.
   const logout=sessions.logout.bind(sessions);
   sessions.logout=async id=>{
@@ -56,7 +56,7 @@ export function createWorker({resolveServices=services}={}){
       if(path!=='/login'){
         const svc=await resolveServices(env);
         const identity=svc?await svc.sessions.authenticate(readCookie(request)):null;
-        if(!identity)return redirect('/login');
+        if(!identity)return redirect(readCookie(request)?'/login?session=ended':'/login');
         if(path!=='/app')return redirect('/app');
       }
       const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:request.method}));

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4 — Secure by Nature
+- Encrypted server-side renewable sessions with 8-hour absolute and 30-minute inactivity limits; legacy sessions remain access-token bounded.
+- Durable D1 compare-and-swap refresh claim, conditional completion/revocation, fail-closed handling for uncertain refresh, and no schema change.
+- Contextual login notice, allowlisted destination restoration, private connection recovery and retry. Existing invitation/account data preserved.
+
 ## 0.9.3.1 — Our Little World
 - Dedicated responsive More settings page with compact member identity, grouped personal/shared and account settings, real last-checked time, and no placeholder labels.
 - Owner-only milestone edits preserved; partner reads the same saved dates. Existing invitation management and profile edits retained, with consistent settings return and focus restoration.

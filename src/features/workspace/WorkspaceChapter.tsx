@@ -1,3 +1,4 @@
+import {recoveryUrl} from '../auth/session-navigation';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ArrowRight,CalendarDays,Heart,Check,ArrowLeft,X,Gem,UserRound,Info,LoaderCircle} from 'lucide-react';
 import type {Locale} from '../profile/ProfileOnboarding';
@@ -42,7 +43,7 @@ export function WorkspaceChapter({displayName,partnerName,draft,onDraftChange,lo
   try{
    const r=await fetch('/api/workspace',{method:'PUT',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({anniversary:anniversary||null,weddingDate:weddingDate||null})});
    if(!alive.current)return;
-   if(r.status===401){window.location.replace('/login');return;}
+   if(r.status===401){window.location.replace(recoveryUrl());return;}
    if(r.status===400){setError(lang.invalid);return;}
    if(r.status===403){setError(lang.denied);return;}
    if(!r.ok)throw Error();

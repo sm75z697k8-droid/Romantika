@@ -125,3 +125,20 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+.login-recovery-notice{display:flex;align-items:center;gap:10px;background:var(--surface-soft);border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:16px;color:var(--accent)}
+.login-recovery-notice>svg{flex:none}
+.login-recovery-notice>span{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--text-muted)}
+.login-recovery-notice strong{font-size:13px;color:var(--text);font-weight:600}
+.login-status-retry{min-height:44px;border:0;background:none;color:var(--accent);font-size:12px;font-weight:600;margin-bottom:8px;cursor:pointer}
+.secure-recovery-main{max-width:440px;margin:0 auto;text-align:center;padding:26px max(24px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:15px;align-items:stretch}
+.secure-recovery-emblem{display:grid;place-items:center;margin:20px auto 0;width:70px;height:70px;border-radius:50%;background:var(--gradient-brand);color:var(--on-brand);box-shadow:var(--shadow)}
+.secure-recovery-main h1{font:italic 500 clamp(40px,9vw,54px)/1.06 var(--font-display);margin:0;color:var(--text)}
+.secure-recovery-main p{margin:0;color:var(--text-muted);font-size:13px}
+.secure-recovery-main .login-eyebrow{font-size:10px;letter-spacing:.15em}
+.secure-recovery-progress{height:4px;border-radius:999px;overflow:hidden;background:var(--border);margin:8px 0}
+.secure-recovery-progress span{display:block;width:40%;height:100%;background:var(--gradient-brand);border-radius:999px;animation:secure-check 1.25s var(--ease-standard) infinite}
+.secure-recovery-link{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:var(--accent);font-size:13px;text-decoration:none}
+.secure-recovery-main footer{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--text-muted);font-size:11px;margin-top:8px}
+@keyframes secure-check{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){.secure-recovery-progress span{animation:none;margin:auto}}

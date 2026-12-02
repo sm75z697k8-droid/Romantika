@@ -1,3 +1,4 @@
+import {recoveryUrl} from '../auth/session-navigation';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {ArrowRight,Clock,ShieldCheck,LockKeyhole,MailCheck,Share2,Copy,Heart,RefreshCw,XCircle,LoaderCircle} from 'lucide-react';
 import type {Locale} from '../profile/ProfileOnboarding';
@@ -24,7 +25,7 @@ export function OwnerInvitationChapter({locale,displayName,joining,token,signing
  useEffect(()=>{const timer=window.setInterval(()=>setClock(Date.now()/1000+offset.current),30000);return()=>clearInterval(timer);},[]);
  async function request(action:string,body?:object){
   const r=await fetch('/api/invitation'+action,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
-  if(r.status===401){window.location.replace('/login'+(joining?'#invite='+token:''));throw Error('unauthorized');}
+  if(r.status===401){window.location.replace(recoveryUrl(joining&&token?'#invite='+token:window.location.hash));throw Error('unauthorized');}
   if(!r.ok)throw Error(String(r.status));
   return r.json();
  }
