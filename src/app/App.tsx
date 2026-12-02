@@ -6,6 +6,7 @@ import { DesktopSidebar } from '../components/DesktopSidebar/DesktopSidebar';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import './shell.css';
 import {ProfileOnboarding,isProfile,type Profile} from '../features/profile/ProfileOnboarding';
+import {isWorkspace,type Workspace} from '../features/workspace/WorkspaceChapter';
 
 type SessionGate = 'checking' | 'authorized' | 'unavailable';
 const MIN_CHECK_INTERVAL = 15000;
@@ -17,7 +18,8 @@ export function App(){
   const [problem,setProblem]=useState('');
   const [busy,setBusy]=useState(false);
   const [profile,setProfile]=useState<Profile|null>(null);
-  const [profileFlow,setProfileFlow]=useState<'new'|'edit'|null>(null);
+  const [profileFlow,setProfileFlow]=useState<'workspace'|'workspace-edit'|'edit'|null>(null);
+  const [workspace,setWorkspace]=useState<Workspace|null>(null);
   const profileRevision=useRef(0);
   const signingOut=useRef(false);
   const retryCheck=useRef<()=>void>(()=>{});
@@ -49,7 +51,8 @@ export function App(){
         if(disposed||signingOut.current||pending!==controller)return;
         if(data.authenticated!==true){setGate('checking');window.location.replace('/login');return;}
         if(data.profile!==null&&!isProfile(data.profile))throw Error();
-        if(revision===profileRevision.current)setProfile(data.profile);
+        if(data.workspace!==null&&!isWorkspace(data.workspace))throw Error();
+        if(revision===profileRevision.current){setProfile(data.profile);setWorkspace(data.workspace);}
         lastVerified=Date.now();
         setGate('authorized');
       }catch{
@@ -99,14 +102,14 @@ export function App(){
     <p>{gate==='checking'?'Checking your session.':problem}</p>
     {gate==='unavailable'&&<div className="session-recovery"><button className="session-signout" onClick={()=>retryCheck.current()}>Try again</button><a href="/login">Return to sign in</a></div>}
   </main>;
-  if(!profile||profileFlow)return <ProfileOnboarding initial={profile} editing={profileFlow==='edit'} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':'new');}} onFinish={()=>setProfileFlow(null)} onSignOut={signOut} signingOut={busy} signOutError={problem}/>;
+  if(!profile||!workspace||profileFlow)return <ProfileOnboarding initial={profile} editing={profileFlow==='edit'} workspaceMode={!!profile&&profileFlow!=='edit'&&(!workspace||profileFlow==='workspace'||profileFlow==='workspace-edit')} workspaceEditing={profileFlow==='workspace-edit'} workspace={workspace} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':'workspace');}} onWorkspaceSaved={saved=>{profileRevision.current++;setWorkspace(saved);setProfile(p=>p?{...p,completedChapters:Math.max(2,p.completedChapters)}:p);setProfileFlow(mode=>mode==='workspace-edit'?'workspace-edit':'workspace');}} onWorkspaceBack={()=>{setProfileFlow(workspace?'workspace-edit'===profileFlow?null:'edit':'edit');window.scrollTo(0,0);}} onFinish={()=>{setProfileFlow(null);window.scrollTo(0,0);}} onSignOut={signOut} signingOut={busy} signOutError={problem}/>;
   return <div className="app-shell">
     <Header/><DesktopSidebar active={active}/>
     <main className="preview-stage" id="main-content" aria-labelledby="section-title">
       <div className="section-preview" key={active}>
-        <small>Phase 3.3 · {section.label}</small><h1 id="section-title">{section.title}</h1>
+        <small>Phase 3.4 · {section.label}</small><h1 id="section-title">{section.title}</h1>
         <p>{section.description}</p><div className="preview-note">{section.phase} · Feature not built yet</div>
-        {active==='more'&&<><div className="profile-summary"><span>{profile.displayName}<br/><small>{profile.locale==='ms'?'Bahasa Melayu':'English'} · Chapter {profile.completedChapters} saved</small></span><button onClick={()=>{setProfileFlow('edit');window.scrollTo(0,0);}}>Edit profile</button></div><button className="session-signout" disabled={busy} onClick={signOut}>{busy?'Signing out…':'Sign out'}</button>{problem&&<p role="alert">{problem}</p>}</>}
+        {active==='more'&&<><div className="profile-summary"><span>{profile.displayName}<br/><small>{profile.locale==='ms'?'Bahasa Melayu':'English'} · Chapter {profile.completedChapters} saved</small></span><button onClick={()=>{setProfileFlow('edit');window.scrollTo(0,0);}}>Edit profile</button></div><div className="profile-summary workspace-summary"><span>Our space<br/><small>Anniversary: {workspace.anniversary??'Not set'}<br/>Wedding: {workspace.weddingDate??'Not set'}</small></span>{workspace.role==='owner'&&<button onClick={()=>{setProfileFlow('workspace-edit');window.scrollTo(0,0);}}>Edit dates</button>}</div><button className="session-signout" disabled={busy} onClick={signOut}>{busy?'Signing out…':'Sign out'}</button>{problem&&<p role="alert">{problem}</p>}</>}
       </div>
     </main><BottomNavigation active={active}/>
   </div>;

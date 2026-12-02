@@ -7,7 +7,7 @@ export function validateProfile(body){
   if(!displayName||Array.from(displayName).length>60||/[\p{Cc}\p{Cf}]/u.test(displayName)||!/[\p{L}\p{N}]/u.test(displayName))return null;
   return {displayName,locale:body.locale};
 }
-async function readBody(request){
+export async function readBody(request){
   const reader=request.body?.getReader();if(!reader)return null;
   const chunks=[];let size=0;
   while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2048){await reader.cancel();return null;}chunks.push(value);}
@@ -26,7 +26,7 @@ export function createProfileStore(db){
     }
   };
 }
-export function createProfileHandler({origin,sessions,store,now=()=>Math.floor(Date.now()/1000)}){
+export function createProfileHandler({origin,sessions,store,workspaceStore,now=()=>Math.floor(Date.now()/1000)}){
   return async request=>{
     try{
       if(new URL(request.url).origin!==origin||new URL(request.url).pathname!=='/api/profile')return json({error:'forbidden'},403);
@@ -35,7 +35,7 @@ export function createProfileHandler({origin,sessions,store,now=()=>Math.floor(D
       const id=readCookie(request),identity=await sessions.authenticate(id);
       if(!id||!identity?.subject)return json({error:'unauthorized'},401,true);
       const hash=await digest(id);
-      if(request.method==='GET')return json({authenticated:true,profile:await store.read(identity.subject,hash,now())??null});
+      if(request.method==='GET'){const t=now();const profile=await store.read(identity.subject,hash,t)??null;return json({authenticated:true,profile,...(workspaceStore?{workspace:profile?await workspaceStore.read(identity.subject,hash,t)??null:null}:{})});}
       if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
       const profile=validateProfile(await readBody(request));
       if(!profile)return json({error:'invalid_profile'},400);

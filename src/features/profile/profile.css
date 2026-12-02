@@ -53,3 +53,23 @@
 .profile-summary { margin-top:24px;padding:16px;background:var(--surface);border-radius:24px;display:flex;align-items:center;gap:12px;max-width:400px; }
 .profile-summary span { flex:1;min-width:0;overflow-wrap:anywhere; }
 .profile-summary button { min-height:44px;border:0;background:none;color:var(--accent);cursor:pointer; }
+
+.workspace-identity { flex-direction:row;align-items:center;gap:14px; }
+.workspace-symbol { position:relative;display:grid;place-items:center;width:68px;height:68px;flex:none;color:var(--on-brand); }
+.workspace-orbit { position:absolute;top:13px;width:40px;height:40px;border-radius:50%;background:var(--gradient-brand);border:1px solid #FFFFFF33;left:4px; }
+.workspace-orbit:nth-child(2) { left:24px;background:linear-gradient(135deg,#4A0D3A,#5B2A86); }
+.workspace-symbol svg { position:relative;z-index:1;filter:drop-shadow(0 1px 3px #1F0B1655); }
+.workspace-identity>div:last-child { min-width:0;display:flex;flex-direction:column;gap:3px; }
+.workspace-identity small { font-size:10px;letter-spacing:.12em;color:var(--text-muted); }
+.workspace-identity strong { font-size:19px;font-weight:600;line-height:1.3; }
+.workspace-identity p,.workspace-dates p { font-size:12px;line-height:1.5;margin:0;color:var(--text-muted); }
+.workspace-dates { display:flex;flex-direction:column;gap:15px; }
+.workspace-dates h2 { font-size:15px;font-weight:600;margin:0 0 4px; }
+.workspace-date-control { display:flex;align-items:center;gap:10px;min-width:0;min-height:52px;border:1px solid var(--control-border);border-radius:999px;background:var(--surface);padding:0 12px 0 16px;color:var(--text-muted); }
+.workspace-date-control:focus-within { outline:2px solid var(--focus);outline-offset:2px; }
+.workspace-date-control>svg { flex:none; }
+.workspace-date-control input { flex:1;min-width:0;width:0;max-width:100%;min-height:50px;padding:0;border:0;background:transparent;outline:none;color:var(--text); }
+.workspace-date-control input:focus { outline:none; }
+.workspace-date-control button { border:0;min-width:44px;height:44px;border-radius:50%;background:transparent;color:var(--text-muted);cursor:pointer;display:grid;place-items:center; }
+.workspace-summary small { font-size:12px;letter-spacing:0;text-transform:none; }
+.chapter-intro h1:focus { outline:none; }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 — A Future for Two
+- Create one authenticated workspace per owner with atomic membership and saved Chapter 02 progress. Optional civil-calendar dates use Malaysia timezone and validation. Persist and edit via More; authorization is server-side, no client-provided owner or membership IDs.
+- Extend the existing onboarding shell with Chapter 02 and an honest Chapter 03 pending screen. Preserve Chapter 01 and navigation. Partner invitations, join flow and shared financial data remain pending.
+
 ## 0.8.0 — The First Chapter
 - Authenticated personal profile persistence with a D1 migration, session-derived owner, strict name/locale validation, same-origin writes and no-store responses.
 - Approved editorial onboarding, live monogram, animated language bubble, accessible focus and reduced-motion styles. Save confirmation and actual progress; later chapters marked unavailable.
