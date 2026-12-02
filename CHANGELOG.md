@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5 — Login focus polish
+- Remove the duplicate native input focus rectangle from the login email and password fields. Preserve the existing rounded theme-aware focus ring on the containing field and keyboard focus on buttons.
+- No authentication, credential handling or session changes.
+
 ## 0.7.4 — Worker transport compatibility
 - Use manual redirect mode with explicit rejection of redirects for Supabase authentication, identity checks and logout. Preserve the runtime fetch receiver using an arrow wrapper.
 - Retain timeout, fixed HTTPS provider validation, credential isolation and session allowlist. Add receiver and redirect regression tests. No account changes.
