@@ -30,3 +30,35 @@
 @keyframes invite-letter{from{transform:translateY(10px);opacity:.5}to{transform:none;opacity:1}}
 @media(max-width:340px){.invitation-envelope{width:80px}.invitation-card strong{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.invitation-letter{animation:none}}
+
+/* Recipient-only editorial entrance; owner invitation layout is preserved. */
+.invitation-recipient{gap:15px;margin-top:19px}
+.recipient-art{width:124px;height:124px;align-self:center;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;background:radial-gradient(circle,var(--surface-soft),transparent 75%)}
+.recipient-art .invitation-envelope{width:108px}
+.recipient-intro{text-align:center}
+.recipient-intro>small,.recipient-identity small{font-size:10px;letter-spacing:.12em;color:var(--text-muted);font-weight:600}
+.recipient-intro h1{margin-top:10px;font-size:clamp(40px,10vw,56px)}
+.recipient-intro p{margin:10px auto 0}
+.recipient-panel{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.recipient-panel:focus{outline:2px solid var(--focus);outline-offset:3px}
+.recipient-identity,.recipient-message{display:flex;align-items:center;gap:12px;min-width:0}
+.recipient-identity>div,.recipient-message>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.recipient-monogram,.recipient-pair-avatars>span{flex:none;display:grid;place-items:center;border-radius:50%;background:var(--gradient-brand);color:var(--on-brand);width:58px;height:58px;font:italic 500 32px/1 var(--font-display);overflow:hidden}
+.recipient-identity strong{font-size:18px;overflow-wrap:anywhere}
+.recipient-verified{display:flex;gap:5px;align-items:center;color:var(--accent);font-size:11px}
+.recipient-message>svg,.recipient-message>span{color:var(--accent);flex:none}
+.recipient-message strong{font-size:14px}
+.recipient-message p,.recipient-consent,.recipient-privacy{font-size:12px;line-height:1.55;color:var(--text-muted);margin:0}
+.recipient-privacy{display:flex;align-items:flex-start;gap:8px;border-top:1px solid var(--border);padding-top:12px}
+.recipient-privacy svg{flex:none;margin-top:2px}
+.recipient-pair{padding:22px;background:var(--surface);border-radius:24px;text-align:center}
+.recipient-pair-avatars{display:flex;justify-content:center;align-items:center;position:relative;width:max-content;margin:0 auto}
+.recipient-pair-avatars>span{width:80px;height:80px;font-size:42px;border:1px solid var(--control-border);animation:pair-left .48s var(--ease-standard) both}
+.recipient-pair-avatars>span+span{margin-left:-9px;animation-name:pair-right}
+.recipient-pair-avatars i{position:absolute;top:50%;left:50%;width:30px;height:30px;transform:translate(-50%,-50%);display:grid;place-items:center;background:var(--surface-soft);color:var(--accent);border-radius:50%;animation:pair-heart .35s .2s var(--ease-standard) both}
+.recipient-pair p{font-size:14px;overflow-wrap:anywhere;margin:16px 0 0}
+@keyframes pair-left{from{transform:translateX(-18px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pair-right{from{transform:translateX(18px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pair-heart{from{opacity:0}to{opacity:1}}
+@media(max-height:700px){.recipient-art{width:104px;height:104px}.recipient-art .invitation-envelope{width:89px}.invitation-recipient{gap:12px}}
+@media(prefers-reduced-motion:reduce){.recipient-pair-avatars>span,.recipient-pair-avatars i{animation:none}}

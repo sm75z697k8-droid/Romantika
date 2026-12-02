@@ -19,6 +19,7 @@ export function App(){
   const [busy,setBusy]=useState(false);
   const [profile,setProfile]=useState<Profile|null>(null);
   const [profileFlow,setProfileFlow]=useState<'workspace'|'workspace-edit'|'previous'|'edit'|'invitation'|null>(null);
+  const [recipientFlow,setRecipientFlow]=useState(false);
   const [inviteToken,setInviteToken]=useState(()=>/^#invite=[0-9a-f]{64}$/.test(window.location.hash)?window.location.hash.slice(8):'');
   const [canCreateWorkspace,setCanCreateWorkspace]=useState(false);
   const [workspace,setWorkspace]=useState<Workspace|null>(null);
@@ -55,7 +56,7 @@ export function App(){
         if(data.profile!==null&&!isProfile(data.profile))throw Error();
         if(data.workspace!==null&&!isWorkspace(data.workspace))throw Error();
         if(typeof data.canCreateWorkspace!=='boolean')throw Error();
-        if(revision===profileRevision.current){setProfile(data.profile);setWorkspace(data.workspace);setCanCreateWorkspace(data.canCreateWorkspace);}
+        if(revision===profileRevision.current){setProfile(data.profile);setWorkspace(data.workspace);setCanCreateWorkspace(data.canCreateWorkspace);if(!data.workspace&&!data.canCreateWorkspace)setRecipientFlow(true);}
         lastVerified=Date.now();
         setGate('authorized');
       }catch{
@@ -86,13 +87,13 @@ export function App(){
   },[login]);
   const section=sections.find(x=>x.id===active)!;
   useEffect(()=>{document.title=(login?'Sign in':section.label)+' · Romantika';},[login,section.label]);
-  async function signOut(){
+  async function signOut(switchToken=''){
     if(signingOut.current)return;
     signingOut.current=true;setBusy(true);setProblem('');
     try{
       const r=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
       if(!r.ok)throw Error();
-      setGate('checking');window.location.replace('/login');
+      setGate('checking');window.location.replace('/login'+(/^[0-9a-f]{64}$/.test(switchToken)?'#invite='+switchToken:''));
     }catch{
       signingOut.current=false;
       setProblem('Sign-out could not be confirmed. Please try again.');
@@ -105,16 +106,16 @@ export function App(){
     <p>{gate==='checking'?'Checking your session.':problem}</p>
     {gate==='unavailable'&&<div className="session-recovery"><button className="session-signout" onClick={()=>retryCheck.current()}>Try again</button><a href="/login">Return to sign in</a></div>}
   </main>;
-  const joining=!!inviteToken||(!workspace&&!canCreateWorkspace);
+  const joining=!!inviteToken||recipientFlow||(!workspace&&!canCreateWorkspace);
   const invitationMode=!!profile&&(joining||!!workspace&&(profileFlow==='invitation'||(!profileFlow&&profile.completedChapters<3)));
-  if(!profile||!workspace||profileFlow||invitationMode)return <ProfileOnboarding invitationMode={invitationMode} joining={joining} inviteToken={inviteToken} onInvitationFinish={()=>{profileRevision.current++;setProfile(p=>p?{...p,completedChapters:3}:p);setProfileFlow(null);window.scrollTo(0,0);}} onInvitationCancel={()=>{window.history.replaceState(null,'','/app');setInviteToken('');setProfileFlow(null);window.scrollTo(0,0);}} initial={profile} editing={profileFlow==='edit'} workspaceMode={!!profile&&profileFlow!=='edit'&&profileFlow!=='previous'&&(!workspace||profileFlow==='workspace'||profileFlow==='workspace-edit')} workspaceEditing={profileFlow==='workspace-edit'} workspace={workspace} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':joining?'invitation':'workspace');}} onWorkspaceSaved={saved=>{profileRevision.current++;setWorkspace(saved);setProfile(p=>p?{...p,completedChapters:Math.max(2,p.completedChapters)}:p);setProfileFlow(mode=>mode==='workspace-edit'?'workspace-edit':'invitation');}} onWorkspaceBack={()=>{setProfileFlow(profileFlow==='workspace-edit'?null:'previous');window.scrollTo(0,0);}} onFinish={()=>{setProfileFlow(null);window.scrollTo(0,0);}} onSignOut={signOut} signingOut={busy} signOutError={problem}/>;
+  if(!profile||!workspace||profileFlow||invitationMode)return <ProfileOnboarding onJoined={(saved,space)=>{profileRevision.current++;setProfile(saved);setWorkspace(space);setRecipientFlow(false);setInviteToken('');setProfileFlow(null);window.history.replaceState(null,'','/app');setActive('home');window.scrollTo(0,0);}} onSwitchAccount={value=>void signOut(value)} invitationMode={invitationMode} joining={joining} inviteToken={inviteToken} onInvitationFinish={()=>{profileRevision.current++;setProfile(p=>p?{...p,completedChapters:3}:p);setProfileFlow(null);window.scrollTo(0,0);}} onInvitationCancel={()=>{window.history.replaceState(null,'','/app');setInviteToken('');setRecipientFlow(!workspace&&!canCreateWorkspace);setProfileFlow(null);window.scrollTo(0,0);}} initial={profile} editing={profileFlow==='edit'} workspaceMode={!!profile&&profileFlow!=='edit'&&profileFlow!=='previous'&&(!workspace||profileFlow==='workspace'||profileFlow==='workspace-edit')} workspaceEditing={profileFlow==='workspace-edit'} workspace={workspace} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':joining?'invitation':'workspace');}} onWorkspaceSaved={saved=>{profileRevision.current++;setWorkspace(saved);setProfile(p=>p?{...p,completedChapters:Math.max(2,p.completedChapters)}:p);setProfileFlow(mode=>mode==='workspace-edit'?'workspace-edit':'invitation');}} onWorkspaceBack={()=>{setProfileFlow(profileFlow==='workspace-edit'?null:'previous');window.scrollTo(0,0);}} onFinish={()=>{setProfileFlow(null);window.scrollTo(0,0);}} onSignOut={()=>void signOut()} signingOut={busy} signOutError={problem}/>;
   return <div className="app-shell">
     <Header/><DesktopSidebar active={active}/>
     <main className="preview-stage" id="main-content" aria-labelledby="section-title">
       <div className="section-preview" key={active}>
         <small>Phase 3.4 · {section.label}</small><h1 id="section-title">{section.title}</h1>
         <p>{section.description}</p><div className="preview-note">{section.phase} · Feature not built yet</div>
-        {active==='more'&&<><div className="profile-summary"><span>{profile.displayName}<br/><small>{profile.locale==='ms'?'Bahasa Melayu':'English'} · Chapter {profile.completedChapters} saved</small></span><button onClick={()=>{setProfileFlow('edit');window.scrollTo(0,0);}}>Edit profile</button></div><div className="profile-summary workspace-summary"><span>Our space<br/><small>Anniversary: {formatMilestone(workspace.anniversary,profile.locale)}<br/>Wedding: {formatMilestone(workspace.weddingDate,profile.locale)}</small></span>{workspace.role==='owner'&&<button onClick={()=>{setProfileFlow('workspace-edit');window.scrollTo(0,0);}}>Edit dates</button>}</div><button className="session-signout" onClick={()=>{setProfileFlow('invitation');window.scrollTo(0,0);}}>Manage partner invitation</button><button className="session-signout" disabled={busy} onClick={signOut}>{busy?'Signing out…':'Sign out'}</button>{problem&&<p role="alert">{problem}</p>}</>}
+        {active==='more'&&<><div className="profile-summary"><span>{profile.displayName}<br/><small>{profile.locale==='ms'?'Bahasa Melayu':'English'} · Chapter {profile.completedChapters} saved</small></span><button onClick={()=>{setProfileFlow('edit');window.scrollTo(0,0);}}>Edit profile</button></div><div className="profile-summary workspace-summary"><span>Our space<br/><small>Anniversary: {formatMilestone(workspace.anniversary,profile.locale)}<br/>Wedding: {formatMilestone(workspace.weddingDate,profile.locale)}</small></span>{workspace.role==='owner'&&<button onClick={()=>{setProfileFlow('workspace-edit');window.scrollTo(0,0);}}>Edit dates</button>}</div><button className="session-signout" onClick={()=>{setProfileFlow('invitation');window.scrollTo(0,0);}}>Manage partner invitation</button><button className="session-signout" disabled={busy} onClick={()=>void signOut()}>{busy?'Signing out…':'Sign out'}</button>{problem&&<p role="alert">{problem}</p>}</>}
       </div>
     </main><BottomNavigation active={active}/>
   </div>;

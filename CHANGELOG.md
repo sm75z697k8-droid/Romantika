@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2 — The Invitation
+- Dedicated editorial recipient entrance, verified inviter identity, explicit accept, safe expiry/unavailable recovery and account switching.
+- Membership confirmation before paired monograms and in-app transition; no schema or credential changes. Tests cover preview transport and SQL eligibility guards.
+
 ## 0.9.1 — Partner activation readiness
 - Protect the existing single-couple workspace at the server write boundary: additional approved accounts must join rather than create another space. Expose server-derived eligibility to onboarding.
 - Accept a shared invitation link or paste it after sign-in, and show actual account activation guidance. No public registration or automatic allowlisting. Existing owner and saved data preserved.

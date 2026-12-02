@@ -23,6 +23,12 @@ export function createInvitationStore(db){
   async finish(subject,hash,t){
    return !!await db.prepare("UPDATE profiles SET onboarding_step=3,updated_at=? WHERE user_id=? AND "+guard+" AND EXISTS (SELECT 1 FROM workspace_members WHERE user_id=profiles.user_id) RETURNING onboarding_step").bind(t,subject,hash,subject,t,t).first();
   },
+  async preview(subject,hash,email,tokenHash,t){
+   // Do not disclose existence, expiry or inviter identity to an unrelated account.
+   const row=await db.prepare("SELECT CASE WHEN expires_at>? AND revoked_at IS NULL AND accepted_at IS NULL THEN p.display_name ELSE NULL END AS displayName,CASE WHEN expires_at<=? AND revoked_at IS NULL AND accepted_at IS NULL THEN 'expired' WHEN expires_at>? AND revoked_at IS NULL AND accepted_at IS NULL THEN 'verified' ELSE 'unavailable' END AS status,expires_at AS expiresAt FROM workspace_invitations JOIN workspaces w ON w.id=workspace_invitations.workspace_id JOIN profiles p ON p.user_id=w.owner_id WHERE token_hash=? AND recipient_email=? AND "+guard+" AND EXISTS (SELECT 1 FROM profiles WHERE user_id=?) AND NOT EXISTS (SELECT 1 FROM workspace_members WHERE user_id=?) AND NOT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id=workspace_invitations.workspace_id AND role='partner') AND EXISTS (SELECT 1 FROM workspaces w JOIN auth_allowed_users u ON u.subject=w.owner_id AND u.enabled=1 JOIN workspace_members m ON m.user_id=w.owner_id AND m.workspace_id=w.id AND m.role='owner' WHERE w.id=workspace_invitations.workspace_id AND w.owner_id<>?)").bind(t,t,t,tokenHash,email,hash,subject,t,t,subject,subject,subject).first();
+   if(row?.status==='verified'&&typeof row.displayName==='string')return {status:'verified',displayName:row.displayName,expiresAt:row.expiresAt};
+   return row?.status==='expired'?{status:'expired'}:{status:'unavailable'};
+  },
   async accept(subject,hash,email,tokenHash,t){
    // A single conditional statement and its trigger atomically consume the invite and create the unique partner membership.
    const row=await db.prepare("UPDATE workspace_invitations SET accepted_at=?,accepted_by=? WHERE token_hash=? AND recipient_email=? AND expires_at>? AND accepted_at IS NULL AND revoked_at IS NULL AND "+guard+" AND EXISTS (SELECT 1 FROM profiles WHERE user_id=?) AND NOT EXISTS (SELECT 1 FROM workspace_members WHERE user_id=?) AND NOT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id=workspace_invitations.workspace_id AND role='partner') AND EXISTS (SELECT 1 FROM workspaces w JOIN auth_allowed_users u ON u.subject=w.owner_id AND u.enabled=1 JOIN workspace_members m ON m.user_id=w.owner_id AND m.workspace_id=w.id AND m.role='owner' WHERE w.id=workspace_invitations.workspace_id AND w.owner_id<>?) RETURNING invitation_id").bind(t,subject,tokenHash,email,t,hash,subject,t,t,subject,subject,subject).first();
@@ -38,7 +44,7 @@ export function createInvitationHandler({origin,sessions,store,rateStore,now=()=
   try{
    const url=new URL(request.url),path=url.pathname,action=path.split('/').pop();
    if(url.origin!==origin)return json({error:'forbidden'},403);
-   if(!['invitation','create','revoke','finish','accept'].includes(action)||!/^\/api\/invitation(?:\/(?:create|revoke|finish|accept))?$/.test(path))return json({error:'not_found'},404);
+   if(!['invitation','create','revoke','finish','accept','preview'].includes(action)||!/^\/api\/invitation(?:\/(?:create|revoke|finish|accept|preview))?$/.test(path))return json({error:'not_found'},404);
    const reading=action==='invitation';
    if(request.method!==(reading?'GET':'POST'))return json({error:'method_not_allowed'},405);
    if(!reading&&(request.headers.get('origin')!==origin||request.headers.get('sec-fetch-site')==='cross-site'))return json({error:'forbidden'},403);
@@ -69,7 +75,9 @@ export function createInvitationHandler({origin,sessions,store,rateStore,now=()=
    if(keys.length!==1||typeof body.token!=='string'||! /^[0-9a-f]{64}$/.test(body.token))return json({error:'invalid_request'},400);
    const email=normalizeEmail(identity.email);
    if(!email)return json({error:'invitation_unavailable'},403);
-   return await store.accept(subject,hash,email,await digest(body.token),now())?json({ok:true}):json({error:'invitation_unavailable'},403);
+   const tokenHash=await digest(body.token);
+   if(action==='preview')return json({preview:await store.preview(subject,hash,email,tokenHash,now()),serverTime:now()});
+   return await store.accept(subject,hash,email,tokenHash,now())?json({ok:true}):json({error:'invitation_unavailable'},403);
   }catch{return json({error:'unavailable'},503);}
  };
 }
