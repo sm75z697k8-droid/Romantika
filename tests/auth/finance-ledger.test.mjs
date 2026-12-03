@@ -10,7 +10,7 @@ function fixture(){
  db.exec("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1),('outsider',1); INSERT INTO profiles VALUES('owner','Synthetic Owner','en',1,100,101),('partner','Synthetic Partner','ms',1,100,101),('outsider','Synthetic Outsider','en',1,100,101); INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103); INSERT INTO workspace_invitations VALUES('space','invite','invite-hash','partner@example.test',104,86504,NULL,NULL,NULL); UPDATE workspace_invitations SET accepted_at=105,accepted_by='partner';");
  for(const name of ['owner','partner','outsider'])db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(name+'-hash',name,'synthetic',now-1,now+100,now+100);
  const before=snapshot(db);
- db.exec(readFileSync(new URL('../../server/finance/staged-ledger.sql',import.meta.url),'utf8'));
+ db.exec(readFileSync(new URL('../../server/migrations/008_finance.sql',import.meta.url),'utf8'));
  const adapter={prepare(q){return {bind(...args){return {async first(){return db.prepare(q).get(...args)??null;},async all(){return {results:db.prepare(q).all(...args)};}};}};}};
  const ledger=createLedgerStore(adapter);
  const account=(actor='owner',purpose='wedding',visibility='shared')=>ledger.createAccount(actor,actor+'-hash',{label:'Synthetic',purpose,visibility},now);
