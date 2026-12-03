@@ -18,7 +18,8 @@ export function summarize(rows,now){
  if(sum>BigInt(Number.MAX_SAFE_INTEGER))throw Error('balance overflow');
  const balanceSen=count?Number(sum):null;
  const both=balanceSen!==null&&targetSen!==null;
- const progressTenths=both?(sum*1000n+BigInt(targetSen)/2n)/BigInt(targetSen):null;
+ let progressTenths=both?(sum*1000n+BigInt(targetSen)/2n)/BigInt(targetSen):null;
+ if(both&&balanceSen<targetSen&&progressTenths>=1000n)progressTenths=999n; // never display 100% before reaching the target
  // Decimal string keeps even very large ratios exact; capped fill is separate.
  return {currency:'MYR',balanceSen,targetSen,revision,state:balanceSen===null?(targetSen===null?'unconfigured':'target_only'):targetSen===null?'no_target':balanceSen>=targetSen?'achieved':balanceSen===0?'zero':'in_progress',
   progressTenths:progressTenths===null?null:String(progressTenths),
