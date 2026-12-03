@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1.1 — A Promise Kept
+- Guided bilingual setup, confirmation, server-confirmed completion, protected target clearing and refined masked card.
+- Atomic optional target, account and opening creation; revision guards and conflict recovery. Financial activation remains gated until verification.
+
+
 ## 0.10.1 — For Our Forever (4.2D interface)
 - Add bilingual wedding fund and Savings setup, exact formatting, default-hidden device privacy and bounded in-memory freshness.
 - Stage atomic first shared account plus opening balance, conflict-safe shared target management and tests. Financial production activation remains disabled.
