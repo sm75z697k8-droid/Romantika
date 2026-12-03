@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1 — For Our Forever (4.2D interface)
+- Add bilingual wedding fund and Savings setup, exact formatting, default-hidden device privacy and bounded in-memory freshness.
+- Stage atomic first shared account plus opening balance, conflict-safe shared target management and tests. Financial production activation remains disabled.
+
+
 ## 0.10.1 — Financial Bridge (4.2C staged)
 - Add a secure, disabled-by-default savings summary and audited target revisions; checked sen aggregation and exact progress states.
 - Extend offline encrypted backup rehearsal to financial accounts, ordered transactions and target history without restoring access. No live database migration or financial UI.
