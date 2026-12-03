@@ -30,6 +30,10 @@ export function createWorkspaceStore(db){
   async read(subject,hash,now){
    return await db.prepare('SELECT w.anniversary,w.wedding_date AS weddingDate,m.role,(SELECT p.display_name FROM workspace_members other JOIN profiles p ON p.user_id=other.user_id JOIN auth_allowed_users u ON u.subject=other.user_id AND u.enabled=1 WHERE other.workspace_id=m.workspace_id AND other.user_id<>m.user_id LIMIT 1) AS partnerName FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? AND '+guard).bind(subject,hash,subject,now,now).first();
   },
+  async updateDates(subject,hash,dates,expected,now){
+   // Atomic null-safe compare-and-set. No insert, no role changes, no migration.
+   return await db.prepare("UPDATE workspaces SET anniversary=?,wedding_date=?,updated_at=? WHERE owner_id=? AND "+guard+" AND EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id=workspaces.id AND m.user_id=workspaces.owner_id AND m.role='owner') AND anniversary IS ? AND wedding_date IS ? RETURNING anniversary,wedding_date AS weddingDate,'owner' AS role").bind(dates.anniversary,dates.weddingDate,now,subject,hash,subject,now,now,expected.anniversary,expected.weddingDate).first();
+  },
   async save(subject,hash,dates,now){
    // The INSERT trigger creates owner membership and advances progress in the same transaction.
    // An existing partner can never create a second space or modify owner-only settings.
@@ -42,14 +46,25 @@ export function createWorkspaceHandler({origin,sessions,store,now=()=>Math.floor
   try{
    const url=new URL(request.url);
    if(url.origin!==origin||url.pathname!=='/api/workspace')return json({error:'forbidden'},403);
-   if(!['GET','PUT'].includes(request.method))return json({error:'method_not_allowed'},405);
-   if(request.method==='PUT'&&(request.headers.get('origin')!==origin||request.headers.get('sec-fetch-site')==='cross-site'))return json({error:'forbidden'},403);
+   if(!['GET','PUT','PATCH'].includes(request.method))return json({error:'method_not_allowed'},405);
+   if(request.method!=='GET'&&(request.headers.get('origin')!==origin||request.headers.get('sec-fetch-site')==='cross-site'))return json({error:'forbidden'},403);
    const id=readCookie(request),identity=await sessions.authenticate(id);
    if(!id||!identity?.subject)return json({error:'unauthorized'},401,true);
    const hash=await digest(id),t=now();
    if(request.method==='GET')return json({workspace:await store.read(identity.subject,hash,t)??null});
    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
-   const dates=validateWorkspace(await readBody(request),t);
+   const body=await readBody(request);
+   if(request.method==='PATCH'){
+    if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==2||!Object.hasOwn(body,'dates')||!Object.hasOwn(body,'expected'))return json({error:'invalid_request'},400);
+    const dates=validateWorkspace(body.dates,t),expected=validateWorkspace(body.expected,t);
+    if(!dates||!expected)return json({error:'invalid_dates'},400);
+    const saved=await store.updateDates(identity.subject,hash,dates,expected,now());
+    if(saved)return json({workspace:saved});
+    const current=await store.read(identity.subject,hash,now());
+    if(current?.role!=='owner')return json({error:'not_permitted'},403);
+    return json({error:'milestones_changed',workspace:current},409);
+   }
+   const dates=validateWorkspace(body,t);
    if(!dates)return json({error:'invalid_dates'},400);
    const saved=await store.save(identity.subject,hash,dates,now());
    if(!saved)return json({error:'not_permitted'},403);

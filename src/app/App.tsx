@@ -8,6 +8,7 @@ import {PasswordRecovery} from '../features/auth/PasswordRecovery';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import './shell.css';
 import {ProfileOnboarding,isProfile,type Profile} from '../features/profile/ProfileOnboarding';
+import {MilestoneEditor} from '../features/workspace/MilestoneEditor';
 import {isWorkspace,type Workspace} from '../features/workspace/WorkspaceChapter';
 
 import {recoveryUrl} from '../features/auth/session-navigation';
@@ -40,6 +41,8 @@ export function App(){
   const [syncing,setSyncing]=useState(false);
   const [returnFocus,setReturnFocus]=useState<MoreFocus|null>(null);
   const returnScroll=useRef(0);
+  const [milestoneNotice,setMilestoneNotice]=useState(false);
+  useEffect(()=>{if(!milestoneNotice)return;const timer=window.setTimeout(()=>setMilestoneNotice(false),4500);return()=>clearTimeout(timer);},[milestoneNotice]);
   useEffect(()=>{
     if(login)return;
     let disposed=false;
@@ -129,11 +132,13 @@ export function App(){
   if(gate!=='authorized')return <SessionRecovery checking={gate==='checking'} locale={profile?.locale??'en'} onRetry={()=>retryCheck.current()}/>;
   const joining=!!inviteToken||recipientFlow||(!workspace&&!canCreateWorkspace);
   const invitationMode=!!profile&&(joining||!!workspace&&(profileFlow==='invitation'||(!profileFlow&&profile.completedChapters<3)));
+  function closeMilestones(){setProfileFlow(null);setActive('more');window.history.replaceState(null,'','/app#more');}
+  if(profileFlow==='workspace-edit'&&profile&&workspace&&!joining)return <MilestoneEditor workspace={workspace} locale={profile.locale} onClose={closeMilestones} onSaved={saved=>{profileRevision.current++;setWorkspace(previous=>({...saved,partnerName:previous?.partnerName??null}));setMilestoneNotice(true);closeMilestones();}}/>;
   if(!profile||!workspace||profileFlow||invitationMode)return <ProfileOnboarding settingsMode={active==='more'&&!joining&&(profileFlow==='edit'||profileFlow==='workspace-edit'||profileFlow==='invitation')} onJoined={(saved,space)=>{profileRevision.current++;setProfile(saved);setWorkspace(space);setRecipientFlow(false);setInviteToken('');setProfileFlow(null);window.history.replaceState(null,'','/app');setActive('home');window.scrollTo(0,0);}} onSwitchAccount={value=>void signOut(value)} invitationMode={invitationMode} joining={joining} inviteToken={inviteToken} onInvitationFinish={()=>{profileRevision.current++;setProfile(p=>p?{...p,completedChapters:3}:p);setProfileFlow(null);refreshCheck.current();if(active!=='more')window.scrollTo(0,0);}} onInvitationCancel={()=>{window.history.replaceState(null,'','/app');setInviteToken('');setRecipientFlow(!workspace&&!canCreateWorkspace);setProfileFlow(null);window.scrollTo(0,0);}} initial={profile} editing={profileFlow==='edit'} workspaceMode={!!profile&&profileFlow!=='edit'&&profileFlow!=='previous'&&(!workspace||profileFlow==='workspace'||profileFlow==='workspace-edit')} workspaceEditing={profileFlow==='workspace-edit'} workspace={workspace} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':joining?'invitation':'workspace');}} onWorkspaceSaved={saved=>{profileRevision.current++;setWorkspace(previous=>({...saved,partnerName:previous?.partnerName??null}));setProfile(p=>p?{...p,completedChapters:Math.max(2,p.completedChapters)}:p);setProfileFlow(mode=>mode==='workspace-edit'?'workspace-edit':'invitation');}} onWorkspaceBack={()=>{setProfileFlow(profileFlow==='workspace-edit'?null:'previous');if(active!=='more')window.scrollTo(0,0);}} onFinish={()=>{setProfileFlow(null);if(active!=='more')window.scrollTo(0,0);}} onSignOut={()=>void signOut()} signingOut={busy} signOutError={problem}/>;
   return <div className="app-shell">
     <Header/><DesktopSidebar active={active}/>
     <main className={'preview-stage'+(active==='more'?' more-stage':'')} id="main-content" aria-labelledby="section-title">
-      {active==='more'?<MorePage profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={problem} onOpen={(destination,focus)=>{returnScroll.current=window.scrollY;setReturnFocus(focus??destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
+      {active==='more'?<MorePage milestoneNotice={milestoneNotice} profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={problem} onOpen={(destination,focus)=>{returnScroll.current=window.scrollY;setReturnFocus(focus??destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
         <small>Phase 3.4 · {section.label}</small><h1 id="section-title">{section.title}</h1>
         <p>{section.description}</p><div className="preview-note">{section.phase} · Feature not built yet</div>
       </div>}

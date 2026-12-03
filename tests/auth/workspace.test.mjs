@@ -34,3 +34,15 @@ test('single-couple deployment prevents a second workspace at the write boundary
  await store.save('b','hash',{anniversary:null,weddingDate:null},now);
  assert.match(query,/NOT EXISTS \(SELECT 1 FROM workspaces\) OR EXISTS \(SELECT 1 FROM workspaces WHERE owner_id=\?\)/);
 });
+
+test('conditional milestone edits require same-origin, verified account and exact request shape',async()=>{
+ let calls=0;
+ const handler=createWorkspaceHandler({origin,now:()=>now,sessions:{authenticate:async id=>id?{subject:'a'}:null},store:{updateDates:async(s,h,d,e)=>{calls++;return {...d,role:'owner'};}}});
+ const dates={anniversary:null,weddingDate:null},body={dates,expected:dates};
+ assert.equal((await handler(req('PATCH',body,{origin:'https://other.test'}))).status,403);
+ assert.equal((await handler(req('PATCH',body,{cookie:''}))).status,401);
+ assert.equal((await handler(req('PATCH',{...body,owner:'a'}))).status,400);
+ assert.equal((await handler(req('PATCH',{dates,expected:{...dates,role:'owner'}}))).status,400);
+ assert.equal((await handler(req('PATCH',body))).status,200);
+ assert.equal(calls,1);
+});

@@ -178,3 +178,8 @@
 - Refine More: equal partner identity, server-driven invitation status, compact milestones, personal and account groups, truthful security/privacy/release information, synchronized appearance sheet and restrained footer.
 - Reuse existing profile/language editor, recovery flow and authorized invitation APIs. Restore settings scroll and focus; retain shared dock, theme tokens and backend. No data migrations or automatic writes.
 - Add three connection-state regression tests; real iPhone/desktop visual review remains required.
+
+### V0.9.6.2 — Our Milestones (2026-12-03)
+- Dedicated Pearl/Midnight date editor, native inputs, optional clear controls, Malaysia calendar previews, validation, dirty-state confirmation and successful-save feedback. Preserve original onboarding.
+- Add same-origin, owner/session-authorized PATCH compare-and-set against original date values; stale edits rejected atomically, with explicit latest-date review. Existing onboarding PUT contract retained. No schema migrations or automatic production writes.
+- Add five regression tests for date logic, authorized conditional updates, conflicts and clearing. Browser beforeunload protection is best effort; device acceptance remains required.

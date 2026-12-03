@@ -90,3 +90,22 @@ test('real SQLite: replacement, revocation, expiry and revoked session block pre
   assert.equal(sql.prepare('SELECT count(*) AS n FROM workspace_members').get().n,1);
  }finally{sql.close();}
 });
+
+test('real SQLite: milestone compare-and-set denies stale writes and partner changes; clearing is supported',async()=>{
+ const f=await fixture(),{sql,send,workspace,invite}=f;
+ try{
+  const initial={anniversary:'2020-02-29',weddingDate:'2035-12-03'},edited={...initial,weddingDate:'2036-01-01'};
+  assert.equal((await send(workspace,'/api/workspace','a',initial,'PUT')).status,200);
+  const patch=(actor,dates,expected)=>send(workspace,'/api/workspace',actor,{dates,expected},'PATCH');
+  assert.equal((await patch('a',edited,initial)).status,200);
+  const stale=await patch('a',{anniversary:null,weddingDate:null},initial);assert.equal(stale.status,409);assert.equal((await stale.json()).workspace.weddingDate,edited.weddingDate);
+  assert.equal((await patch('c',initial,edited)).status,403);
+  const created=await(await send(invite,'/api/invitation/create','a',{email:'partner@example.test'})).json();
+  assert.equal((await send(invite,'/api/invitation/accept','b',{token:created.token})).status,200);
+  assert.equal((await patch('b',initial,edited)).status,403);
+  assert.equal((await patch('a',{anniversary:null,weddingDate:null},edited)).status,200);
+  assert.equal((await patch('a',initial,{anniversary:null,weddingDate:null})).status,200);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM workspaces').get().n,1);
+  assert.equal((await(await send(workspace,'/api/workspace','b')).json()).workspace.weddingDate,initial.weddingDate);
+ }finally{sql.close();}
+});

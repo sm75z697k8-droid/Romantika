@@ -86,3 +86,5 @@
 @media(min-width:768px){.more-dialog{inset:0;margin:auto;border-radius:26px;padding:24px;max-width:calc(100% - 32px)}.more-dialog-handle{display:none}}
 @media(min-width:1024px){.app-shell>.more-stage{max-width:1080px;padding:clamp(36px,4vw,64px) 8px 64px}.more-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:'identity personal' 'milestones security';align-items:start;gap:24px}.more-identity{grid-area:identity}.more-milestones{grid-area:milestones}.more-personal{grid-area:personal}.more-security{grid-area:security}}
 @media(prefers-reduced-motion:reduce){.more-identity,.more-spin,.more-dialog[open]{animation:none}.more-row{transition:none!important}}
+
+.more-page .more-milestone-notice{display:flex;align-items:center;gap:7px;color:var(--success);font-size:.8125rem;margin:0;max-width:none}
