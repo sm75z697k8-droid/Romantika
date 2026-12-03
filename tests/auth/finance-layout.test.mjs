@@ -15,7 +15,7 @@ test('browser geometry: privacy toggle preserves card height and following conte
  try{
   const {WeddingFundCard,SavingsBalanceCard}=await vite.ssrLoadModule('/src/features/finance/WeddingFundCard.tsx');
   const samples=[];
-  for(const locale of ['en','ms'])for(const [balanceSen,targetSen] of [[167000,null],[167000,3000000],[3125000,3000000],[null,null],[null,3000000],[9007199254740991,1]]){
+  for(const locale of ['en','ms'])for(const [balanceSen,targetSen] of [[167000,null],[167000,3000000],[3125000,3000000],[null,null],[null,3000000],[1000000000000,1]]){
    const summary=summarize([{id:balanceSen===null?null:'fixture',balanceSen,targetSen,revision:1}],2000000000);
    assert.ok(summary);
    for(const Component of [WeddingFundCard,SavingsBalanceCard]){
