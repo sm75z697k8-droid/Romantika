@@ -1,0 +1,9 @@
+# V0.10.1 — Our Wedding Fund / 4.2B
+Status: staged ledger foundation. Not a live financial feature.
+- Uses existing D1 workspace/session model and bound parameters. Authenticated identity and session hash must come from verified server-side cookies, never client input. No HTTP route yet.
+- Integer MYR sen; opening balances, contributions, withdrawals, expenses, refunds, credited dividends, paired transfers and exact compensating reversals. Immutable event rows. SQL triggers validate balance, membership, ownership, refund totals and reversal links at insertion. Per-account cap RM10 billion; aggregate arithmetic still needs a checked read model.
+- Shared wedding balances exclude all private accounts and life-after-marriage accounts. Shared/private transfers blocked until an explicitly approved disclosure policy is implemented. Transfers across shared purposes reduce one fund and increase the other. Account metadata immutable at this stage; account lifecycle and idempotent account creation are future setup work.
+- Idempotent transaction requests are scoped to authenticated actor and workspace. Same key and payload replays; changed payload conflicts. No general transaction editing or deletion. The first opening balance must precede other active events.
+- Schema deliberately resides outside server/migrations until the existing fail-closed backup rehearsal is upgraded to cover financial records, replay constraints, restore ordering and audit history. Do not apply staged-ledger.sql to production yet. No existing tables changed.
+- Next: finance-aware backup/restore, goal schema and secure summary endpoint; then functional setup, UI, device-local privacy, verified freshness, recovery and accessibility. No real balances, targets, or placeholders presented as data.
+- SQLite rehearsal is not a live D1 concurrency test. Test provider-backed authorization, D1 write behavior, capacity and backup restore in isolation before enabling routes.
