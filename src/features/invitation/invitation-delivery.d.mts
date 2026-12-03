@@ -1,1 +1,2 @@
 export function invitationEmailDraft(input:{recipient:string;link:string;origin:string;locale:'en'|'ms';displayName:string}):string|null;
+export function invitationEmailView(input:{enabled:boolean;activated:boolean;status:string;cooldown:number}):{state:'submitted'|'activated'|'account_exists'|'rate_limited'|'failed'|'unknown'|'ready'|'unavailable';complete:boolean;canSend:boolean;coolingDown:boolean};
