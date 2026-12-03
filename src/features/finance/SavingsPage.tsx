@@ -1,0 +1,71 @@
+import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {ArrowLeft,LockKeyhole,Plus,Target} from 'lucide-react';
+import {WeddingFundCard,copy,type FinanceLocale} from './WeddingFundCard';
+import {useBalancePrivacy,useFinanceSummary,type FinanceView} from './useFinance';
+import {parseAmount,type FinanceSummary} from './finance-state.mjs';
+import {recoveryUrl} from '../auth/session-navigation';
+const words={
+ en:{title:'Every little step.',intro:'Build our future, one plan at a time.',setup:'Our first account',label:'Account name',placeholder:'e.g. Wedding ASB',opening:'Current recorded balance (RM)',accountNote:'Only include money designated for the wedding. Enter 0 if you are starting from zero. This account is visible to both partners.',create:'Create shared account',target:'Our savings target',targetLabel:'Wedding savings target (RM)',targetNote:'A shared target is optional. It does not change your recorded savings.',save:'Save target',remove:'Clear target',saving:'Saving…',failed:'We could not confirm the change. Refresh before trying again.',conflict:'The saved information changed elsewhere. Review the latest records before trying again.',load:'Use latest target',saved:'Change confirmed. Updating saved records.',invalid:'Enter a valid amount with up to two decimal places.',setupDone:'Your initial account is recorded. Additional accounts and transaction management will be introduced in Savings.',protected:'Reveal financial information to manage your plan.',coming:'Savings setup is not yet active. No financial records can be created from this screen until activation.',readOnly:'Refresh the verified records before making changes.'},
+ ms:{title:'Setiap langkah kecil.',intro:'Bina masa depan kita, satu rancangan pada satu masa.',setup:'Akaun pertama kita',label:'Nama akaun',placeholder:'cth. ASB perkahwinan',opening:'Baki semasa yang direkodkan (RM)',accountNote:'Masukkan hanya wang untuk perkahwinan. Masukkan 0 jika bermula dari kosong. Akaun ini boleh dilihat oleh kedua-dua pasangan.',create:'Cipta akaun bersama',target:'Sasaran simpanan kita',targetLabel:'Sasaran simpanan perkahwinan (RM)',targetNote:'Sasaran bersama adalah pilihan. Ia tidak mengubah baki simpanan.',save:'Simpan sasaran',remove:'Padam sasaran',saving:'Menyimpan…',failed:'Perubahan tidak dapat disahkan. Muat semula sebelum mencuba lagi.',conflict:'Rekod telah berubah di tempat lain. Semak rekod terkini sebelum mencuba lagi.',load:'Guna sasaran terkini',saved:'Perubahan disahkan. Mengemas kini rekod.',invalid:'Masukkan amaun sah dengan maksimum dua tempat perpuluhan.',setupDone:'Akaun pertama telah direkodkan. Akaun tambahan dan pengurusan transaksi akan diperkenalkan dalam Simpanan.',protected:'Papar maklumat kewangan untuk mengurus rancangan.',coming:'Persediaan simpanan belum aktif. Rekod kewangan tidak boleh dicipta sehingga diaktifkan.',readOnly:'Muat semula rekod yang disahkan sebelum membuat perubahan.'}
+};
+const asInput=(n:number|null)=>n===null?'':(BigInt(n)/100n).toString()+'.'+String(BigInt(n)%100n).padStart(2,'0');
+type SaveResult='saved'|'conflict'|'failed';
+function useFinanceWrite(refresh:()=>Promise<void>){
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState<SaveResult|null>(null);
+ const active=useRef(true),request=useRef<AbortController|null>(null);
+ useEffect(()=>{active.current=true;return()=>{active.current=false;request.current?.abort();};},[]);
+ async function save(path:string,method:'POST'|'PATCH',body:object){
+  if(request.current||!active.current)return;
+  const controller=new AbortController();request.current=controller;setBusy(true);setNotice(null);
+  const timer=window.setTimeout(()=>controller.abort(),15000);
+  try{
+   const r=await fetch(path,{method,body:JSON.stringify(body),headers:{'content-type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal});
+   if(!active.current)return;
+   if(r.status===401){window.location.replace(recoveryUrl('#savings'));return;}
+   if(r.status===409){setNotice('conflict');await refresh();return;}
+   if(!r.ok){setNotice('failed');await refresh();return;}
+   const v=await r.json();
+   if(method==='POST'?v.created!==true:!Number.isSafeInteger(v.revision))throw Error();
+   if(active.current){setNotice('saved');await refresh();}
+  }catch{if(active.current){setNotice('failed');await refresh();}}
+  finally{window.clearTimeout(timer);if(request.current===controller)request.current=null;if(active.current)setBusy(false);}
+ }
+ return {busy,notice,save,setNotice};
+}
+function Notice({notice,locale}:{notice:SaveResult|null;locale:FinanceLocale}){const c=words[locale];return notice?<p className="finance-form-notice" role="status">{c[notice]}</p>:null;}
+function TargetForm({summary,locale,ready,refresh}:{summary:FinanceSummary;locale:FinanceLocale;ready:boolean;refresh:()=>Promise<void>}){
+ const c=words[locale],[draft,setDraft]=useState(()=>asInput(summary.targetSen)),[revision,setRevision]=useState(summary.revision);
+ const {busy,notice,save,setNotice}=useFinanceWrite(refresh);
+ const parsed=parseAmount(draft),conflict=revision!==summary.revision,changed=parsed!==summary.targetSen,valid=parsed!==null&&parsed>0;
+ function submit(e:FormEvent){e.preventDefault();if(ready&&!busy&&!conflict&&valid&&changed)void save('/api/finance/summary','PATCH',{targetSen:parsed,expectedRevision:revision});}
+ function loadLatest(){setDraft(asInput(summary.targetSen));setRevision(summary.revision);setNotice(null);}
+ return <form className="finance-form" onSubmit={submit}>
+  <h2><Target size={20} aria-hidden="true"/>{c.target}</h2><p>{c.targetNote}</p>
+  <label htmlFor="finance-target">{c.targetLabel}</label><input id="finance-target" inputMode="decimal" autoComplete="off" maxLength={14} value={draft} onChange={e=>setDraft(e.target.value)} disabled={busy||!ready||conflict}/>
+  {draft!==''&&!valid&&<p role="status">{c.invalid}</p>}
+  <div className="finance-form-actions"><button className="finance-primary" disabled={busy||!ready||!valid||!changed||conflict}>{busy?c.saving:c.save}</button>{summary.targetSen!==null&&!conflict&&<button type="button" className="finance-secondary" disabled={busy||!ready} onClick={()=>void save('/api/finance/summary','PATCH',{targetSen:null,expectedRevision:revision})}>{c.remove}</button>}</div>
+  {conflict&&<><p role="status">{notice==='saved'?c.saved:c.conflict}</p><button type="button" className="finance-secondary" disabled={!ready||busy} onClick={loadLatest}>{c.load}</button></>}
+  {!conflict&&<Notice notice={notice} locale={locale}/>}
+ </form>;
+}
+function SetupForm({locale,ready,refresh}:{locale:FinanceLocale;ready:boolean;refresh:()=>Promise<void>}){
+ const c=words[locale],[label,setLabel]=useState(''),[opening,setOpening]=useState('');
+ const {busy,notice,save}=useFinanceWrite(refresh),sen=parseAmount(opening);
+ function submit(e:FormEvent){e.preventDefault();if(ready&&!busy&&label.trim()&&sen!==null)void save('/api/finance/setup','POST',{label:label.trim(),openingSen:sen});}
+ return <form className="finance-form" onSubmit={submit}>
+  <h2><Plus size={20} aria-hidden="true"/>{c.setup}</h2><p>{c.accountNote}</p>
+  <label htmlFor="finance-account">{c.label}</label><input id="finance-account" maxLength={80} autoComplete="off" placeholder={c.placeholder} value={label} disabled={!ready||busy} onChange={e=>setLabel(e.target.value)}/>
+  <label htmlFor="finance-opening">{c.opening}</label><input id="finance-opening" inputMode="decimal" autoComplete="off" maxLength={14} value={opening} disabled={!ready||busy} onChange={e=>setOpening(e.target.value)}/>
+  {opening!==''&&sen===null&&<p role="status">{c.invalid}</p>}
+  <button className="finance-primary" disabled={!ready||busy||!label.trim()||sen===null}>{busy?c.saving:c.create}</button><Notice notice={notice} locale={locale}/>
+ </form>;
+}
+export function SavingsPage({locale}:{locale:FinanceLocale}){
+ const c=words[locale],{view,refresh}=useFinanceSummary(),{hidden,toggle}=useBalancePrivacy(),s=view.summary;
+ const ready=view.status==='ready';
+ return <div className="finance-page" lang={locale}>
+  <header className="finance-page-header"><a href="#home"><ArrowLeft size={17} aria-hidden="true"/>{copy[locale].back}</a><h1 id="section-title">{c.title}</h1><p>{c.intro}</p></header>
+  <WeddingFundCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()}/>
+  {view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:s&&hidden?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p>:s?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}<TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/>{s.balanceSen===null?<SetupForm locale={locale} ready={ready} refresh={refresh}/>:<p className="finance-page-note">{c.setupDone}</p>}</>:null}
+ </div>;
+}
