@@ -32,3 +32,26 @@ test('compact Savings summary masks all amounts and retains honest unavailable s
   assert.ok(render(s,false,'ready','ms').includes('Simpanan perkahwinan tersedia'));
  }finally{await vite.close();}
 });
+
+test('both card privacy states use identical layout slots, across configured and unconfigured summaries',async()=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'silent'});
+ try{
+  const {WeddingFundCard,SavingsBalanceCard}=await vite.ssrLoadModule('/src/features/finance/WeddingFundCard.tsx');
+  const cases=[
+   summarize([{id:'fixture',balanceSen:167000,targetSen:null,revision:0}],2000000000),
+   summarize([{id:'fixture',balanceSen:167000,targetSen:3000000,revision:1}],2000000000),
+   summarize([{id:'fixture',balanceSen:3125000,targetSen:3000000,revision:1}],2000000000),
+   summarize([{id:null,balanceSen:null,targetSen:null,revision:0}],2000000000),
+   summarize([{id:null,balanceSen:null,targetSen:3000000,revision:1}],2000000000)
+  ];
+  for(const locale of ['en','ms'])for(const summary of cases)for(const Component of [WeddingFundCard,SavingsBalanceCard]){
+   assert.ok(summary);
+   const render=hidden=>renderToStaticMarkup(createElement(Component,{view:{status:'ready',summary,receivedAt:1000},locale,hidden,onToggle(){},onRefresh(){},home:true}));
+   const shown=render(false),hidden=render(true);
+   const slots=html=>[...html.matchAll(/class="(finance-stable-(?:amount|number|details|progress)|finance-stats finance-stable-stats|finance-explanation (?:finance-stable-note|savings-stable-note))"/g)].map(x=>x[1]);
+   assert.deepEqual(slots(shown),slots(hidden));
+   assert.ok(hidden.includes('••••••'));
+   assert.ok(!hidden.includes('1,670.00'));assert.ok(!hidden.includes('31,250.00'));assert.ok(!hidden.includes('30,000.00'));assert.ok(!hidden.includes('role="progressbar"'));assert.ok(!hidden.includes('104.2%'));
+  }
+ }finally{await vite.close();}
+});
