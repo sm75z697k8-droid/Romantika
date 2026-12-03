@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1.7 — Room to Grow
+- Compact Home and Savings balance cards through tighter padding, row spacing and reserved privacy slots. Preserve all information, 44px controls, financial privacy and the existing ledger.
+
+
 ## 0.10.1.6 — Still Together
 - Preserve Home and Savings card dimensions across privacy toggles with shared balance and goal slots. Render neutral placeholders instead of retaining concealed financial values. Keep information disclosure open when toggling privacy. No ledger or database changes.
 
