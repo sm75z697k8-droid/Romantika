@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type ReactNode,type RefObject} from 'react';
 import {ArrowLeft,Check,LoaderCircle,LockKeyhole,X} from 'lucide-react';
 import {Header} from '../Header/Header';
 import './settings-editor.css';
+import {useRetainedSheet,useSheetMotion} from './useSheetMotion';
 export function SettingsFrame({locale,titleId,title,eyebrow,intro,back,onBack,busy,heading,children}:{locale:string;titleId:string;title:string;eyebrow:string;intro:string;back:string;onBack:()=>void;busy:boolean;heading:RefObject<HTMLHeadingElement|null>;children:ReactNode}){
  return <div className="milestone-editor" lang={locale}><Header/><main className="milestone-main" aria-labelledby={titleId}><button type="button" className="milestone-back" onClick={onBack} disabled={busy}><ArrowLeft size={18} aria-hidden="true"/>{back}</button><header className="milestone-intro"><span>{eyebrow}</span><h1 id={titleId} ref={heading} tabIndex={-1}>{title}</h1><p>{intro}</p></header>{children}</main></div>;
 }
@@ -14,12 +15,14 @@ export function useUnsavedGuard(dirty:boolean,saving:boolean,alive:RefObject<boo
 export function useDiscardSheet(){const [confirm,setConfirm]=useState<'leave'|'load'|null>(null);const trigger=useRef<HTMLElement|null>(null);function ask(next:'leave'|'load'){trigger.current=document.activeElement as HTMLElement;setConfirm(next);}return {confirm,setConfirm,trigger,ask};}
 export function DiscardSheet({open,title,note,stayText,actionText,closeText,icon,onStay,onDiscard,trigger,id}:{open:boolean;title:string;note:string;stayText:string;actionText:string;closeText:string;icon:ReactNode;onStay:()=>void;onDiscard:()=>void;trigger:RefObject<HTMLElement|null>;id:string}){
  const dialog=useRef<HTMLDialogElement>(null),stay=useRef<HTMLButtonElement>(null);
- useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open){node.showModal();stay.current?.focus();}else if(!open&&node.open){node.close();trigger.current?.focus({preventScroll:true});}},[open,trigger]);
- return <dialog ref={dialog} className="milestone-dialog" aria-labelledby={id} onCancel={e=>{e.preventDefault();onStay();}}><span className="milestone-handle" aria-hidden="true"/><div className="milestone-dialog-top"><span className="milestone-icon">{icon}</span><button type="button" aria-label={closeText} onClick={onStay}><X size={20} aria-hidden="true"/></button></div><h2 id={id}>{title}</h2><p>{note}</p><button ref={stay} type="button" className="milestone-save" onClick={onStay}>{stayText}</button><button type="button" className="milestone-discard" onClick={onDiscard}>{actionText}</button></dialog>;
+ const content=useRetainedSheet(open,{title,note,stayText,actionText,icon});
+ const motion=useSheetMotion({open,dialog,initial:stay,trigger});
+ return <dialog ref={dialog} className="milestone-dialog romantika-sheet" aria-labelledby={id} onCancel={e=>{e.preventDefault();onStay();}} onClick={e=>motion.backdrop(e,onStay)}><span className="milestone-handle romantika-sheet-handle" aria-hidden="true" onPointerDown={motion.pointerDown} onPointerUp={e=>motion.pointerUp(e,onStay)} onPointerCancel={motion.pointerCancel}/><div className="milestone-dialog-top"><span className="milestone-icon">{content.icon}</span><button className="romantika-sheet-close" type="button" aria-label={closeText} onClick={onStay}><X size={20} aria-hidden="true"/></button></div><h2 id={id}>{content.title}</h2><p>{content.note}</p><button ref={stay} type="button" className="milestone-save" onClick={onStay}>{content.stayText}</button><button type="button" className="milestone-discard" onClick={onDiscard}>{content.actionText}</button></dialog>;
 }
 
 export function SettingsSheet({open,title,closeText,onClose,trigger,id,children}:{open:boolean;title:string;closeText:string;onClose:()=>void;trigger:RefObject<HTMLElement|null>;id:string;children:ReactNode}){
- const dialog=useRef<HTMLDialogElement>(null),close=useRef<HTMLButtonElement>(null);
- useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open){node.showModal();close.current?.focus();}else if(!open&&node.open){node.close();trigger.current?.focus({preventScroll:true});}},[open,trigger]);
- return <dialog ref={dialog} className="milestone-dialog settings-sheet" aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose();}}><span className="milestone-handle" aria-hidden="true"/><div className="milestone-dialog-top"><h2 id={id}>{title}</h2><button ref={close} type="button" onClick={onClose} aria-label={closeText}><X size={20}/></button></div>{children}</dialog>;
+ const dialog=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null);
+ const content=useRetainedSheet(open,{title,children});
+ const motion=useSheetMotion({open,dialog,initial:heading,trigger});
+ return <dialog ref={dialog} className="milestone-dialog settings-sheet romantika-sheet" aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>motion.backdrop(e,onClose)}><span className="milestone-handle romantika-sheet-handle" aria-hidden="true" onPointerDown={motion.pointerDown} onPointerUp={e=>motion.pointerUp(e,onClose)} onPointerCancel={motion.pointerCancel}/><div className="milestone-dialog-top"><h2 id={id} ref={heading} tabIndex={-1}>{content.title}</h2><button className="romantika-sheet-close" type="button" onClick={onClose} aria-label={closeText}><X size={20}/></button></div>{content.children}</dialog>;
 }
