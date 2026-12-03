@@ -164,3 +164,8 @@
 - No database migrations, production data writes, credentials or approved design changes.
 
 - Replace temporary lockfile bootstrap with committed Bun lockfile and frozen dependency validation. Pin Wrangler to the previously successful deployment version.
+
+### V0.9.5.3 — Security Assurance (2026-12-03)
+- Patch @babel/core 7.28.5 → 7.29.6 (GHSA-4x5r-pxfx-6jf8) and ws 8.21.0 → 8.23.0 (GHSA-37g9-w4hg-h9qr).
+- Resolve against previous lockfile; isolated frozen install, Bun audit (0 advisories, 220 packages checked), 50 regression tests, TypeScript and Vite build passed. Require audit before production build and deployment.
+- No application source, styling, schema, auth configuration or production data changes.
