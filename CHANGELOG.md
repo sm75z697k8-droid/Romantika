@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1.5 — Space to Breathe
+- Dedicated compact Savings summary, goal-first overview, horizontal account identity, contextual mobile navigation, recent activity preview and archived account dates.
+- Consistent privacy icons, label-based account icon hints, no financial or database changes.
+
+
 ## 0.10.1.4 — Clarity in Every Detail
 - Dedicated account view, compact balance and settings lists, collapsed archived accounts, account-scoped history and signed financial adjustments.
 - Improved typography, contrast, privacy, scroll/focus restoration and keyboard-aware mobile navigation. No database migration or financial ledger changes.
