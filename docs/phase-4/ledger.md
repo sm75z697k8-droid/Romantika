@@ -7,3 +7,10 @@ Status: staged ledger foundation. Not a live financial feature.
 - Schema deliberately resides outside server/migrations until the existing fail-closed backup rehearsal is upgraded to cover financial records, replay constraints, restore ordering and audit history. Do not apply staged-ledger.sql to production yet. No existing tables changed.
 - Next: finance-aware backup/restore, goal schema and secure summary endpoint; then functional setup, UI, device-local privacy, verified freshness, recovery and accessibility. No real balances, targets, or placeholders presented as data.
 - SQLite rehearsal is not a live D1 concurrency test. Test provider-backed authorization, D1 write behavior, capacity and backup restore in isolation before enabling routes.
+
+## 4.2C — Financial Bridge
+- Explicit event sequence preserves original insertion order; target changes are append-only revisions with compare-and-set conflict protection. Both verified workspace members can set or clear the shared target.
+- A single authorized SQL read combines shared wedding balances and latest target. Checked BigInt aggregation; exact percentage tenths as decimal strings, capped visual fill, separate unset/zero/target-only states, server verification timestamp. Private and life balances excluded. No bank sync.
+- GET/PATCH /api/finance/summary is wired but disabled unless FINANCE_ENABLED is explicitly true. No production database migration or financial writes enabled.
+- Offline memory-only encrypted backup rehearsal v2 preserves account data, event sequence, target history and original audit actors. Historical members are temporarily enabled only in the isolated replay transaction; all approvals are disabled again before commit, and no sessions are restored. v1 remains readable. Schema signature checks reject unreviewed modifications.
+- Remaining activation gates: live isolated D1 migration and concurrency tests; finance-aware production backup operational procedure; idempotent setup/account creation and functional Savings actions; dashboard privacy and freshness UI; authenticated device review. No finance table exists in the production migration directory yet.
