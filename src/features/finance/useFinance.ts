@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {recoveryUrl} from '../auth/session-navigation';
 import {canKeepSummary,initialPrivacy,isSummary,type FinanceSummary} from './finance-state.mjs';
-export type FinanceView={status:'loading'|'ready'|'updating'|'offline'|'unavailable'|'disabled'|'denied';summary:FinanceSummary|null;receivedAt:number};
+export type FinanceView={status:'loading'|'ready'|'updating'|'offline'|'unavailable'|'expired'|'disabled'|'denied';summary:FinanceSummary|null;receivedAt:number};
 const empty=(status:FinanceView['status']):FinanceView=>({status,summary:null,receivedAt:0});
 export function useBalancePrivacy(){
  const [hidden,setHidden]=useState(()=>{try{return initialPrivacy(window.localStorage);}catch{return true;}});
@@ -33,7 +33,7 @@ export function useFinanceSummary(){
    const receivedAt=Date.now();
    publish({status:'ready',summary:data.summary,receivedAt});
    window.clearTimeout(expiry.current);
-   expiry.current=window.setTimeout(()=>{if(active.current&&current.current.receivedAt===receivedAt){publish(empty(navigator.onLine?'unavailable':'offline'));}},120000);
+   expiry.current=window.setTimeout(()=>{if(active.current&&current.current.receivedAt===receivedAt){publish(empty(navigator.onLine?'expired':'offline'));}},120000);
   }catch{
    if(active.current&&pending.current===controller){
     const previous=current.current;
