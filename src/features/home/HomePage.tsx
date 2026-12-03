@@ -3,11 +3,15 @@ import {Sunrise,Sun,Sunset,MoonStar} from 'lucide-react';
 import type {Profile} from '../profile/ProfileOnboarding';
 import {homeGreeting} from './greeting.mjs';
 import './home.css';
+import {WeddingFundCard} from '../finance/WeddingFundCard';
+import {useBalancePrivacy,useFinanceSummary} from '../finance/useFinance';
 
 import type {Workspace} from '../workspace/WorkspaceChapter';
 const periodIcons={morning:Sunrise,afternoon:Sun,evening:Sunset,night:MoonStar};
 
 export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspace}){
+ const {view,refresh}=useFinanceSummary();
+ const {hidden,toggle}=useBalancePrivacy();
  const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{
   let timer:number|undefined;
@@ -32,5 +36,6 @@ export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspac
    <h1 id="section-title" tabIndex={-1}><span className="home-salutation">{greeting.greeting}{greeting.name?',':'.'}</span>{greeting.name&&<> <span className="home-name">{greeting.name}.</span></>}</h1>
    <p>{greeting.note}</p>
   </header>
+  <WeddingFundCard view={view} locale={profile.locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()} home/>
  </div>;
 }
