@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1.6 — Still Together
+- Preserve Home and Savings card dimensions across privacy toggles with shared balance and goal slots. Render neutral placeholders instead of retaining concealed financial values. Keep information disclosure open when toggling privacy. No ledger or database changes.
+
+
 ## 0.10.1.5 — Space to Breathe
 - Dedicated compact Savings summary, goal-first overview, horizontal account identity, contextual mobile navigation, recent activity preview and archived account dates.
 - Consistent privacy icons, label-based account icon hints, no financial or database changes.
