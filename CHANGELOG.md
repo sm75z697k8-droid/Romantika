@@ -183,3 +183,9 @@
 - Dedicated Pearl/Midnight date editor, native inputs, optional clear controls, Malaysia calendar previews, validation, dirty-state confirmation and successful-save feedback. Preserve original onboarding.
 - Add same-origin, owner/session-authorized PATCH compare-and-set against original date values; stale edits rejected atomically, with explicit latest-date review. Existing onboarding PUT contract retained. No schema migrations or automatic production writes.
 - Add five regression tests for date logic, authorized conditional updates, conflicts and clearing. Browser beforeunload protection is best effort; device acceptance remains required.
+
+### V0.9.6.3 — Personally Yours (2026-12-03)
+- Dedicated profile settings editor with live compact identity, normalized Unicode validation, native language radios, contextual entry, save feedback and discard protection. Original onboarding retained.
+- Share settings frame, save actions, discard sheet and unload guard with milestone editor; retain existing theme and date layouts.
+- Atomic authenticated profile PATCH compares original name and locale, preserves onboarding and membership, rejects stale updates and isolates accounts. Existing PUT onboarding contract remains unchanged. No migration or automatic production writes.
+- Four new regression tests for shared normalization, dirty state, PATCH security and real SQLite concurrency/isolation.

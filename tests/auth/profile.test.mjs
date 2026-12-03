@@ -29,3 +29,15 @@ test('D1 profile write binds verified owner and session, never client progress',
  await store.save('a','hash',{displayName:'A',locale:'en'},100);
  assert.match(query,/s\.revoked_at IS NULL/);assert.match(query,/ON CONFLICT\(user_id\)/);assert.deepEqual(params,['a','A','en',100,100,'hash','a',100,100]);
 });
+
+test('profile PATCH requires authenticated same-origin requests and exact allowed fields',async()=>{
+ let writes=0;
+ const profile={displayName:'New name',locale:'ms'},expected={displayName:'Old name',locale:'en'},body={profile,expected};
+ const handler=createProfileHandler({origin,sessions:{authenticate:async id=>id?{subject:'a'}:null},store:{updateProfile:async(s,h,p,e)=>{writes++;assert.equal(s,'a');assert.deepEqual(e,expected);return {...p,completedChapters:3};}}});
+ assert.equal((await handler(req('PATCH',body,{cookie:''}))).status,401);
+ assert.equal((await handler(req('PATCH',body,{origin:'https://other.test'}))).status,403);
+ assert.equal((await handler(req('PATCH',body,{'sec-fetch-site':'cross-site'}))).status,403);
+ assert.equal((await handler(req('PATCH',{...body,subject:'b'}))).status,400);
+ assert.equal((await handler(req('PATCH',{profile:{...profile,completedChapters:3},expected}))).status,400);
+ assert.equal((await handler(req('PATCH',body))).status,200);assert.equal(writes,1);
+});

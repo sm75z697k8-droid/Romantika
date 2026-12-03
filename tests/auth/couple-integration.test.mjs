@@ -109,3 +109,25 @@ test('real SQLite: milestone compare-and-set denies stale writes and partner cha
   assert.equal((await(await send(workspace,'/api/workspace','b')).json()).workspace.weddingDate,initial.weddingDate);
  }finally{sql.close();}
 });
+
+test('real SQLite: profile PATCH preserves progress, rejects stale values and isolates partner profiles',async()=>{
+ const {sql,send,profile,workspace,invite}=await fixture();
+ try{
+  const base={displayName:'Owner',locale:'en'},next={displayName:'Owner updated',locale:'ms'};
+  assert.equal((await send(workspace,'/api/workspace','a',dates,'PUT')).status,200);
+  const created=await(await send(invite,'/api/invitation/create','a',{email:'partner@example.test'})).json();
+  assert.equal((await send(invite,'/api/invitation/accept','b',{token:created.token})).status,200);
+  assert.equal((await send(invite,'/api/invitation/finish','a',{})).status,200);
+  const patch=(actor,values,expected)=>send(profile,'/api/profile',actor,{profile:values,expected},'PATCH');
+  const r=await patch('a',next,base);assert.equal(r.status,200);assert.deepEqual((await r.json()).profile,{...next,completedChapters:3});
+  const stale=await patch('a',base,base);assert.equal(stale.status,409);assert.deepEqual((await stale.json()).profile,{...next,completedChapters:3});
+  const partnerBefore=(await(await send(profile,'/api/profile','b')).json()).profile;
+  assert.equal(partnerBefore.displayName,'Partner');assert.equal(partnerBefore.locale,'en');
+  assert.equal((await patch('b',base,next)).status,409);
+  assert.equal((await patch('b',{displayName:'Partner updated',locale:'ms'},{displayName:'Partner',locale:'en'})).status,200);
+  assert.deepEqual((await(await send(profile,'/api/profile','a')).json()).profile,{...next,completedChapters:3});
+  sql.prepare('UPDATE auth_allowed_users SET enabled=0 WHERE subject=?').run('a');
+  assert.equal((await patch('a',base,next)).status,401);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM workspace_members').get().n,2);
+ }finally{sql.close();}
+});

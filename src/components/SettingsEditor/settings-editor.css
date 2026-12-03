@@ -1,0 +1,36 @@
+/* Dedicated settings editor; onboarding styles remain unchanged. */
+.milestone-editor{min-height:100dvh;background:var(--bg)}
+.milestone-main{max-width:540px;margin:auto;padding:16px max(20px,env(safe-area-inset-right,0px)) calc(36px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:20px}
+.milestone-back{display:flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;padding:0 8px 0 0;border:0;background:none;color:var(--accent);font-size:.875rem;font-weight:600;cursor:pointer}
+.milestone-intro>span{color:var(--text-muted);font-size:.6875rem;letter-spacing:.12em;font-weight:600}
+.milestone-intro h1{font:italic 500 clamp(2.4rem,8vw,3.3rem)/1.08 var(--font-display);margin:6px 0 5px;letter-spacing:-.025em}
+.milestone-intro p{margin:0;color:var(--text-muted);font-size:.875rem}
+.milestone-form{display:flex;flex-direction:column;gap:16px;min-width:0}
+.milestone-icon{flex:none;width:42px;height:42px;border-radius:50%;background:var(--surface-soft);display:grid;place-items:center;color:var(--accent)}
+.milestone-feedback.invalid,.milestone-error{color:var(--danger)}
+.milestone-hint,.milestone-privacy{display:flex;align-items:flex-start;gap:7px;margin:0;color:var(--text-muted);font-size:.75rem;line-height:1.6}
+.milestone-hint svg,.milestone-privacy svg{flex:none;margin-top:2px}
+.milestone-actions{display:flex;flex-direction:column;gap:10px;margin-top:6px;align-items:center}
+.milestone-dirty{font-size:.75rem;color:var(--text-muted)}
+.milestone-save{width:100%;min-height:54px;display:flex;align-items:center;justify-content:center;gap:9px;padding:12px 16px;border:0;border-radius:999px;background:var(--gradient-brand);color:var(--on-brand);font-weight:600;font-size:.9375rem;cursor:pointer;transition:background var(--duration-fast),opacity var(--duration-fast)}
+.milestone-save:disabled{background:var(--surface-soft);color:var(--text-muted);cursor:default}
+.milestone-error{font-size:.8125rem;margin:0}
+.milestone-conflict{padding:14px;border:1px solid var(--control-border);border-radius:16px;background:var(--surface);font-size:.8125rem}
+.milestone-conflict p{margin:0 0 10px;color:var(--text-muted)}
+.milestone-conflict strong{display:block;margin-bottom:6px}
+.milestone-conflict button,.milestone-discard{min-height:44px;background:none;border:0;color:var(--accent);font-size:.875rem;font-weight:600;cursor:pointer}
+.milestone-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,460px);max-width:100%;max-height:calc(100dvh - 16px);overflow:auto;border:1px solid var(--border);border-radius:26px 26px 0 0;background:var(--surface);color:var(--text);padding:14px max(20px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.milestone-dialog[open]{animation:milestone-in .24s var(--ease-standard)}
+.milestone-dialog::backdrop{background:#1409108C;backdrop-filter:blur(3px)}
+.milestone-handle{display:block;width:36px;height:4px;border-radius:999px;background:var(--control-border);opacity:.6;margin:0 auto 12px}
+.milestone-dialog-top{display:flex;align-items:center;justify-content:space-between}
+.milestone-dialog-top button{width:44px;height:44px;border:0;background:none;color:var(--text-muted);display:grid;place-items:center;cursor:pointer}
+.milestone-dialog h2{font:italic 600 2rem/1.1 var(--font-display);margin:12px 0 8px}
+.milestone-dialog p{font-size:.875rem;color:var(--text-muted);margin:0 0 18px}
+.milestone-discard{width:100%;color:var(--danger);margin-top:6px}
+.milestone-spin{animation:milestone-rotate .8s linear infinite}
+@keyframes milestone-rotate{to{transform:rotate(360deg)}}
+@keyframes milestone-in{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@media(min-width:768px){.milestone-main{padding-top:28px;padding-bottom:64px}.milestone-dialog{inset:0;margin:auto;border-radius:26px;padding:24px;max-width:calc(100% - 32px)}.milestone-handle{display:none}}
+@media(max-width:350px){.milestone-main{padding-inline:16px}.milestone-panel{padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){.milestone-spin,.milestone-dialog[open]{animation:none}}
