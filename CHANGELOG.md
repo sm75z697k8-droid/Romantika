@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.6.8 — Invitation Recovery
+- Allow deliberate resends after provider submission and server cooldown; distinguish email submission from delivery. Verified activation always takes precedence and blocks retries.
+- Reuse existing owner-authorized, rate-limited invitation endpoint; keep workspace invitation ID and account records intact. Earlier provider activation links may be superseded. No schema, secret or SMTP changes.
+
+
 ## 0.9.6.7 — Closer Together
 - Compact owner invitation layout, distinct provider submission/activation progress, contextual expired/revoked notice and always-available status refresh when sending is the primary action.
 - Keep existing server authorization, invitation records, recipient onboarding and settings sheets unchanged. Automatic email requires a dedicated server-only Supabase secret and explicit Worker flag; no credential values in source.
