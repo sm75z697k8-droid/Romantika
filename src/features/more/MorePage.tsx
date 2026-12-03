@@ -5,6 +5,7 @@ import {formatMilestone,type Workspace} from '../workspace/WorkspaceChapter';
 import {useAppearance,type Theme} from '../appearance/appearance';
 import {connectionState,parseInvitationStatus,type InvitationStatus} from './connection.mjs';
 import {recoveryUrl} from '../auth/session-navigation';
+import {useRetainedSheet,useSheetMotion} from '../../components/SettingsEditor/useSheetMotion';
 import './more.css';
 declare const __ROMANTIKA_VERSION__:string;
 export type MoreDestination='edit'|'workspace-edit'|'invitation';
@@ -21,8 +22,9 @@ type Sheet='appearance'|'security'|'privacy'|'about'|'signout';
 export function MorePage({profileNotice,milestoneNotice,profile,workspace,syncing,lastSynced,busy,problem,onOpen,onRefresh,onSignOut,returnFocus,returnScroll,onFocusRestored}:Props){
  const locale=profile.locale,c=copy[locale],partner=workspace.partnerName??null,owner=workspace.role==='owner';
  const {theme,setTheme}=useAppearance();
- const [sheet,setSheet]=useState<Sheet|null>(null),[draft,setDraft]=useState<Theme>(theme);
- const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLElement|null>(null),closeRef=useRef<HTMLButtonElement>(null),stay=useRef<HTMLButtonElement>(null);
+ const [requestedSheet,setSheet]=useState<Sheet|null>(null),[draft,setDraft]=useState<Theme>(theme);
+ const sheet=useRetainedSheet(requestedSheet!==null,requestedSheet);
+ const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLElement|null>(null),sheetHeading=useRef<HTMLHeadingElement>(null),stay=useRef<HTMLButtonElement>(null);
  const [invitation,setInvitation]=useState<InvitationStatus|null>(null),[verified,setVerified]=useState(false),[statusFailed,setStatusFailed]=useState(false),[clock,setClock]=useState(0);
  const offset=useRef(0);
  useLayoutEffect(()=>{if(!returnFocus)return;window.scrollTo(0,returnScroll);document.getElementById('more-'+returnFocus)?.focus({preventScroll:true});onFocusRestored();},[returnFocus,returnScroll,onFocusRestored]);
@@ -40,7 +42,7 @@ export function MorePage({profileNotice,milestoneNotice,profile,workspace,syncin
  const checked=lastSynced===null?c.notChecked:c.checked+' '+new Intl.DateTimeFormat(locale==='ms'?'ms-MY':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(lastSynced))+' MYT';
  function open(next:Sheet){trigger.current=document.activeElement as HTMLElement;if(next==='appearance')setDraft(theme);setSheet(next);}
  function close(){if(!busy)setSheet(null);}
- useEffect(()=>{const el=dialog.current;if(!el)return;if(sheet&&!el.open){el.showModal();(sheet==='signout'?stay.current:closeRef.current)?.focus();}else if(!sheet&&el.open){el.close();trigger.current?.focus({preventScroll:true});}},[sheet]);
+ const motion=useSheetMotion({open:requestedSheet!==null,dialog,initial:sheet==='signout'?stay:sheetHeading,trigger});
  const initial=(name:string)=>Array.from(name.trim())[0]?.toLocaleUpperCase(locale)||'';
  const names=[{name:profile.displayName,sub:c.you+' · '+(owner?c.owner:c.member),present:true},{name:partner??c.partner,sub:partner?(owner?c.member:c.owner):c.none,present:!!partner}];
  const sheetTitle=sheet==='appearance'?c.appearance:sheet==='security'?c.securityTitle:sheet==='privacy'?c.dataTitle:sheet==='about'?c.aboutTitle:c.confirm;
@@ -68,12 +70,12 @@ export function MorePage({profileNotice,milestoneNotice,profile,workspace,syncin
     <Row icon={<ShieldCheck size={20}/>} title={c.account} onClick={()=>open('security')} disabled={busy}/>
     <Row icon={<Database size={20}/>} title={c.data} onClick={()=>open('privacy')} disabled={busy}/>
     <Row icon={problem?<AlertCircle size={20}/>:<RefreshCw size={20}/>} title={c.sync} detail={<span role="status">{syncing?c.checking:problem?c.unavailable:checked}</span>} onClick={onRefresh} disabled={syncing||busy} tail={<RefreshCw size={17} className={syncing?'more-spin':'more-chevron'} aria-hidden="true"/>}/>
-   </div><button type="button" className="more-signout" onClick={()=>open('signout')} disabled={busy}><LogOut size={18} aria-hidden="true"/>{busy?c.signing:c.out}</button>{sheet!=='signout'&&problem&&<p className="more-error" role="alert">{problem}</p>}</section>
+   </div><button type="button" className="more-signout" onClick={()=>open('signout')} disabled={busy}><LogOut size={18} aria-hidden="true"/>{busy?c.signing:c.out}</button>{requestedSheet!=='signout'&&problem&&<p className="more-error" role="alert">{problem}</p>}</section>
   </div>
   <footer className="more-footer"><span className="more-footer-brand">Romantika</span><span>{c.tagline}</span><span>V{__ROMANTIKA_VERSION__}</span><div><button type="button" onClick={()=>open('about')}>{c.about}</button><span aria-hidden="true">·</span><button type="button" onClick={()=>open('privacy')}>{c.privacy}</button></div></footer>
-  <dialog className="more-dialog" ref={dialog} aria-labelledby="more-dialog-title" onCancel={e=>{e.preventDefault();close();}} onClose={()=>{setSheet(null);trigger.current?.focus({preventScroll:true});}}>
-   <div className="more-dialog-handle" aria-hidden="true"/><div className="more-dialog-top"><span className="more-icon">{sheet==='appearance'?<Sun size={21}/>:sheet==='privacy'?<Database size={21}/>:sheet==='about'?<Info size={21}/>:<LockKeyhole size={21}/>}</span><button ref={closeRef} type="button" className="more-dialog-close" aria-label={c.close} disabled={busy} onClick={close}><X size={20}/></button></div>
-   <h2 id="more-dialog-title">{sheetTitle}</h2>
+  <dialog className="more-dialog romantika-sheet" ref={dialog} aria-labelledby="more-dialog-title" onCancel={e=>{e.preventDefault();close();}} onClick={e=>motion.backdrop(e,close)}>
+   <div className="more-dialog-handle romantika-sheet-handle" aria-hidden="true" onPointerDown={motion.pointerDown} onPointerUp={e=>motion.pointerUp(e,close)} onPointerCancel={motion.pointerCancel}/><div className="more-dialog-top"><span className="more-icon">{sheet==='appearance'?<Sun size={21}/>:sheet==='privacy'?<Database size={21}/>:sheet==='about'?<Info size={21}/>:<LockKeyhole size={21}/>}</span><button type="button" className="more-dialog-close romantika-sheet-close" aria-label={c.close} disabled={busy} onClick={close}><X size={20}/></button></div>
+   <h2 id="more-dialog-title" ref={sheetHeading} tabIndex={-1}>{sheetTitle}</h2>
    {sheet==='appearance'?<><p>{c.appearanceNote}</p><div className="more-theme-options" role="group" aria-label={c.appearance}>{([{value:'light',Icon:Sun},{value:'dark',Icon:Moon},{value:'system',Icon:Monitor}] as const).map(({value,Icon})=><button type="button" className="more-theme-option" key={value} aria-pressed={draft===value} onClick={()=>setDraft(value)}><span className={'more-theme-preview '+value} aria-hidden="true"><Icon size={17}/><i/><i/><i/></span><span>{c[value]} {draft===value&&<Check size={14} aria-hidden="true"/>}</span></button>)}</div><button className="more-dialog-out more-full" type="button" onClick={()=>{setTheme(draft);close();}}>{c.apply}</button></>:sheet==='security'?<><p>{c.securityNote}</p><a className="more-dialog-out more-full" href="/recover">{c.recover}</a></>:sheet==='privacy'?<p>{c.dataNote}</p>:sheet==='about'?<><p>V{__ROMANTIKA_VERSION__}</p><p>{c.release}</p></>:<><p>{c.confirmNote}</p>{problem&&<p className="more-error" role="alert">{problem}</p>}<div className="more-dialog-actions"><button className="more-dialog-stay" type="button" ref={stay} disabled={busy} onClick={close}>{c.stay}</button><button type="button" className="more-dialog-out" onClick={onSignOut} disabled={busy}>{busy?c.signing:c.out}</button></div></>}
   </dialog>
  </div>;
