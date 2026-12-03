@@ -2,9 +2,9 @@
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
-const VERSION='romantika-durable-v1',FINANCE_VERSION='romantika-durable-v2',LIMIT=1024*1024;
+const VERSION='romantika-durable-v1',FINANCE_VERSION='romantika-durable-v2',MANAGEMENT_VERSION='romantika-durable-v3',LIMIT=1024*1024;
 const DIR=new URL('../../server/migrations/',import.meta.url);
-const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql','008_finance.sql'];
+const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql','008_finance.sql','009_finance_management.sql'];
 const COLUMNS={
  auth_allowed_users:['subject','enabled'],
  profiles:['user_id','display_name','locale','onboarding_step','created_at','updated_at'],
@@ -18,13 +18,14 @@ const COLUMNS={
  invitation_email_progress:['invitation_id','attempt_id','attempted_at','state']
 };
 const FINANCE_COLUMNS={finance_accounts:['id','workspace_id','created_by','label','purpose','visibility','created_at'],finance_events:['event_seq','id','workspace_id','actor_id','request_key','kind','amount_sen','source_id','destination_id','related_id','created_at'],finance_goals:['workspace_id','revision','actor_id','target_sen','created_at']};
+const MANAGEMENT_COLUMNS={finance_account_changes:['change_seq','request_key','workspace_id','account_id','actor_id','revision','action','label','archived','before_sen','after_sen','keep_target','goal_revision','event_watermark','reverse_id','opening_id','created_at']};
 const DURABLE=['auth_allowed_users','profiles','workspaces','workspace_members'];
 const EPHEMERAL=Object.keys(COLUMNS).filter(t=>!DURABLE.includes(t));
-const financeDatabases=new WeakSet();
-const formatOf=db=>financeDatabases.has(db)?FINANCE_VERSION:VERSION;
-const columnsOf=format=>format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
-const durableOf=format=>format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
-const ORDER={finance_accounts:'id',finance_events:'event_seq',finance_goals:'workspace_id,revision',auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
+const financeDatabases=new WeakSet(),managementDatabases=new WeakSet();
+const formatOf=db=>managementDatabases.has(db)?MANAGEMENT_VERSION:financeDatabases.has(db)?FINANCE_VERSION:VERSION;
+const columnsOf=format=>format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
+const durableOf=format=>format===MANAGEMENT_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS)]:format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
+const ORDER={finance_account_changes:'change_seq',finance_accounts:'id',finance_events:'event_seq',finance_goals:'workspace_id,revision',auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=()=>{throw new Error('Backup or restore validation failed');};
 const rehearsalDatabases=new WeakSet();
@@ -47,12 +48,12 @@ function schema(db){
  if(db.prepare('PRAGMA foreign_keys').get().foreign_keys!==1)fail();
  if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').all().length)fail();
 }
-export function createRehearsalDatabase({finance=false}={}){
+export function createRehearsalDatabase({finance=false,management=finance}={}){
  const files=readdirSync(DIR).filter(x=>x.endsWith('.sql')).sort();
  if(!identical(files,MIGRATIONS))fail(); // new migrations must receive an explicit backup review
  const db=new DatabaseSync(':memory:');
  rehearsalDatabases.add(db);
- try{db.exec('PRAGMA foreign_keys=ON');for(const f of files){if(f==='008_finance.sql'&&!finance)continue;db.exec(readFileSync(new URL(f,DIR),'utf8'));}if(finance)financeDatabases.add(db);schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
+ try{db.exec('PRAGMA foreign_keys=ON');for(const f of files){if((f==='008_finance.sql'&&!finance)||(f==='009_finance_management.sql'&&!management))continue;db.exec(readFileSync(new URL(f,DIR),'utf8'));}if(finance)financeDatabases.add(db);if(management)managementDatabases.add(db);schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
 }
 function validateRelationships(db){
  // Onboarding is server-derived from membership; reject a partially omitted couple.
@@ -74,7 +75,7 @@ export function snapshot(db){
 function keyCheck(key){if(!Buffer.isBuffer(key)||key.length!==32)fail();}
 export function sealSnapshot(payload,key){
  keyCheck(key);
- if(![VERSION,FINANCE_VERSION].includes(payload?.format))fail();
+ if(![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION].includes(payload?.format))fail();
  const plain=Buffer.from(JSON.stringify(payload),'utf8');if(plain.length>LIMIT)fail();
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
  cipher.setAAD(Buffer.from(payload.format));
@@ -88,7 +89,7 @@ function decode(s,max){
 export function openSnapshot(envelope,key){
  try{
   keyCheck(key);
-  if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION].includes(envelope.format))fail();
+  if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION].includes(envelope.format))fail();
   const iv=decode(envelope.iv,12),tag=decode(envelope.tag,16),ciphertext=decode(envelope.ciphertext,LIMIT);
   if(iv.length!==12||tag.length!==16)fail();
   const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(Buffer.from(envelope.format));d.setAuthTag(tag);
@@ -103,7 +104,7 @@ export function openSnapshot(envelope,key){
     if(!row||!identical(Object.keys(row).sort(),[...cols].sort()))fail();
     for(const col of cols){
      const v=row[col];
-     if(['created_at','updated_at','joined_at','onboarding_step','event_seq','revision','amount_sen'].includes(col)){if(!Number.isSafeInteger(v)||v<0)fail();}
+     if(['created_at','updated_at','joined_at','onboarding_step','event_seq','revision','amount_sen','change_seq','archived','before_sen','after_sen','keep_target','goal_revision','event_watermark'].includes(col)){if(!Number.isSafeInteger(v)||v<0)fail();}
      else if(col==='target_sen'){if(v!==null&&(!Number.isSafeInteger(v)||v<1||v>1000000000000))fail();}
      else if(v===null&&['anniversary','wedding_date','source_id','destination_id','related_id'].includes(col))continue;
      else if(typeof v!=='string'||!v.length||v.length>1024)fail();
@@ -115,7 +116,7 @@ export function openSnapshot(envelope,key){
 }
 export function restoreSnapshot(envelope,key){
  // No target path, D1 binding, network transport or production credential can be supplied.
- const payload=openSnapshot(envelope,key),finance=payload.format===FINANCE_VERSION,db=createRehearsalDatabase({finance}),data=payload.data,columns=columnsOf(payload.format),durable=durableOf(payload.format);
+ const payload=openSnapshot(envelope,key),finance=payload.format!==VERSION,management=payload.format===MANAGEMENT_VERSION,db=createRehearsalDatabase({finance,management}),data=payload.data,columns=columnsOf(payload.format),durable=durableOf(payload.format);
  try{
   db.exec('BEGIN IMMEDIATE');
   for(const r of data.auth_allowed_users)db.prepare('INSERT INTO auth_allowed_users(subject,enabled) VALUES(?,0)').run(r.subject);
@@ -135,7 +136,13 @@ export function restoreSnapshot(envelope,key){
    // members to replay the original constraints. No session is created.
    db.exec("UPDATE auth_allowed_users SET enabled=1 WHERE subject IN (SELECT user_id FROM workspace_members)");
    for(const r of data.finance_accounts)insert('finance_accounts',r);
-   for(const r of [...data.finance_events].sort((a,b)=>a.event_seq-b.event_seq))insert('finance_events',r);
+   const events=[...data.finance_events].sort((a,b)=>a.event_seq-b.event_seq);
+   if(management){
+    let i=0;const generated=new Set();
+    const until=watermark=>{while(i<events.length&&events[i].event_seq<=watermark){const e=events[i++];if(!generated.has(e.id))insert('finance_events',e);}};
+    for(const c of [...data.finance_account_changes].sort((a,b)=>a.change_seq-b.change_seq)){until(c.event_watermark);insert('finance_account_changes',c);generated.add(c.reverse_id);generated.add(c.opening_id);}
+    until(Number.MAX_SAFE_INTEGER);
+   }else for(const r of events)insert('finance_events',r);
    for(const r of [...data.finance_goals].sort((a,b)=>a.revision-b.revision))insert('finance_goals',r);
    db.exec('UPDATE auth_allowed_users SET enabled=0');
   }

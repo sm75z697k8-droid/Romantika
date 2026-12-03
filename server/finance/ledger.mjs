@@ -46,7 +46,7 @@ export function createLedgerStore(db){
   async sharedWeddingBalances(subject,hash,now){
    // NULL row means authorized workspace with no shared wedding accounts.
    // No rows means denied. No private or life-after-marriage amounts exposed.
-   const result=await db.prepare('SELECT b.id,b.balance_sen AS balanceSen FROM (SELECT m.workspace_id '+scope+') authorized LEFT JOIN finance_account_balances b ON b.workspace_id=authorized.workspace_id AND b.visibility=\'shared\' AND b.purpose=\'wedding\' ORDER BY b.id').bind(subject,hash,now,now).all();
+   const result=await db.prepare('SELECT b.id,b.balance_sen AS balanceSen FROM (SELECT m.workspace_id '+scope+') authorized LEFT JOIN finance_managed_accounts b ON b.workspace_id=authorized.workspace_id AND b.visibility=\'shared\' AND b.purpose=\'wedding\' AND b.archived=0 ORDER BY b.id').bind(subject,hash,now,now).all();
    if(!result.results.length)return null;
    return result.results.filter(r=>r.id!==null);
   }
