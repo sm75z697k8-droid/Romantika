@@ -1,5 +1,5 @@
 # Phase 4.0 — Our Tomorrow
-Status: 4.2D wedding fund interface and gated first-account setup; finance activation remains pending. See ledger.md.
+Status: 4.2E initial wedding fund setup and target management approved for owner-first rollout after additive migration and release checks. Real partner acceptance remains pending. See ledger.md and finance-recovery.md.
 
 ## Existing integration
 App.tsx renders the authenticated shell only after /api/profile verifies the session and profile/workspace onboarding is complete. Replace only the Home section preview with a modular HomePage; retain Header, DesktopSidebar, BottomNavigation, all authentication gates, settings and other section previews. Profile and Workspace already provide displayName, locale, partnerName, role and weddingDate. Do not add a second auth flow or expose raw account identifiers.
@@ -12,7 +12,7 @@ App.tsx renders the authenticated shell only after /api/profile verifies the ses
 5. Upcoming payments/tasks: only real server-backed items, sorted by due date; unavailable differs from empty.
 6. Responsive layout: mobile single column, desktop balanced grid; use existing brand tokens, typography, safe areas, reduced motion and accessible semantics.
 
-## Financial contract (planned, not implemented)
+## Financial contract (initial ledger and summary implemented; contribution metrics and full transaction UI planned)
 Use integer MYR sen, checked safe arithmetic and currency validation. Future server-authorized read model derives balances from a ledger, with account opening balances separated from contributions, paired transfers net to zero across included accounts, withdrawals and expenses counted once, refunds linked to expenses, and personal/shared visibility enforced by workspace membership and authorization. Contribution metrics represent attributed net contributions rather than account balances; keep post-marriage funds separate. Goal progress is based on eligible wedding funds / target, not total household assets. No target or ledger means not configured, not RM0. No guaranteed returns. A future dashboard read endpoint must derive workspace from the authenticated session, reject nonmembers, return no-store responses, and distinguish unavailable/empty/ready sections. Schema and write rules will be reviewed before implementing any financial features.
 
 ## Delivery stages

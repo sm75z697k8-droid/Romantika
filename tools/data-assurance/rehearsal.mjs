@@ -4,7 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 const VERSION='romantika-durable-v1',FINANCE_VERSION='romantika-durable-v2',LIMIT=1024*1024;
 const DIR=new URL('../../server/migrations/',import.meta.url);
-const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql'];
+const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql','008_finance.sql'];
 const COLUMNS={
  auth_allowed_users:['subject','enabled'],
  profiles:['user_id','display_name','locale','onboarding_step','created_at','updated_at'],
@@ -52,7 +52,7 @@ export function createRehearsalDatabase({finance=false}={}){
  if(!identical(files,MIGRATIONS))fail(); // new migrations must receive an explicit backup review
  const db=new DatabaseSync(':memory:');
  rehearsalDatabases.add(db);
- try{db.exec('PRAGMA foreign_keys=ON');for(const f of files)db.exec(readFileSync(new URL(f,DIR),'utf8'));if(finance){db.exec(readFileSync(new URL('../../server/finance/staged-ledger.sql',import.meta.url),'utf8'));financeDatabases.add(db);}schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
+ try{db.exec('PRAGMA foreign_keys=ON');for(const f of files){if(f==='008_finance.sql'&&!finance)continue;db.exec(readFileSync(new URL(f,DIR),'utf8'));}if(finance)financeDatabases.add(db);schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
 }
 function validateRelationships(db){
  // Onboarding is server-derived from membership; reject a partially omitted couple.

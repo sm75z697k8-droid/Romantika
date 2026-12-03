@@ -22,3 +22,6 @@ Status: staged ledger foundation. Not a live financial feature.
 
 ## 4.2E — A Promise Kept
 Guided first-account setup with optional target, immutable revision guard, confirmation and completion, masked layout and conflict recovery. Production activation remains gated: local D1 rehearsal and encrypted synthetic restore do not constitute a verified production recovery procedure or real couple authorization test. Keep finance disabled until those gates pass; do not mutate existing production records.
+
+## 4.2E — Our First Step (V0.10.1.2)
+The former staged ledger is promoted to 008_finance.sql after local and cloud D1 rehearsals. The cloud rehearsal used a dedicated database, synthetic identities and synthetic money only. Rollback, competing setup, matching summaries, outsider/incorrect/expired session rejection, and Time Travel restoration passed. The deployed scope remains first shared account, opening balance, optional target and target edits only. Production has no connected partner; owner-first rollout is permitted after migration and release checks, but actual partner sign-in and synchronization are still required before declaring complete couple readiness. No test financial records are inserted in production. Recovery instructions: finance-recovery.md.

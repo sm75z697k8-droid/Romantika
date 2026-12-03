@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1.2 — Our First Step
+- Promote the tested finance schema to an additive migration, enable initial wedding fund setup after verification, preserve existing records, and document recovery and rollout restrictions.
+
+
 ## 0.10.1.1 — A Promise Kept
 - Guided bilingual setup, confirmation, server-confirmed completion, protected target clearing and refined masked card.
 - Atomic optional target, account and opening creation; revision guards and conflict recovery. Financial activation remains gated until verification.

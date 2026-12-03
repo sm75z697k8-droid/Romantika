@@ -1,4 +1,4 @@
--- STAGED ONLY. Do not apply to production before finance-aware backup review.
+-- Reviewed additive migration. Apply once with finance disabled and a recovery bookmark.
 -- All money is MYR integer sen. An event is a single atomic row, including transfers.
 CREATE TABLE finance_accounts (
  id TEXT PRIMARY KEY NOT NULL,
