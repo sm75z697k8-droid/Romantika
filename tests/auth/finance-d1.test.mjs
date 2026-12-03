@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
+import {getPlatformProxy} from 'wrangler';
+import {fileURLToPath} from 'node:url';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createSetupStore} from '../../server/finance/setup.mjs';
 import {createSummaryStore} from '../../server/finance/summary.mjs';
-const require=createRequire(import.meta.url);
-const {Miniflare}=createRequire(require.resolve('wrangler/package.json'))('miniflare');
 test('isolated local D1 runtime: migration, atomic setup, concurrent partners and rollback',async()=>{
- const mf=new Miniflare({workers:[{name:'finance-rehearsal',modules:true,script:'export default {fetch(){return new Response("synthetic")}}',compatibilityDate:'2026-11-29',d1Databases:['DB']}]});
+ const mf=await getPlatformProxy({configPath:fileURLToPath(new URL('./fixtures/finance-d1.json',import.meta.url)),persist:false,remoteBindings:false,envFiles:[]});
  try{
-  const db=await mf.getD1Database('DB','finance-rehearsal');
+  const db=mf.env.DB;
   // D1 exec splits on newlines; preserve full trigger statements via prepared batches.
   const dir=new URL('../../server/migrations/',import.meta.url);
   const sql=[...readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(x=>readFileSync(new URL(x,dir),'utf8')),readFileSync(new URL('../../server/finance/staged-ledger.sql',import.meta.url),'utf8')];
