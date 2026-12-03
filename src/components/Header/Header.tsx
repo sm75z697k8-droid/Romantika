@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import './header.css';
-const options = [{value:'system', label:'System', Icon:Monitor},{value:'light',label:'Light',Icon:Sun},{value:'dark',label:'Dark',Icon:Moon}] as const;
+const options = [{value:'system', label:'System', Icon:Monitor},{value:'light',label:'Pearl',Icon:Sun},{value:'dark',label:'Midnight',Icon:Moon}] as const;
 import {useAppearance} from '../../features/appearance/appearance';
 export function Header(){
   const {theme,setTheme}=useAppearance(); const [open,setOpen]=useState(false); const wrap=useRef<HTMLDivElement>(null); const trigger=useRef<HTMLButtonElement>(null);

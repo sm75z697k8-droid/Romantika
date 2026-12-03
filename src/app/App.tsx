@@ -12,7 +12,7 @@ import {isWorkspace,type Workspace} from '../features/workspace/WorkspaceChapter
 
 import {recoveryUrl} from '../features/auth/session-navigation';
 import {SessionRecovery} from '../features/auth/SessionRecovery';
-import {MorePage,type MoreDestination} from '../features/more/MorePage';
+import {MorePage,type MoreFocus} from '../features/more/MorePage';
 
 type SessionGate = 'checking' | 'authorized' | 'unavailable';
 const MIN_CHECK_INTERVAL = 15000;
@@ -38,7 +38,7 @@ export function App(){
   const lastActivity=useRef(Date.now());
   const [lastSynced,setLastSynced]=useState<number|null>(null);
   const [syncing,setSyncing]=useState(false);
-  const [returnFocus,setReturnFocus]=useState<MoreDestination|null>(null);
+  const [returnFocus,setReturnFocus]=useState<MoreFocus|null>(null);
   const returnScroll=useRef(0);
   useEffect(()=>{
     if(login)return;
@@ -133,7 +133,7 @@ export function App(){
   return <div className="app-shell">
     <Header/><DesktopSidebar active={active}/>
     <main className={'preview-stage'+(active==='more'?' more-stage':'')} id="main-content" aria-labelledby="section-title">
-      {active==='more'?<MorePage profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={problem} onOpen={destination=>{returnScroll.current=window.scrollY;setReturnFocus(destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
+      {active==='more'?<MorePage profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={problem} onOpen={(destination,focus)=>{returnScroll.current=window.scrollY;setReturnFocus(focus??destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
         <small>Phase 3.4 · {section.label}</small><h1 id="section-title">{section.title}</h1>
         <p>{section.description}</p><div className="preview-note">{section.phase} · Feature not built yet</div>
       </div>}
