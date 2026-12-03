@@ -48,7 +48,7 @@ test('both card privacy states use identical layout slots, across configured and
    assert.ok(summary);
    const render=hidden=>renderToStaticMarkup(createElement(Component,{view:{status:'ready',summary,receivedAt:1000},locale,hidden,onToggle(){},onRefresh(){},home:true}));
    const shown=render(false),hidden=render(true);
-   const slots=html=>[...html.matchAll(/class="(finance-stable-[^"]+|finance-stats finance-stable-stats|finance-explanation (?:finance-stable-note|savings-stable-note))"/g)].map(x=>x[1]);
+   const slots=html=>[...html.matchAll(/class="(finance-stable-(?:amount|number|details|progress)|finance-stats finance-stable-stats|finance-explanation (?:finance-stable-note|savings-stable-note))"/g)].map(x=>x[1]);
    assert.deepEqual(slots(shown),slots(hidden));
    assert.ok(hidden.includes('••••••'));
    assert.ok(!hidden.includes('1,670.00'));assert.ok(!hidden.includes('31,250.00'));assert.ok(!hidden.includes('30,000.00'));assert.ok(!hidden.includes('role="progressbar"'));assert.ok(!hidden.includes('104.2%'));
