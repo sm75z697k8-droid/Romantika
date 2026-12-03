@@ -19,9 +19,8 @@ export function MilestoneEditor({workspace,locale,onClose,onSaved}:{workspace:Wo
  const dirty=changedDates(draft,original),errors=dateErrors(draft,today),valid=!errors.anniversary&&!errors.weddingDate,owner=workspace.role==='owner';
  useEffect(()=>{alive.current=true;heading.current?.focus({preventScroll:true});return()=>{alive.current=false;controller.current?.abort();};},[]);
  useEffect(()=>{const update=()=>setToday(malaysiaDay());const timer=window.setInterval(update,30000);document.addEventListener('visibilitychange',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);};},[]);
- useEffect(()=>{if(!dirty&&!saving)return;const guard=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[dirty,saving]);
- // Background authenticated reads can identify a changed baseline before a write.
- useEffect(()=>{if(changedDates(asDates(workspace),original))setConflict(workspace);},[workspace.anniversary,workspace.weddingDate,workspace.role,original]);
+ useEffect(()=>{if(!dirty&&!saving)return;const guard=(e:BeforeUnloadEvent)=>{if(!alive.current)return;e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[dirty,saving]);
+ // The server's atomic comparison is authoritative. Do not replace a newer conflict response with stale parent props.
  useEffect(()=>{const node=dialog.current;if(!node)return;if(confirm&&!node.open){node.showModal();stay.current?.focus();}else if(!confirm&&node.open){node.close();trigger.current?.focus({preventScroll:true});}},[confirm]);
  function ask(next:'leave'|'load'){trigger.current=document.activeElement as HTMLElement;setConfirm(next);}
  function back(){if(locked.current)return;if(dirty)ask('leave');else onClose();}
@@ -35,7 +34,7 @@ export function MilestoneEditor({workspace,locale,onClose,onSaved}:{workspace:Wo
   try{
    const r=await fetch('/api/workspace',{method:'PATCH',credentials:'same-origin',cache:'no-store',signal:request.signal,headers:{'content-type':'application/json'},body:JSON.stringify({dates:payload(draft),expected:payload(original)})});
    if(!alive.current)return;
-   if(r.status===401){window.location.replace(recoveryUrl('#more'));return;}
+   if(r.status===401){alive.current=false;window.location.replace(recoveryUrl('#more'));return;}
    if(r.status===403){setError(c.denied);return;}
    if(r.status===409){const data=await r.json();if(!isWorkspace(data.workspace)||data.workspace.role!=='owner')throw Error();setConflict(data.workspace);return;}
    if(!r.ok)throw Error();
@@ -45,7 +44,7 @@ export function MilestoneEditor({workspace,locale,onClose,onSaved}:{workspace:Wo
   finally{clearTimeout(timeout);if(controller.current===request)controller.current=null;locked.current=false;if(alive.current)setSaving(false);}
  }
  const number=new Intl.NumberFormat(locale==='ms'?'ms-MY':'en-MY');
- function preview(key:keyof Dates){const n=dateDistance(draft[key],today);if(n===null||errors[key])return null;if(key==='anniversary')return c.daysTogether(number.format(-n),n===-1);return n>0?c.daysUntil(number.format(n),n===1):n===0?c.today:c.past;}
+ function preview(key:keyof Dates){const n=dateDistance(draft[key],today);if(n===null||errors[key])return null;if(key==='anniversary')return c.daysTogether(number.format(n===0?0:-n),n===-1);return n>0?c.daysUntil(number.format(n),n===1):n===0?c.today:c.past;}
  return <div className="milestone-editor" lang={locale}><Header/><main className="milestone-main" aria-labelledby="milestone-title">
   <button type="button" className="milestone-back" onClick={back} disabled={saving}><ArrowLeft size={18} aria-hidden="true"/>{c.back}</button>
   <header className="milestone-intro"><span>{c.eyebrow}</span><h1 id="milestone-title" ref={heading} tabIndex={-1}>{c.title}</h1><p>{c.intro}</p></header>
@@ -53,7 +52,7 @@ export function MilestoneEditor({workspace,locale,onClose,onSaved}:{workspace:Wo
    <div className="milestone-panel">{([{key:'anniversary',title:c.begin,label:c.anniversary,Icon:Heart,max:today,min:'1900-01-01'},{key:'weddingDate',title:c.day,label:c.wedding,Icon:Gem,max:'9999-12-31',min:draft.anniversary||'1900-01-01'}] as const).map(({key,title,label,Icon,max,min})=><section className="milestone-field" key={key}>
     <div className="milestone-field-heading"><span className="milestone-icon"><Icon size={21} strokeWidth={1.65} aria-hidden="true"/></span><label htmlFor={'edit-'+key}><strong>{title}</strong><span>{label}</span></label></div>
     <div className="milestone-controls"><div className="milestone-native" data-selected={!!draft[key]} data-invalid={!!errors[key]}><span aria-hidden="true">{draft[key]?formatMilestone(draft[key],locale):c.choose}</span><CalendarDays size={18} aria-hidden="true"/><input id={'edit-'+key} type="date" min={min} max={max} value={draft[key]} disabled={saving||!owner} onChange={e=>update(key,e.target.value)} aria-invalid={!!errors[key]} aria-describedby={'feedback-'+key}/></div><button type="button" className="milestone-clear" aria-label={c.clear+': '+label} disabled={saving||!draft[key]||!owner} onClick={()=>update(key,'')}><X size={19} aria-hidden="true"/></button></div>
-    <div id={'feedback-'+key} className={'milestone-feedback'+(errors[key]?' invalid':'')} aria-live="polite">{errors[key]?c[errors[key]]:preview(key)?<><CalendarHeart size={14} aria-hidden="true"/>{preview(key)}</>:null}</div>
+    <div id={'feedback-'+key} className={'milestone-feedback'+(errors[key]?' invalid':'')} aria-live="polite">{errors[key]?c[errors[key]??'invalid']:preview(key)?<><CalendarHeart size={14} aria-hidden="true"/>{preview(key)}</>:null}</div>
    </section>)}</div>
    <p className="milestone-hint"><Info size={16} aria-hidden="true"/>{c.optional}</p>
    {conflict&&<section className="milestone-conflict" role="status"><p>{c.conflict}</p><strong>{c.latest}</strong><p>{c.anniversary}: {formatMilestone(conflict.anniversary,locale)}<br/>{c.wedding}: {formatMilestone(conflict.weddingDate,locale)}</p><button type="button" disabled={saving} onClick={()=>dirty?ask('load'):loadLatest()}>{c.load}</button></section>}
