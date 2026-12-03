@@ -7,9 +7,9 @@ import {createSummaryStore} from '../../server/finance/summary.mjs';
 const require=createRequire(import.meta.url);
 const {Miniflare}=createRequire(require.resolve('wrangler/package.json'))('miniflare');
 test('isolated local D1 runtime: migration, atomic setup, concurrent partners and rollback',async()=>{
- const mf=new Miniflare({modules:true,script:'export default {fetch(){return new Response("synthetic")}}',compatibilityDate:'2026-11-29',d1Databases:['DB']});
+ const mf=new Miniflare({workers:[{name:'finance-rehearsal',modules:true,script:'export default {fetch(){return new Response("synthetic")}}',compatibilityDate:'2026-11-29',d1Databases:['DB']}]});
  try{
-  const db=await mf.getD1Database('DB');
+  const db=await mf.getD1Database('DB','finance-rehearsal');
   // D1 exec splits on newlines; preserve full trigger statements via prepared batches.
   const dir=new URL('../../server/migrations/',import.meta.url);
   const sql=[...readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(x=>readFileSync(new URL(x,dir),'utf8')),readFileSync(new URL('../../server/finance/staged-ledger.sql',import.meta.url),'utf8')];
