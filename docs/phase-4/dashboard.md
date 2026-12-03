@@ -1,5 +1,5 @@
 # Phase 4.0 — Our Tomorrow
-Status: architecture baseline; visual implementation begins at 4.1 after approval.
+Status: 4.1 personalized greeting implemented; financial sections remain planned.
 
 ## Existing integration
 App.tsx renders the authenticated shell only after /api/profile verifies the session and profile/workspace onboarding is complete. Replace only the Home section preview with a modular HomePage; retain Header, DesktopSidebar, BottomNavigation, all authentication gates, settings and other section previews. Profile and Workspace already provide displayName, locale, partnerName, role and weddingDate. Do not add a second auth flow or expose raw account identifiers.
