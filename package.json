@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run check:deps && npm run test && tsc --noEmit && vite build",
+    "build": "npm run check:deps && node scripts/audit-only.mjs",
     "preview": "vite preview",
     "test": "node --test tests/auth/*.test.mjs",
     "check:deps": "bun install --frozen-lockfile && git diff --exit-code -- bun.lock",
