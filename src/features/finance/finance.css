@@ -128,7 +128,7 @@
 .finance-stable-stats .finance-money{line-height:1.2}
 .finance-fund .finance-stable-note,.finance-fund .savings-stable-note{block-size:2.7em;font-size:.75rem;line-height:1.35}
 .finance-fund:has(.finance-stable-amount) .finance-footer{min-height:48px;padding:10px 18px}
-.savings-balance-card .finance-fund-body{padding:12px 16px;gap:3px}
+.savings-balance-card .finance-fund-body{padding:10px 16px;gap:3px}
 @media(max-width:340px){
  .finance-fund:has(.finance-stable-details) .finance-fund-body{padding:14px 16px;gap:8px}
  .finance-stable-progress{block-size:2.5rem}
