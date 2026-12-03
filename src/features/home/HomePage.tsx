@@ -1,9 +1,13 @@
 import {useEffect,useState} from 'react';
+import {Sunrise,Sun,Sunset,MoonStar} from 'lucide-react';
 import type {Profile} from '../profile/ProfileOnboarding';
 import {homeGreeting} from './greeting.mjs';
 import './home.css';
 
-export function HomePage({profile}:{profile:Profile}){
+import type {Workspace} from '../workspace/WorkspaceChapter';
+const periodIcons={morning:Sunrise,afternoon:Sun,evening:Sunset,night:MoonStar};
+
+export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspace}){
  const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{
   let timer:number|undefined;
@@ -20,13 +24,13 @@ export function HomePage({profile}:{profile:Profile}){
   window.addEventListener('pageshow',update);
   return()=>{stop();document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);};
  },[]);
- const greeting=homeGreeting(now,profile.locale,profile.displayName);
+ const greeting=homeGreeting(now,profile.locale,profile.displayName,Boolean(workspace.partnerName?.trim()));
+ const PeriodIcon=periodIcons[greeting.period];
  return <div className="home-page" lang={profile.locale}>
   <header className="home-greeting">
-   <time className="home-date" dateTime={greeting.dateTime}>{greeting.date}</time>
-   <h1 id="section-title" tabIndex={-1}>{greeting.greeting}{greeting.name?<>, <span>{greeting.name}.</span></>:'.'}</h1>
+   <div className="home-date"><PeriodIcon size={16} strokeWidth={1.7} aria-hidden="true"/><time dateTime={greeting.dateTime}>{greeting.date}</time></div>
+   <h1 id="section-title" tabIndex={-1}><span className="home-salutation">{greeting.greeting}{greeting.name?',':'.'}</span>{greeting.name&&<> <span className="home-name">{greeting.name}.</span></>}</h1>
    <p>{greeting.note}</p>
-   <div className="home-greeting-rule" aria-hidden="true"/>
   </header>
  </div>;
 }
