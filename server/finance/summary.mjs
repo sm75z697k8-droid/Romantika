@@ -49,7 +49,7 @@ export function createSummaryHandler({enabled=false,origin,sessions,store,now=()
   try{
    const url=new URL(request.url);
    if(url.origin!==origin||url.pathname!=='/api/finance/summary'||url.search||request.headers.get('sec-fetch-site')==='cross-site')return json({error:'forbidden'},403);
-   if(!enabled)return json({error:'unavailable'},503);
+   if(!enabled)return json({error:'finance_not_enabled'},503);
    if(!['GET','PATCH'].includes(request.method))return json({error:'method_not_allowed'},405);
    if(request.method==='PATCH'&&request.headers.get('origin')!==origin)return json({error:'forbidden'},403);
    const id=readCookie(request);if(!id)return json({error:'unauthorized'},401,true);
