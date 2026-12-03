@@ -11,6 +11,8 @@ CREATE TABLE finance_account_changes (
  archived INTEGER NOT NULL CHECK(archived IN (0,1)),
  before_sen INTEGER NOT NULL CHECK(typeof(before_sen)='integer' AND before_sen BETWEEN 0 AND 1000000000000),
  after_sen INTEGER NOT NULL CHECK(typeof(after_sen)='integer' AND after_sen BETWEEN 0 AND 1000000000000),
+ keep_target INTEGER NOT NULL CHECK(keep_target IN (0,1)),
+ goal_revision INTEGER NOT NULL CHECK(typeof(goal_revision)='integer' AND goal_revision BETWEEN 0 AND 999999999),
  event_watermark INTEGER NOT NULL CHECK(typeof(event_watermark)='integer' AND event_watermark>=0),
  reverse_id TEXT NOT NULL CHECK(length(reverse_id)=64),
  opening_id TEXT NOT NULL CHECK(length(opening_id)=64),
