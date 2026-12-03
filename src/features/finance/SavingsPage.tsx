@@ -38,17 +38,19 @@ function Notice({notice,locale}:{notice:SaveResult|null;locale:FinanceLocale}){c
 function TargetForm({summary,locale,ready,refresh}:{summary:FinanceSummary;locale:FinanceLocale;ready:boolean;refresh:()=>Promise<void>}){
  const c=words[locale],[draft,setDraft]=useState(()=>asInput(summary.targetSen)),[revision,setRevision]=useState(summary.revision);
  const {busy,notice,save,setNotice}=useFinanceWrite(refresh);
+ const [requiresReview,setRequiresReview]=useState(false);
+ useEffect(()=>{if(notice==='failed'||notice==='conflict')setRequiresReview(true);},[notice]);
  const [confirmClear,setConfirmClear]=useState(false),clearTrigger=useRef<HTMLElement|null>(null);
  const parsed=parseAmount(draft),conflict=revision!==summary.revision,changed=parsed!==summary.targetSen,valid=parsed!==null&&parsed>0;
  useEffect(()=>{if(notice==='saved'&&revision!==summary.revision){setDraft(asInput(summary.targetSen));setRevision(summary.revision);}},[notice,revision,summary.revision,summary.targetSen]);
- function submit(e:FormEvent){e.preventDefault();if(ready&&!busy&&!conflict&&valid&&changed)void save('/api/finance/summary','PATCH',{targetSen:parsed,expectedRevision:revision});}
- function loadLatest(){setDraft(asInput(summary.targetSen));setRevision(summary.revision);setNotice(null);}
+ function submit(e:FormEvent){e.preventDefault();if(ready&&!busy&&!conflict&&!requiresReview&&valid&&changed)void save('/api/finance/summary','PATCH',{targetSen:parsed,expectedRevision:revision});}
+ function loadLatest(){setDraft(asInput(summary.targetSen));setRevision(summary.revision);setNotice(null);setRequiresReview(false);}
  return <form className="finance-form" onSubmit={submit}>
   <h2><Target size={20} aria-hidden="true"/>{c.target}</h2><p>{c.targetNote}</p>
   <label htmlFor="finance-target">{c.targetLabel}</label><input id="finance-target" inputMode="decimal" autoComplete="off" maxLength={14} value={draft} onChange={e=>setDraft(e.target.value)} disabled={busy||!ready||conflict}/>
   {draft!==''&&!valid&&<p role="status">{c.invalid}</p>}
-  <div className="finance-form-actions"><button className="finance-primary" disabled={busy||!ready||!valid||!changed||conflict}>{busy?c.saving:c.save}</button>{summary.targetSen!==null&&!conflict&&<button type="button" className="finance-secondary" disabled={busy||!ready} onClick={e=>{clearTrigger.current=e.currentTarget;setConfirmClear(true);}}>{c.remove}</button>}</div>
-  {conflict&&<><p role="status">{notice==='saved'?c.saved:c.conflict}</p><button type="button" className="finance-secondary" disabled={!ready||busy} onClick={loadLatest}>{c.load}</button></>}
+  <div className="finance-form-actions"><button className="finance-primary" disabled={busy||!ready||!valid||!changed||conflict||requiresReview}>{busy?c.saving:c.save}</button>{summary.targetSen!==null&&!conflict&&<button type="button" className="finance-secondary" disabled={busy||!ready||requiresReview} onClick={e=>{clearTrigger.current=e.currentTarget;setConfirmClear(true);}}>{c.remove}</button>}</div>
+  {(conflict||requiresReview)&&<><p role="status">{notice==='saved'?c.saved:c.conflict}</p><button type="button" className="finance-secondary" disabled={!ready||busy} onClick={loadLatest}>{c.load}</button></>}
   {!conflict&&<Notice notice={notice} locale={locale}/>}
   <SettingsSheet open={confirmClear&&ready&&!conflict&&!busy} title={c.remove+'?'} closeText={locale==='ms'?'Tutup':'Close'} onClose={()=>setConfirmClear(false)} trigger={clearTrigger} id="finance-clear-confirm"><p>{c.targetNote}</p><button type="button" className="finance-primary" disabled={!ready||busy||conflict} onClick={()=>{setConfirmClear(false);void save('/api/finance/summary','PATCH',{targetSen:null,expectedRevision:revision});}}>{c.remove}</button><button type="button" className="finance-secondary" onClick={()=>setConfirmClear(false)}>{locale==='ms'?'Batal':'Cancel'}</button></SettingsSheet>
  </form>;
@@ -58,10 +60,11 @@ export function SavingsPage({locale}:{locale:FinanceLocale}){
  const ready=view.status==='ready';
  const [started,setStarted]=useState(false),[completed,setCompleted]=useState(false);
  useEffect(()=>{if(view.status==='denied'||view.status==='disabled'||hidden){setStarted(false);setCompleted(false);}},[view.status,hidden]);
+ useEffect(()=>{const reset=()=>{setStarted(false);setCompleted(false);};const visible=()=>{if(document.visibilityState!=='visible')reset();};document.addEventListener('visibilitychange',visible);window.addEventListener('pagehide',reset);return()=>{document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',reset);};},[]);
  const initial=!!s&&s.balanceSen===null;
  return <div className="finance-page" lang={locale}>
   <header className="finance-page-header"><a href="#home"><ArrowLeft size={17} aria-hidden="true"/>{copy[locale].back}</a><h1 id="section-title">{c.title}</h1><p>{c.intro}</p></header>
   <WeddingFundCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()}/>
-  {view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<><p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p><button className="finance-secondary" onClick={toggle}>{copy[locale].show}</button></>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>setCompleted(true)}/>:initial&&!hidden?<button className="finance-primary" disabled={!ready} onClick={()=>setStarted(true)}>{copy[locale].setup}</button>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}<TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/><p className="finance-page-note">{c.setupDone}</p></>:null}
+  {view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<><p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p><button className="finance-secondary" onClick={()=>{toggle();if(initial)setStarted(true);}}>{initial?copy[locale].setup:copy[locale].show}</button></>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>setCompleted(true)}/>:initial&&!hidden?<button className="finance-primary" disabled={!ready} onClick={()=>setStarted(true)}>{copy[locale].setup}</button>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}<TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/><p className="finance-page-note">{c.setupDone}</p></>:null}
  </div>;
 }
