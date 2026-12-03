@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.6.9 — Softly in Motion
+- Shared native sheet lifecycle for More, settings and discard confirmations: circular close controls, bidirectional motion, backdrop dismissal, handle swipe, scroll lock and focus restoration.
+- Preserve reduced motion, keyboard focus indicators, busy guards, authentication and production records. No database or provider configuration changes.
+
+
 ## 0.9.6.8 — Invitation Recovery
 - Allow deliberate resends after provider submission and server cooldown; distinguish email submission from delivery. Verified activation always takes precedence and blocks retries.
 - Reuse existing owner-authorized, rate-limited invitation endpoint; keep workspace invitation ID and account records intact. Earlier provider activation links may be superseded. No schema, secret or SMTP changes.
