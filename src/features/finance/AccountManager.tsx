@@ -22,11 +22,12 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
  const heading=useRef<HTMLHeadingElement>(null),returnButton=useRef<string|null>(null),returnY=useRef(0);
  const alive=useRef(true),pending=useRef<AbortController|null>(null),loadRef=useRef<AbortController|null>(null),trigger=useRef<HTMLElement|null>(null);
  async function load(){
-  loadRef.current?.abort();const ac=new AbortController();loadRef.current=ac;setError(false);
+  loadRef.current?.abort();const ac=new AbortController();loadRef.current=ac;setError(false);const timer=window.setTimeout(()=>ac.abort(),15000);
   try{const r=await fetch('/api/finance/manage',{credentials:'same-origin',cache:'no-store',signal:ac.signal});if(r.status===401){window.location.replace(recoveryUrl('#savings'));return;}if(!r.ok)throw Error();const d=await r.json();if(!Array.isArray(d.accounts)||!Array.isArray(d.changes)||!Array.isArray(d.openings))throw Error();if(alive.current&&loadRef.current===ac)setData(d);}
-  catch{if(alive.current&&loadRef.current===ac){setData(null);setError(true);}}
+  catch{if(alive.current&&loadRef.current===ac){setData(null);setError(true);}}finally{window.clearTimeout(timer);}
  }
- useEffect(()=>{alive.current=true;void load();return()=>{alive.current=false;pending.current?.abort();loadRef.current?.abort();};},[]);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;pending.current?.abort();loadRef.current?.abort();};},[]);
+ useEffect(()=>{if(ready)void load();},[ready,summary.verifiedAt]);
  const a=data?.accounts.find(x=>x.id===selected),active=data?.accounts.filter(x=>!x.archived)??[],archived=data?.accounts.filter(x=>x.archived)??[];
  const eligibility=a?actionEligibility(a,active.length):null;
  const value=action==='correct'?parseAmount(draft):action==='reset'?0:a?.balanceSen??0;
