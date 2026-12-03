@@ -80,3 +80,26 @@ test('privacy defaults hidden and stale financial snapshots expire after two min
  assert.equal(canKeepSummary(1000,121000),false);
  assert.equal(canKeepSummary(1000,999),false);
 });
+
+test('guided creation atomically records goal and opening, preserving existing target when skipped',async()=>{
+ const f=await fixture();try{
+  assert.equal(await f.summary.setTarget('owner',f.hashes.owner,10000,0,now).then(x=>x.status),'saved');
+  assert.equal(await f.store.create('partner',f.hashes.partner,{label:'A',openingSen:2000,targetSen:30000,expectedRevision:0},now),'conflict');
+  assert.equal(f.db.prepare('SELECT count(*) n FROM finance_accounts').get().n,0);
+  assert.equal(await f.store.create('partner',f.hashes.partner,{label:'A',openingSen:2000,targetSen:null,expectedRevision:1},now),'created');
+  const s=await f.summary.read('owner',f.hashes.owner,now);assert.equal(s.targetSen,10000);assert.equal(s.balanceSen,2000);assert.equal(s.revision,1);
+ }finally{f.db.close();}
+ const g=await fixture();try{
+  const v={label:'A',openingSen:5000,targetSen:30000,expectedRevision:0};
+  assert.equal(await g.store.create('owner',g.hashes.owner,v,now),'created');
+  assert.equal(await g.store.create('partner',g.hashes.partner,v,now),'conflict');
+  const s=await g.summary.read('partner',g.hashes.partner,now);assert.equal(s.targetSen,30000);assert.equal(s.balanceSen,5000);assert.equal(s.revision,1);
+ }finally{g.db.close();}
+});
+test('failure in final goal insert rolls back account and opening',async()=>{
+ const f=await fixture();try{
+  f.db.exec("CREATE TRIGGER synthetic_goal_failure BEFORE INSERT ON finance_goals BEGIN SELECT RAISE(ABORT,'goal failure'); END;");
+  await assert.rejects(f.store.create('owner',f.hashes.owner,{label:'A',openingSen:100,targetSen:500,expectedRevision:0},now),/goal failure/);
+  for(const table of ['finance_accounts','finance_events','finance_goals'])assert.equal(f.db.prepare('SELECT count(*) n FROM '+table).get().n,0);
+ }finally{f.db.close();}
+});
