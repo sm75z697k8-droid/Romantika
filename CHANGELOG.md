@@ -189,3 +189,7 @@
 - Share settings frame, save actions, discard sheet and unload guard with milestone editor; retain existing theme and date layouts.
 - Atomic authenticated profile PATCH compares original name and locale, preserves onboarding and membership, rejects stale updates and isolates accounts. Existing PUT onboarding contract remains unchanged. No migration or automatic production writes.
 - Four new regression tests for shared normalization, dirty state, PATCH security and real SQLite concurrency/isolation.
+
+### V0.9.6.4 — Together at Last (delivery foundation)
+- Clearly distinguish private-link creation, local email drafting, activation and acceptance. Add a real preaddressed email-draft action and bilingual next steps; preserve the existing invitation and approval flows.
+- Add safe mailto construction tests and administrator email setup/template documentation. Automatic sending and delivery tracking remain blocked on provider setup; no credentials or migrations introduced.

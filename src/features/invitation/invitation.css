@@ -62,3 +62,12 @@
 @keyframes pair-heart{from{opacity:0}to{opacity:1}}
 @media(max-height:700px){.recipient-art{width:104px;height:104px}.recipient-art .invitation-envelope{width:89px}.invitation-recipient{gap:12px}}
 @media(prefers-reduced-motion:reduce){.recipient-pair-avatars>span,.recipient-pair-avatars i{animation:none}}
+
+/* Together at Last — distinguish local sharing from email transport. */
+.invitation-delivery{display:flex;flex-direction:column;gap:10px;min-width:0;padding:16px;border:1px solid var(--border);border-radius:20px;background:var(--surface)}
+.invitation-delivery h2{font-size:.6875rem;letter-spacing:.12em;font-weight:600;color:var(--accent);margin:0}
+.invitation-delivery p{font-size:.8125rem;line-height:1.6;color:var(--text-muted);margin:0;overflow-wrap:anywhere}
+.invitation-email-draft{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 12px;border:1px solid var(--control-border);border-radius:999px;text-decoration:none;color:var(--accent);font-size:.875rem;font-weight:600;text-align:center}
+.invitation-email-draft[aria-disabled=true]{opacity:.55;cursor:default}
+.invitation-activation-guide ol{padding-inline-start:20px;margin:0;display:grid;gap:8px;color:var(--text-muted);font-size:.8125rem;line-height:1.5}
+.invitation-activation-guide li::marker{color:var(--accent);font-weight:600}
