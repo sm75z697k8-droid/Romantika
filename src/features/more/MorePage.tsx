@@ -1,69 +1,79 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {CalendarHeart,ChevronRight,Heart,HeartHandshake,LockKeyhole,LogOut,MailCheck,RefreshCw,ShieldCheck,UserRound,X} from 'lucide-react';
+import {useEffect,useRef,useState,useLayoutEffect,type ReactNode} from 'react';
+import {CalendarHeart,ChevronRight,Heart,HeartHandshake,LockKeyhole,LogOut,Mail,RefreshCw,ShieldCheck,UserRound,X,Sun,Moon,Monitor,Database,Info,Check,Pencil,AlertCircle,Languages} from 'lucide-react';
 import type {Profile} from '../profile/ProfileOnboarding';
 import {formatMilestone,type Workspace} from '../workspace/WorkspaceChapter';
+import {useAppearance,type Theme} from '../appearance/appearance';
+import {connectionState,parseInvitationStatus,type InvitationStatus} from './connection.mjs';
+import {recoveryUrl} from '../auth/session-navigation';
 import './more.css';
-
 declare const __ROMANTIKA_VERSION__:string;
 export type MoreDestination='edit'|'workspace-edit'|'invitation';
-type Props={profile:Profile;workspace:Workspace;syncing:boolean;lastSynced:number|null;busy:boolean;problem:string;onOpen:(destination:MoreDestination)=>void;onRefresh:()=>void;onSignOut:()=>void;returnFocus:MoreDestination|null;onFocusRestored:()=>void};
-const words={
- en:{eyebrow:'OUR LITTLE WORLD',title:'A little more of us.',intro:'Everything that makes this space ours.',space:'OUR SPACE',connected:'Better, together.',waiting:'Made for two.',both:'Both accounts connected.',waitingNote:'Waiting for your partner.',notAvailable:'Partner connection unavailable.',private:'Private workspace',members:'2 members',one:'1 active member',personal:'PERSONAL & SHARED',profile:'Your profile',partner:'Your partner',invite:'Partner invitation',inviteNote:'Manage invitation',partnerNote:'Connected account',milestones:'Our milestones',anniversary:'Anniversary',wedding:'Wedding date',edit:'Edit dates',readonly:'Read-only · owner manages dates',owner:'Workspace owner',member:'Partner',security:'ACCOUNT & SECURITY',sync:'Synchronization',checking:'Checking securely…',checked:'Last checked',notChecked:'Not checked yet',refresh:'Refresh workspace',out:'Sign out',confirm:'Sign out of Romantika?',confirmNote:'Your saved plans and shared workspace will remain here when you return.',stay:'Stay here',signing:'Signing out…',tagline:'A future we build together.',close:'Close'},
- ms:{eyebrow:'DUNIA KECIL KITA',title:'Sedikit lagi tentang kita.',intro:'Segala yang menjadikan ruang ini milik kita.',space:'RUANG KITA',connected:'Lebih baik, bersama.',waiting:'Untuk berdua.',both:'Kedua-dua akaun disambungkan.',waitingNote:'Menunggu pasangan anda.',notAvailable:'Sambungan pasangan tidak tersedia.',private:'Ruang peribadi',members:'2 ahli',one:'1 ahli aktif',personal:'PERIBADI & BERSAMA',profile:'Profil anda',partner:'Pasangan anda',invite:'Jemputan pasangan',inviteNote:'Urus jemputan',partnerNote:'Akaun disambungkan',milestones:'Detik penting kita',anniversary:'Ulang tahun',wedding:'Tarikh perkahwinan',edit:'Ubah tarikh',readonly:'Baca sahaja · pemilik mengurus tarikh',owner:'Pemilik ruang',member:'Pasangan',security:'AKAUN & KESELAMATAN',sync:'Penyegerakan',checking:'Sedang menyemak…',checked:'Semakan terakhir',notChecked:'Belum disemak',refresh:'Segar semula ruang',out:'Log keluar',confirm:'Log keluar daripada Romantika?',confirmNote:'Rancangan dan ruang bersama anda kekal tersimpan apabila anda kembali.',stay:'Kekal di sini',signing:'Sedang log keluar…',tagline:'Masa depan yang kita bina bersama.',close:'Tutup'}
+type Props={profile:Profile;workspace:Workspace;syncing:boolean;lastSynced:number|null;busy:boolean;problem:string;onOpen:(destination:MoreDestination)=>void;onRefresh:()=>void;onSignOut:()=>void;returnFocus:MoreDestination|null;returnScroll:number;onFocusRestored:()=>void};
+const copy={
+ en:{eyebrow:'OUR LITTLE WORLD',title:'A little more of us.',intro:'A space that belongs to us.',connection:'OUR CONNECTION',private:'Private',you:'You',owner:'Owner',member:'Partner',partner:'Your partner',connected:'Better, together.',waiting:'Made for two.',pendingTitle:'One step closer.',pending:'Invitation pending',expired:'Invitation expired',revoked:'Invitation revoked',none:'Not connected yet',unknown:'Checking invitation status…',unavailable:'Connection status unavailable',both:'Both accounts connected',manage:'Manage invitation',view:'View connection',milestones:'OUR MILESTONES',anniversary:'Anniversary',wedding:'Wedding date',edit:'Edit',readonly:'Owner manages dates',personal:'PERSONAL',profile:'Your profile',language:'Language',appearance:'Appearance',security:'ACCOUNT & PRIVACY',account:'Security',data:'Data & privacy',sync:'Synchronization',checking:'Checking securely…',checked:'Last checked',notChecked:'Not checked yet',refresh:'Refresh workspace',out:'Sign out',confirm:'Sign out of Romantika?',confirmNote:'Your saved plans and shared workspace remain here when you return.',stay:'Stay here',signing:'Signing out…',tagline:'A future we build together.',close:'Close',apply:'Apply appearance',appearanceNote:'Choose how Romantika looks on this device.',system:'System',light:'Pearl',dark:'Midnight',securityTitle:'Your account.',securityNote:'Sign-in requires an approved account. Password recovery verifies your email and ends existing Romantika sessions.',recover:'Recover or reset password',dataTitle:'Private by nature.',dataNote:'Your profile and relationship details are shared only with authorized workspace members as applicable. Backup restoration has been rehearsed using synthetic data; downloadable backups and hosted recovery are not yet available.',about:'What’s new',aboutTitle:'Our little world.',release:'A refined connection card, compact milestones, clearer preferences and account information. Security and backup regression checks remain part of every build.',privacy:'Privacy',notSet:'Not set yet'},
+ ms:{eyebrow:'DUNIA KECIL KITA',title:'Sedikit lagi tentang kita.',intro:'Ruang yang menjadi milik kita.',connection:'HUBUNGAN KITA',private:'Peribadi',you:'Anda',owner:'Pemilik',member:'Pasangan',partner:'Pasangan anda',connected:'Lebih baik, bersama.',waiting:'Untuk berdua.',pendingTitle:'Selangkah lebih dekat.',pending:'Jemputan menunggu',expired:'Jemputan tamat tempoh',revoked:'Jemputan dibatalkan',none:'Belum disambungkan',unknown:'Menyemak status jemputan…',unavailable:'Status sambungan tidak tersedia',both:'Kedua-dua akaun disambungkan',manage:'Urus jemputan',view:'Lihat hubungan',milestones:'DETIK PENTING KITA',anniversary:'Ulang tahun',wedding:'Tarikh perkahwinan',edit:'Ubah',readonly:'Pemilik mengurus tarikh',personal:'PERIBADI',profile:'Profil anda',language:'Bahasa',appearance:'Paparan',security:'AKAUN & PRIVASI',account:'Keselamatan',data:'Data & privasi',sync:'Penyegerakan',checking:'Sedang menyemak…',checked:'Semakan terakhir',notChecked:'Belum disemak',refresh:'Segar semula ruang',out:'Log keluar',confirm:'Log keluar daripada Romantika?',confirmNote:'Rancangan dan ruang bersama anda kekal tersimpan apabila anda kembali.',stay:'Kekal di sini',signing:'Sedang log keluar…',tagline:'Masa depan yang kita bina bersama.',close:'Tutup',apply:'Gunakan paparan',appearanceNote:'Pilih rupa Romantika pada peranti ini.',system:'Sistem',light:'Pearl',dark:'Midnight',securityTitle:'Akaun anda.',securityNote:'Log masuk memerlukan akaun yang diluluskan. Pemulihan kata laluan mengesahkan e-mel dan menamatkan sesi Romantika sedia ada.',recover:'Pulih atau tetapkan semula kata laluan',dataTitle:'Peribadi secara semula jadi.',dataNote:'Profil dan butiran hubungan dikongsi dengan ahli ruang yang dibenarkan mengikut keperluan. Pemulihan sandaran diuji dengan data rekaan; muat turun sandaran dan pemulihan hos belum tersedia.',about:'Perkara baharu',aboutTitle:'Dunia kecil kita.',release:'Kad hubungan yang diperhalusi, detik penting ringkas, pilihan dan maklumat akaun yang lebih jelas. Semakan keselamatan dan sandaran kekal dalam setiap binaan.',privacy:'Privasi',notSet:'Belum ditetapkan'}
 };
-function SettingsRow({icon,title,sub,onClick,disabled,id,tail}:{icon:ReactNode;title:string;sub:ReactNode;onClick?:()=>void;disabled?:boolean;id?:string;tail?:ReactNode}){
- const content=<><span className="more-icon" aria-hidden="true">{icon}</span><span className="more-row-copy"><strong>{title}</strong><span>{sub}</span></span>{tail??(onClick?<ChevronRight size={18} className="more-chevron" aria-hidden="true"/>:null)}</>;
- return onClick?<button id={id} type="button" className="more-row" onClick={onClick} disabled={disabled}>{content}</button>:<div className="more-row">{content}</div>;
+function Row({icon,title,value,detail,onClick,id,disabled,tail}:{icon:ReactNode;title:string;value?:string;detail?:ReactNode;onClick:()=>void;id?:string;disabled?:boolean;tail?:ReactNode}){
+ return <button id={id} className="more-row" type="button" onClick={onClick} disabled={disabled}><span className="more-row-icon" aria-hidden="true">{icon}</span><span className="more-row-copy"><strong>{title}</strong>{detail&&<span>{detail}</span>}</span>{value&&<span className="more-value">{value}</span>}{tail??<ChevronRight size={17} className="more-chevron" aria-hidden="true"/>}</button>;
 }
-export function MorePage({profile,workspace,syncing,lastSynced,busy,problem,onOpen,onRefresh,onSignOut,returnFocus,onFocusRestored}:Props){
- const locale=profile.locale,c=words[locale],partner=workspace.partnerName??null,connected=!!partner;
- const [confirm,setConfirm]=useState(false);
- const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),stay=useRef<HTMLButtonElement>(null);
- const heading=useRef<HTMLHeadingElement>(null),wasConnected=useRef(connected),[celebrate,setCelebrate]=useState(false);
- useEffect(()=>{if(returnFocus){document.getElementById('more-'+returnFocus)?.focus({preventScroll:true});onFocusRestored();}},[returnFocus,onFocusRestored]);
- useEffect(()=>{if(connected&&!wasConnected.current){setCelebrate(true);}if(!connected)setCelebrate(false);wasConnected.current=connected;},[connected]);
- useEffect(()=>{const node=dialog.current;if(!node)return;if(confirm&&!node.open){node.showModal();stay.current?.focus();}else if(!confirm&&node.open)node.close();},[confirm]);
- function close(){if(busy)return;setConfirm(false);trigger.current?.focus({preventScroll:true});}
+type Sheet='appearance'|'security'|'privacy'|'about'|'signout';
+export function MorePage({profile,workspace,syncing,lastSynced,busy,problem,onOpen,onRefresh,onSignOut,returnFocus,returnScroll,onFocusRestored}:Props){
+ const locale=profile.locale,c=copy[locale],partner=workspace.partnerName??null,owner=workspace.role==='owner';
+ const {theme,setTheme}=useAppearance();
+ const [sheet,setSheet]=useState<Sheet|null>(null),[draft,setDraft]=useState<Theme>(theme);
+ const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLElement|null>(null),closeRef=useRef<HTMLButtonElement>(null),stay=useRef<HTMLButtonElement>(null);
+ const [invitation,setInvitation]=useState<InvitationStatus|null>(null),[verified,setVerified]=useState(false),[clock,setClock]=useState(0);
+ const offset=useRef(0);
+ useLayoutEffect(()=>{if(!returnFocus)return;window.scrollTo(0,returnScroll);document.getElementById('more-'+returnFocus)?.focus({preventScroll:true});onFocusRestored();},[returnFocus,returnScroll,onFocusRestored]);
+ useEffect(()=>{
+  if(!owner||partner)return;
+  const controller=new AbortController();setVerified(false);
+  const timeout=window.setTimeout(()=>controller.abort(),10000);
+  fetch('/api/invitation',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async r=>{if(controller.signal.aborted)return;if(r.status===401){window.location.replace(recoveryUrl());return;}if(!r.ok)throw Error();const data=parseInvitationStatus(await r.json());if(controller.signal.aborted)return;offset.current=data.serverTime-Date.now()/1000;setClock(data.serverTime);setInvitation(data.invitation);setVerified(true);}).catch(()=>{if(!controller.signal.aborted)setVerified(false);}).finally(()=>clearTimeout(timeout));
+  return()=>{clearTimeout(timeout);controller.abort();};
+ },[owner,partner,lastSynced]);
+ useEffect(()=>{if(!owner||partner)return;const t=window.setInterval(()=>setClock(Date.now()/1000+offset.current),1000);return()=>clearInterval(t);},[owner,partner]);
+ const state=connectionState({role:workspace.role,partner,invitation,checked:verified,now:clock});
+ const status=state==='connected'?c.both:c[state];
+ const title=state==='connected'?c.connected:state==='pending'?c.pendingTitle:c.waiting;
  const checked=lastSynced===null?c.notChecked:c.checked+' '+new Intl.DateTimeFormat(locale==='ms'?'ms-MY':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(lastSynced))+' MYT';
- const milestones=<>{c.anniversary}: {formatMilestone(workspace.anniversary,locale)}<br/>{c.wedding}: {formatMilestone(workspace.weddingDate,locale)}<br/>{workspace.role==='owner'?c.edit:c.readonly}</>;
- const initial=(value:string)=>Array.from(value.trim())[0]?.toLocaleUpperCase(locale)||'';
+ function open(next:Sheet){trigger.current=document.activeElement as HTMLElement;if(next==='appearance')setDraft(theme);setSheet(next);}
+ function close(){if(!busy)setSheet(null);}
+ useEffect(()=>{const el=dialog.current;if(!el)return;if(sheet&&!el.open){el.showModal();(sheet==='signout'?stay.current:closeRef.current)?.focus();}else if(!sheet&&el.open){el.close();trigger.current?.focus({preventScroll:true});}},[sheet]);
+ const initial=(name:string)=>Array.from(name.trim())[0]?.toLocaleUpperCase(locale)||'';
+ const names=[{name:profile.displayName,sub:c.you+' · '+(owner?c.owner:c.member),present:true},{name:partner??c.partner,sub:partner?(owner?c.member:c.owner):c.none,present:!!partner}];
+ const sheetTitle=sheet==='appearance'?c.appearance:sheet==='security'?c.securityTitle:sheet==='privacy'?c.dataTitle:sheet==='about'?c.aboutTitle:c.confirm;
  return <div className="more-page" lang={locale}>
-  <header className="more-intro"><span className="more-eyebrow">{c.eyebrow}</span><h1 id="section-title" ref={heading} tabIndex={-1}>{c.title}</h1><p>{c.intro}</p></header>
+  <header className="more-intro"><span className="more-eyebrow">{c.eyebrow}</span><h1 id="section-title" tabIndex={-1}>{c.title}</h1><p>{c.intro}</p></header>
   <div className="more-layout">
    <section className="more-identity" aria-labelledby="more-space-title">
-    <div className="more-identity-main">
-     <div className={'more-pair'+(celebrate?' more-pair-celebrate':'')} aria-hidden="true">
-      <span className="more-avatar more-avatar-self">{initial(profile.displayName)}</span>
-      <span className={'more-avatar more-avatar-other'+(connected?' joined':'')}>{partner?initial(partner):<UserRound size={25} strokeWidth={1.4}/>}</span>
-      <span className="more-heart"><Heart size={13} fill="currentColor" strokeWidth={1.6}/></span>
-     </div>
-     <div className="more-identity-copy"><span className="more-eyebrow">{c.space}</span><h2 id="more-space-title">{connected?c.connected:c.waiting}</h2><p>{connected?c.both:workspace.role==='owner'?c.waitingNote:c.notAvailable}</p><span className="more-names">{profile.displayName}{partner?' & '+partner:''}</span></div>
+    <div className="more-identity-top"><span className="more-eyebrow">{c.connection}</span><span className="more-private"><LockKeyhole size={14} aria-hidden="true"/>{c.private}</span></div>
+    <div className="more-pair">
+     {names.map((person,i)=><div className="more-person" key={i}><span className={'more-avatar'+(person.present?' joined':' empty')} aria-hidden="true">{person.present?initial(person.name):<UserRound size={26} strokeWidth={1.5}/>}</span><strong>{person.name}</strong><span>{person.sub}</span></div>)}
+     <div className="more-pair-heart" aria-hidden="true"><span/><Heart size={20} strokeWidth={1.55}/><span/></div>
     </div>
-    <div className="more-identity-foot"><span><ShieldCheck size={15} aria-hidden="true"/>{c.private}</span><span>{connected?c.members:c.one}</span></div>
-    <span className="more-role">{workspace.role==='owner'?c.owner:c.member}</span>
+    <div className="more-identity-foot"><div className="more-identity-copy"><h2 id="more-space-title">{title}</h2><p role="status" data-state={state}>{status}</p></div>{(owner||partner)&&<button id="more-invitation" type="button" className="more-manage" onClick={()=>onOpen('invitation')} disabled={busy}>{partner?c.view:c.manage}<ChevronRight size={16} aria-hidden="true"/></button>}</div>
    </section>
-   <section className="more-group more-personal" aria-labelledby="more-personal-title">
-    <h2 className="more-eyebrow" id="more-personal-title">{c.personal}</h2>
-    <div className="more-panel">
-     <SettingsRow id="more-edit" icon={<UserRound size={20}/>} title={c.profile} sub={profile.displayName+' · '+(locale==='ms'?'Bahasa Melayu':'English')} onClick={()=>onOpen('edit')} disabled={busy}/>
-     {(workspace.role==='owner'||connected)?<SettingsRow id="more-invitation" icon={connected?<HeartHandshake size={20}/>:<MailCheck size={20}/>} title={connected?c.partner:c.invite} sub={partner?partner+' · '+c.partnerNote:c.inviteNote} onClick={()=>onOpen('invitation')} disabled={busy}/>:<SettingsRow icon={<HeartHandshake size={20}/>} title={c.partner} sub={c.notAvailable}/>}
-     <SettingsRow id="more-workspace-edit" icon={<CalendarHeart size={20}/>} title={c.milestones} sub={milestones} onClick={workspace.role==='owner'?()=>onOpen('workspace-edit'):undefined} disabled={busy}/>
-    </div>
+   <section className="more-group more-milestones" aria-labelledby="more-milestone-title">
+    <div className="more-group-heading"><h2 className="more-eyebrow" id="more-milestone-title">{c.milestones}</h2>{owner?<button id="more-workspace-edit" type="button" className="more-text-button" onClick={()=>onOpen('workspace-edit')} disabled={busy}><Pencil size={15} aria-hidden="true"/>{c.edit}</button>:<span className="more-readonly">{c.readonly}</span>}</div>
+    <div className="more-panel more-dates">{[{label:c.anniversary,value:workspace.anniversary,Icon:Heart},{label:c.wedding,value:workspace.weddingDate,Icon:CalendarHeart}].map(({label,value,Icon})=><div className="more-date" key={label}><Icon size={21} strokeWidth={1.6} aria-hidden="true"/><span>{label}</span><strong>{value?formatMilestone(value,locale):c.notSet}</strong></div>)}</div>
    </section>
-   <section className="more-group more-security" aria-labelledby="more-security-title">
-    <h2 className="more-eyebrow" id="more-security-title">{c.security}</h2>
-    <div className="more-panel"><SettingsRow icon={<RefreshCw size={20} className={syncing?'more-spin':undefined}/>} title={c.sync} sub={<span role="status">{syncing?c.checking:checked}</span>} onClick={onRefresh} disabled={syncing||busy}/></div>
-    <button type="button" className="more-signout" ref={trigger} onClick={()=>setConfirm(true)} disabled={busy}><LogOut size={18} aria-hidden="true"/>{busy?c.signing:c.out}</button>
-    {!confirm&&problem&&<p className="more-error" role="alert">{problem}</p>}
-   </section>
+   <section className="more-group more-personal" aria-labelledby="more-personal-title"><h2 className="more-eyebrow" id="more-personal-title">{c.personal}</h2><div className="more-panel">
+    <Row id="more-edit" icon={<UserRound size={20}/>} title={c.profile} value={profile.displayName} onClick={()=>onOpen('edit')} disabled={busy}/>
+    <Row icon={<Languages size={20}/>} title={c.language} value={locale==='ms'?'Bahasa Melayu':'English'} onClick={()=>onOpen('edit')} disabled={busy}/>
+    <Row icon={<Sun size={20}/>} title={c.appearance} value={c[theme]} onClick={()=>open('appearance')} disabled={busy}/>
+   </div></section>
+   <section className="more-group more-security" aria-labelledby="more-security-title"><h2 className="more-eyebrow" id="more-security-title">{c.security}</h2><div className="more-panel">
+    <Row icon={<ShieldCheck size={20}/>} title={c.account} onClick={()=>open('security')} disabled={busy}/>
+    <Row icon={<Database size={20}/>} title={c.data} onClick={()=>open('privacy')} disabled={busy}/>
+    <Row icon={problem?<AlertCircle size={20}/>:<RefreshCw size={20}/>} title={c.sync} detail={<span role="status">{syncing?c.checking:problem?c.unavailable:checked}</span>} onClick={onRefresh} disabled={syncing||busy} tail={<RefreshCw size={17} className={syncing?'more-spin':'more-chevron'} aria-hidden="true"/>}/>
+   </div><button type="button" className="more-signout" onClick={()=>open('signout')} disabled={busy}><LogOut size={18} aria-hidden="true"/>{busy?c.signing:c.out}</button>{sheet!=='signout'&&problem&&<p className="more-error" role="alert">{problem}</p>}</section>
   </div>
-  <footer className="more-footer"><span>Romantika · V{__ROMANTIKA_VERSION__}</span><span>{c.tagline}</span></footer>
-  <dialog className="more-dialog" ref={dialog} aria-labelledby="more-signout-title" aria-describedby="more-signout-note" onCancel={e=>{e.preventDefault();close();}} onClose={()=>setConfirm(false)}>
-   <div className="more-dialog-handle" aria-hidden="true"/>
-   <div className="more-dialog-top"><span className="more-icon"><LockKeyhole size={21} aria-hidden="true"/></span><button type="button" className="more-dialog-close" aria-label={c.close} disabled={busy} onClick={close}><X size={20}/></button></div>
-   <h2 id="more-signout-title">{c.confirm}</h2><p id="more-signout-note">{c.confirmNote}</p>
-   {problem&&<p className="more-error" role="alert">{problem}</p>}
-   <div className="more-dialog-actions"><button className="more-dialog-stay" type="button" ref={stay} disabled={busy} onClick={close}>{c.stay}</button><button type="button" className="more-dialog-out" onClick={onSignOut} disabled={busy}>{busy?c.signing:c.out}</button></div>
+  <footer className="more-footer"><span className="more-footer-brand">Romantika</span><span>{c.tagline}</span><span>V{__ROMANTIKA_VERSION__}</span><div><button type="button" onClick={()=>open('about')}>{c.about}</button><span aria-hidden="true">·</span><button type="button" onClick={()=>open('privacy')}>{c.privacy}</button></div></footer>
+  <dialog className="more-dialog" ref={dialog} aria-labelledby="more-dialog-title" onCancel={e=>{e.preventDefault();close();}} onClose={()=>{setSheet(null);trigger.current?.focus({preventScroll:true});}}>
+   <div className="more-dialog-handle" aria-hidden="true"/><div className="more-dialog-top"><span className="more-icon">{sheet==='appearance'?<Sun size={21}/>:sheet==='privacy'?<Database size={21}/>:sheet==='about'?<Info size={21}/>:<LockKeyhole size={21}/>}</span><button ref={closeRef} type="button" className="more-dialog-close" aria-label={c.close} disabled={busy} onClick={close}><X size={20}/></button></div>
+   <h2 id="more-dialog-title">{sheetTitle}</h2>
+   {sheet==='appearance'?<><p>{c.appearanceNote}</p><div className="more-theme-options" role="group" aria-label={c.appearance}>{([{value:'light',Icon:Sun},{value:'dark',Icon:Moon},{value:'system',Icon:Monitor}] as const).map(({value,Icon})=><button type="button" className="more-theme-option" key={value} aria-pressed={draft===value} onClick={()=>setDraft(value)}><span className={'more-theme-preview '+value} aria-hidden="true"><Icon size={17}/><i/><i/><i/></span><span>{c[value]} {draft===value&&<Check size={14} aria-hidden="true"/>}</span></button>)}</div><button className="more-dialog-out more-full" type="button" onClick={()=>{setTheme(draft);close();}}>{c.apply}</button></>:sheet==='security'?<><p>{c.securityNote}</p><a className="more-dialog-out more-full" href="/recover">{c.recover}</a></>:sheet==='privacy'?<p>{c.dataNote}</p>:sheet==='about'?<><p>V{__ROMANTIKA_VERSION__}</p><p>{c.release}</p></>:<><p>{c.confirmNote}</p>{problem&&<p className="more-error" role="alert">{problem}</p>}<div className="more-dialog-actions"><button className="more-dialog-stay" type="button" ref={stay} disabled={busy} onClick={close}>{c.stay}</button><button type="button" className="more-dialog-out" onClick={onSignOut} disabled={busy}>{busy?c.signing:c.out}</button></div></>}
   </dialog>
  </div>;
 }

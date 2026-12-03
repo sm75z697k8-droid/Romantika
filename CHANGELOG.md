@@ -173,3 +173,8 @@
 ### V0.9.5.4 — Data Assurance (2026-12-03)
 - Add synthetic-only AES-256-GCM durable snapshot and in-memory SQLite restoration rehearsal using existing migrations. Restore disabled subjects, omit ephemeral auth grants, validate integrity and fail closed on schema drift.
 - Add seven data-assurance regression tests and an operational runbook; no production data export, provider mutation, migration, UI or runtime code changes. Real off-site backup and separate hosted D1/Supabase restore remain outstanding.
+
+### V0.9.6.1 — Our Little World (2026-12-03)
+- Refine More: equal partner identity, server-driven invitation status, compact milestones, personal and account groups, truthful security/privacy/release information, synchronized appearance sheet and restrained footer.
+- Reuse existing profile/language editor, recovery flow and authorized invitation APIs. Restore settings scroll and focus; retain shared dock, theme tokens and backend. No data migrations or automatic writes.
+- Add three connection-state regression tests; real iPhone/desktop visual review remains required.
