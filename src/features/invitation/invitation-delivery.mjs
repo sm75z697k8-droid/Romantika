@@ -12,6 +12,6 @@ export function invitationEmailDraft({recipient,link,origin,locale,displayName})
 
 // Only provider-confirmed submission or persisted activation advances this step.
 export function invitationEmailView({enabled,activated,status,cooldown}){
- const state=status==='submitted'?'submitted':activated?'activated':status==='account_exists'?'account_exists':status==='rate_limited'?'rate_limited':status==='failed'?'failed':status==='unknown'?'unknown':enabled?'ready':'unavailable';
- return {state,complete:state==='submitted'||state==='activated',canSend:!!enabled&&!activated&&!['submitted','account_exists'].includes(status),coolingDown:cooldown>0};
+ const state=activated?'activated':status==='submitted'?'submitted':status==='account_exists'?'account_exists':status==='rate_limited'?'rate_limited':status==='failed'?'failed':status==='unknown'?'unknown':enabled?'ready':'unavailable';
+ return {state,complete:state==='submitted'||state==='activated',canSend:!!enabled&&!activated&&status!=='account_exists',coolingDown:cooldown>0};
 }
