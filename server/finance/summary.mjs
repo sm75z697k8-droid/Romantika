@@ -29,7 +29,7 @@ export function summarize(rows,now){
 export function createSummaryStore(db){
  return {
   async read(subject,hash,now){
-   const q="WITH authorized AS ("+scope+"), latest AS (SELECT g.* FROM finance_goals g JOIN authorized a ON a.workspace_id=g.workspace_id ORDER BY g.revision DESC LIMIT 1) SELECT b.id,b.balance_sen AS balanceSen,g.target_sen AS targetSen,COALESCE(g.revision,0) AS revision FROM authorized a LEFT JOIN latest g ON g.workspace_id=a.workspace_id LEFT JOIN finance_account_balances b ON b.workspace_id=a.workspace_id AND b.visibility='shared' AND b.purpose='wedding' ORDER BY b.id";
+   const q="WITH authorized AS ("+scope+"), latest AS (SELECT g.* FROM finance_goals g JOIN authorized a ON a.workspace_id=g.workspace_id ORDER BY g.revision DESC LIMIT 1) SELECT b.id,b.balance_sen AS balanceSen,g.target_sen AS targetSen,COALESCE(g.revision,0) AS revision FROM authorized a LEFT JOIN latest g ON g.workspace_id=a.workspace_id LEFT JOIN finance_managed_accounts b ON b.workspace_id=a.workspace_id AND b.visibility='shared' AND b.purpose='wedding' AND b.archived=0 ORDER BY b.id";
    const r=await db.prepare(q).bind(subject,hash,now,now).all();
    return summarize(r.results,now);
   },
