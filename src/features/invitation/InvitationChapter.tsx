@@ -1,6 +1,6 @@
 import {recoveryUrl} from '../auth/session-navigation';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
-import {ArrowRight,Clock,ShieldCheck,LockKeyhole,Mail,Link2,Share2,Copy,Heart,RefreshCw,XCircle,LoaderCircle,Ellipsis,Check,KeyRound,UserRound,ChevronRight,CircleHelp} from 'lucide-react';
+import {ArrowRight,Clock,ShieldCheck,LockKeyhole,Mail,Share2,Copy,Heart,RefreshCw,XCircle,LoaderCircle,Ellipsis,Check,KeyRound,UserRound,ChevronRight,CircleHelp} from 'lucide-react';
 import type {Locale} from '../profile/ProfileOnboarding';
 import './invitation.css';
 import {SettingsSheet,DiscardSheet} from '../../components/SettingsEditor/SettingsEditor';
@@ -37,7 +37,7 @@ export function OwnerInvitationChapter({locale,displayName,joining,token,signing
  function sync(data:{invitation?:Invitation|null;partner?:Partner|null;serverTime?:number;emailEnabled?:boolean;progress?:Progress|null}){
   if(typeof data.emailEnabled==='boolean')setEmailEnabled(data.emailEnabled);
   if(typeof data.serverTime==='number'){offset.current=data.serverTime-Date.now()/1000;setClock(data.serverTime);}
-  if('invitation' in data){if(data.invitation?.id!==currentId.current){setProgress(null);setEmailStatus('');setLink('');}currentId.current=data.invitation?.id??'';setInvite(data.invitation??null);if(data.invitation)setEmail(data.invitation.email);}
+  if('invitation' in data){if(data.invitation?.id!==currentId.current){setProgress(null);setEmailStatus('');setLink('');if(data.invitation)setEmail(data.invitation.email);}currentId.current=data.invitation?.id??'';setInvite(data.invitation??null);}
   if('progress' in data){setProgress(data.progress??null);setEmailStatus(data.progress?.emailStatus??'');}
   if('partner' in data)setPartner(data.partner??null);
  }
@@ -49,7 +49,7 @@ export function OwnerInvitationChapter({locale,displayName,joining,token,signing
  }
  async function refresh(){await run(async()=>{const data=await request('');if(!alive.current)return;sync(data);if(data.invitation?.status!=='pending')setLink('');});}
  useEffect(()=>{if(!joining)void refresh();},[joining]);
- useEffect(()=>{const visible=()=>{if(!joining&&document.visibilityState==='visible'&&!replaceMode)void refresh();};document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[joining,replaceMode]);
+ useEffect(()=>{const visible=()=>{if(!joining&&document.visibilityState==='visible'&&!replaceMode&&currentId.current)void refresh();};document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[joining,replaceMode]);
  const mail=locale==='ms'?{create:'Cipta pautan & hantar e-mel pengaktifan',send:'Hantar e-mel pengaktifan',enabled:'Pasangan boleh mengaktifkan akaun, log masuk dan menyemak jemputan melalui satu e-mel. Pautan peribadi masih boleh digunakan.',submitted:'Permintaan e-mel diterima oleh pembekal. Minta pasangan semak peti masuk dan spam; penghantaran sebenar belum disahkan.',account_exists:'Akaun sudah wujud. Jangan padam akaun. Semak status pengaktifan dengan pentadbir.',rate_limited:'Had penghantaran dicapai. Cuba selepas tempoh had; maksimum lima permintaan sehari.',failed:'E-mel tidak dapat dihantar. Semak tetapan pengaktifan dengan pentadbir.',unknown:'Penghantaran tidak dapat disahkan. Semak peti masuk dan log sebelum mencuba lagi.'}:{create:'Create link & send activation email',send:'Send activation email',enabled:'Your partner can activate, sign in and review this invitation from one email. A private link remains available as a fallback.',submitted:'Email request accepted by the provider. Ask your partner to check inbox and spam; delivery is not confirmed.',account_exists:'An account already exists. Do not delete it. Check activation status with the administrator.',rate_limited:'Email limit reached. Try after the cooldown; up to five requests per day.',failed:'Email could not be requested. Check activation settings with the administrator.',unknown:'Email request outcome is uncertain. Check the inbox and logs before retrying.'};
  const status=invite?.status==='pending'&&invite.expiresAt<=clock?'expired':invite?.status;
  const pending=status==='pending';

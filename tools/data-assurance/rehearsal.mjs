@@ -4,7 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 const VERSION='romantika-durable-v1',LIMIT=1024*1024;
 const DIR=new URL('../../server/migrations/',import.meta.url);
-const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql'];
+const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql'];
 const COLUMNS={
  auth_allowed_users:['subject','enabled'],
  profiles:['user_id','display_name','locale','onboarding_step','created_at','updated_at'],
@@ -14,7 +14,8 @@ const COLUMNS={
  auth_rate_limits:['bucket','attempts','expires_at'],
  workspace_invitations:['workspace_id','invitation_id','token_hash','recipient_email','created_at','expires_at','revoked_at','accepted_at','accepted_by'],
  auth_password_resets:['subject','claim','started_at','cutoff','pending'],
- auth_activations:['handle_hash','subject','invitation_id','recipient_email','encrypted_credentials','created_at','expires_at','state']
+ auth_activations:['handle_hash','subject','invitation_id','recipient_email','encrypted_credentials','created_at','expires_at','state'],
+ invitation_email_progress:['invitation_id','attempt_id','attempted_at','state']
 };
 const DURABLE=['auth_allowed_users','profiles','workspaces','workspace_members'];
 const EPHEMERAL=Object.keys(COLUMNS).filter(t=>!DURABLE.includes(t));

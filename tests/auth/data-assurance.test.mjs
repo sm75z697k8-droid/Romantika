@@ -12,7 +12,7 @@ function fixture(couple=true){
  db.exec("INSERT INTO auth_allowed_users VALUES('owner-fixture',1),('partner-fixture',1),('unapproved-fixture',0); INSERT INTO profiles VALUES('owner-fixture','Synthetic Owner','en',1,100,101),('partner-fixture','Synthetic Partner','ms',1,100,101); INSERT INTO workspaces VALUES('workspace-fixture','owner-fixture','2020-02-29','2035-12-03',102,103);");
  if(couple){db.exec("INSERT INTO workspace_invitations VALUES('workspace-fixture','invite-fixture','invite-hash-fixture','partner@example.test',104,86504,NULL,NULL,NULL); UPDATE workspace_invitations SET accepted_at=105,accepted_by='partner-fixture';");}
  else db.exec("INSERT INTO workspace_invitations VALUES('workspace-fixture','invite-fixture','invite-hash-fixture','partner@example.test',104,86504,NULL,NULL,NULL);");
- db.exec("INSERT INTO auth_sessions VALUES('old-hash-fixture','owner-fixture','old-secret-fixture',100,3000000000,3000000000,NULL); INSERT INTO auth_rate_limits VALUES('rate-fixture',1,3000000000); INSERT INTO auth_password_resets VALUES('owner-fixture','reset-claim-fixture',100,100,1); INSERT INTO auth_activations VALUES('activation-hash-fixture','partner-fixture','invite-fixture','partner@example.test','activation-secret-fixture',100,700,'verified');");
+ db.exec("INSERT INTO auth_sessions VALUES('old-hash-fixture','owner-fixture','old-secret-fixture',100,3000000000,3000000000,NULL); INSERT INTO auth_rate_limits VALUES('rate-fixture',1,3000000000); INSERT INTO auth_password_resets VALUES('owner-fixture','reset-claim-fixture',100,100,1); INSERT INTO auth_activations VALUES('activation-hash-fixture','partner-fixture','invite-fixture','partner@example.test','activation-secret-fixture',100,700,'verified'); INSERT INTO invitation_email_progress VALUES('invite-fixture','attempt-fixture',100,'submitted');");
  return db;
 }
 const count=(db,t)=>db.prepare('SELECT count(*) AS n FROM '+t).get().n;
@@ -33,9 +33,9 @@ test('old sessions, reset claims, invitation hashes, activation proofs and rate 
  const db=fixture(false),k=key();let restored;
  try{
   const data=snapshot(db),serialized=JSON.stringify(data);
-  for(const secret of ['old-secret-fixture','old-hash-fixture','invite-hash-fixture','partner@example.test','reset-claim-fixture','activation-secret-fixture','rate-fixture'])assert.equal(serialized.includes(secret),false);
+  for(const secret of ['old-secret-fixture','old-hash-fixture','invite-hash-fixture','partner@example.test','reset-claim-fixture','activation-secret-fixture','rate-fixture','attempt-fixture'])assert.equal(serialized.includes(secret),false);
   restored=restoreSnapshot(sealSnapshot(data,k),k);
-  for(const t of ['auth_sessions','auth_rate_limits','workspace_invitations','auth_password_resets','auth_activations']){assert.equal(count(db,t),1);assert.equal(count(restored,t),0);}
+  for(const t of ['auth_sessions','auth_rate_limits','workspace_invitations','auth_password_resets','auth_activations','invitation_email_progress']){assert.equal(count(db,t),1);assert.equal(count(restored,t),0);}
   assert.equal(count(restored,'workspace_members'),1);
   assert.equal(restored.prepare('SELECT count(*) AS n FROM auth_allowed_users WHERE enabled=1').get().n,0);
  }finally{restored?.close();db.close();k.fill(0);}
