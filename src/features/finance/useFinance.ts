@@ -15,7 +15,8 @@ export function useFinanceSummary(){
  const publish=useCallback((next:FinanceView)=>{current.current=next;setView(next);},[]);
  const clear=useCallback((status:FinanceView['status'])=>{pending.current?.abort();pending.current=null;window.clearTimeout(expiry.current);publish(empty(status));},[publish]);
  const refresh=useCallback(async()=>{
-  if(!active.current||document.visibilityState!=='visible'||pending.current)return;
+  if(!active.current||document.visibilityState!=='visible')return;
+  pending.current?.abort();pending.current=null;
   const old=current.current,keep=!!old.summary&&canKeepSummary(old.receivedAt,Date.now());
   if(!navigator.onLine){publish(keep?{...old,status:'offline'}:empty('offline'));return;}
   const controller=new AbortController();pending.current=controller;
