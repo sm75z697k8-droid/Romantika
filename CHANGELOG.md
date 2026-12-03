@@ -193,3 +193,7 @@
 ### V0.9.6.4 — Together at Last (delivery foundation)
 - Clearly distinguish private-link creation, local email drafting, activation and acceptance. Add a real preaddressed email-draft action and bilingual next steps; preserve the existing invitation and approval flows.
 - Add safe mailto construction tests and administrator email setup/template documentation. Automatic sending and delivery tracking remain blocked on provider setup; no credentials or migrations introduced.
+
+### V0.9.6.5 — Seamless Invitations
+- Optional server-only Supabase activation-email requests from owner invitation screen, restricted to the active pending recipient, with same-origin/session checks, durable cooldown and daily limits. No provider credentials in source. Keep separate private workspace link and verified explicit acceptance.
+- Disabled unless ACTIVATION_ENABLED and INVITATION_EMAIL_ENABLED are true and SUPABASE_INVITE_SECRET is a modern server secret. Provider submission is not inbox delivery. No automatic retries or account deletion. No schema migration.

@@ -1,6 +1,6 @@
 {
   "name": "romantika",
-  "version": "0.9.6+patch.4",
+  "version": "0.9.6+patch.5",
   "private": true,
   "type": "module",
   "scripts": {

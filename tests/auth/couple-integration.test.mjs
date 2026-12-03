@@ -131,3 +131,21 @@ test('real SQLite: profile PATCH preserves progress, rejects stale values and is
   assert.equal(sql.prepare('SELECT count(*) AS n FROM workspace_members').get().n,2);
  }finally{sql.close();}
 });
+
+test('real SQLite: email recipient lookup is restricted to owner, current invitation and live session',async()=>{
+ const {sql,send,workspace,invite}=await fixture();
+ try{
+  assert.equal((await send(workspace,'/api/workspace','a',dates,'PUT')).status,200);
+  const created=await(await send(invite,'/api/invitation/create','a',{email:'partner@example.test'})).json();
+  const db={prepare(query){return{bind(...args){return{async first(){return sql.prepare(query).get(...args)??null;}}}}}};
+  const store=createInvitationStore(db),hash=await digest(accounts.a.token);
+  // Fixture preapproves multiple test accounts, while the live app permits only one pending partner.
+  sql.prepare('UPDATE auth_allowed_users SET enabled=0 WHERE subject<>?').run('a');
+  assert.equal(await store.emailRecipient('a',hash,created.invitation.id,now),'partner@example.test');
+  assert.equal(await store.emailRecipient('b',await digest(accounts.b.token),created.invitation.id,now),null);
+  assert.equal(await store.emailRecipient('a',hash,'c'.repeat(64),now),null);
+  assert.equal(await store.emailRecipient('a',hash,created.invitation.id,now+86400),null);
+  await send(invite,'/api/invitation/revoke','a',{id:created.invitation.id});
+  assert.equal(await store.emailRecipient('a',hash,created.invitation.id,now),null);
+ }finally{sql.close();}
+});
