@@ -14,3 +14,6 @@
 
 ## Rollout
 Initial owner setup and target management only; no additional transaction actions. The existing server membership/session checks remain enforced for every request. A real partner account must be connected and its authorization/synchronization tested before declaring full couple readiness. Do not create dummy records in the real workspace.
+
+## V0.10.1.3 lifecycle recovery
+009_finance_management.sql adds immutable account changes and a managed account view without rewriting existing account, goal or event rows. V3 encrypted synthetic snapshots preserve change order and event watermarks and regenerate audited correction events during isolated restore; v1/v2 remain readable. Cloud D1 Time Travel rehearsal retained three lifecycle changes, four ledger events and the original target after a synthetic target alteration. Initial setup reset requires one active shared wedding account with opening-only history; archive requires zero balance; restoration requires no active shared wedding account and restores zero. No independent production export has been implemented.
