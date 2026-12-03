@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.6.7 — Closer Together
+- Compact owner invitation layout, distinct provider submission/activation progress, contextual expired/revoked notice and always-available status refresh when sending is the primary action.
+- Keep existing server authorization, invitation records, recipient onboarding and settings sheets unchanged. Automatic email requires a dedicated server-only Supabase secret and explicit Worker flag; no credential values in source.
+
+
 ## 0.9.4 — Secure by Nature
 - Encrypted server-side renewable sessions with 8-hour absolute and 30-minute inactivity limits; legacy sessions remain access-token bounded.
 - Durable D1 compare-and-swap refresh claim, conditional completion/revocation, fail-closed handling for uncertain refresh, and no schema change.
