@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1 — Our Wedding Fund (4.2B staged foundation)
+- Add staged, server-only integer-sen ledger, guarded prepared statements and immutable financial events; synthetic SQLite regression coverage. No live migration, API or financial UI until backup/restore and summary work is complete.
+
+
 ## 0.10.0.1 — A Personal Touch
 - Finalize the Home greeting with stacked responsive typography, sentence-case MYT date, contextual Lucide icon, connection-aware localized copy and staggered entrance motion.
 - Retain saved names, existing theme/navigation/session behaviour and reduced motion. No financial cards, network polling, schema or production data changes.
