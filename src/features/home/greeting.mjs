@@ -15,5 +15,6 @@ export function homeGreeting(now,locale,displayName){
  const period=hour>=5&&hour<12?'morning':hour>=12&&hour<15?'afternoon':hour>=15&&hour<19?(lang==='en'&&hour<18?'afternoon':'evening'):'night';
  const name=typeof displayName==='string'?displayName.trim():'';
  const dateParts=Object.fromEntries(civil.formatToParts(now).map(p=>[p.type,p.value]));
- return {greeting:words[lang][period],name,date:dates[lang].format(now),dateTime:dateParts.year+'-'+dateParts.month+'-'+dateParts.day,note:words[lang].note};
+ const parts=Object.fromEntries(dates[lang].formatToParts(now).map(p=>[p.type,p.value]));
+ return {greeting:words[lang][period],name,date:parts.weekday+', '+parts.day+' '+parts.month,dateTime:dateParts.year+'-'+dateParts.month+'-'+dateParts.day,note:words[lang].note};
 }
