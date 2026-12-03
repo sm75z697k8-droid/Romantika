@@ -60,6 +60,8 @@ test('unknown schema changes and attached databases cannot be silently backed up
  const db=fixture();
  try{db.exec('CREATE TABLE future_money(amount INTEGER)');assert.throws(()=>snapshot(db),/validation failed/);db.exec('DROP TABLE future_money; ALTER TABLE profiles ADD COLUMN new_field TEXT');assert.throws(()=>snapshot(db),/validation failed/);}finally{db.close();}
  const other=fixture();try{other.exec("ATTACH DATABASE ':memory:' AS extra");assert.throws(()=>snapshot(other),/validation failed/);}finally{other.close();}
+ const temp=fixture();try{temp.exec('CREATE TEMP TABLE profiles(user_id TEXT)');assert.throws(()=>snapshot(temp),/validation failed/);}finally{temp.close();}
+ const foreign=new DatabaseSync(':memory:');try{assert.throws(()=>snapshot(foreign),/validation failed/);}finally{foreign.close();}
 });
 test('restored database denies old or invented access; synthetic reapproval still respects owner/partner boundaries',async()=>{
  const db=fixture(),k=key();let restored;

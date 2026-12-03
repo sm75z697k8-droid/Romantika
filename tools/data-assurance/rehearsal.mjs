@@ -21,9 +21,11 @@ const EPHEMERAL=Object.keys(COLUMNS).filter(t=>!DURABLE.includes(t));
 const ORDER={auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=()=>{throw new Error('Backup or restore validation failed');};
+const rehearsalDatabases=new WeakSet();
 function memoryOnly(db){
  const list=db.prepare('PRAGMA database_list').all();
- if(list.length!==1||list[0].name!=='main'||list[0].file!=='')fail();
+ if(!rehearsalDatabases.has(db)||!list.some(r=>r.name==='main'&&r.file==='')||list.some(r=>!['main','temp'].includes(r.name)||r.file!==''))fail();
+ if(db.prepare('SELECT count(*) AS n FROM sqlite_temp_schema').get().n!==0)fail();
 }
 function schema(db){
  memoryOnly(db);
@@ -39,6 +41,7 @@ export function createRehearsalDatabase(){
  const files=readdirSync(DIR).filter(x=>x.endsWith('.sql')).sort();
  if(!identical(files,MIGRATIONS))fail(); // new migrations must receive an explicit backup review
  const db=new DatabaseSync(':memory:');
+ rehearsalDatabases.add(db);
  try{db.exec('PRAGMA foreign_keys=ON');for(const f of files)db.exec(readFileSync(new URL(f,DIR),'utf8'));schema(db);return db;}catch(e){db.close();throw e;}
 }
 function validateRelationships(db){
