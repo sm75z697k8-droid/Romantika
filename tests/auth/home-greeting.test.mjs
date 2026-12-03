@@ -19,3 +19,16 @@ test('display name is sourced from profile and only trimmed; no guessed identity
  assert.equal(at('2026-12-03T04:00:00Z','en','').name,'');
  assert.equal(at('2026-12-03T04:00:00Z','en','李').name,'李');
 });
+
+test('time period and supporting sentence change deterministically in English',()=>{
+ for(const [iso,period,note] of [['2026-12-03T00:00:00Z','morning','A new day, a little closer to forever.'],['2026-12-03T04:00:00Z','afternoon','Every little step brings us closer.'],['2026-12-03T10:00:00Z','evening','Another day of building our tomorrow.'],['2026-12-03T11:00:00Z','night','Our dreams are worth every little step.']]){const x=homeGreeting(new Date(iso),'en','Alya',true);assert.equal(x.period,period);assert.equal(x.note,note);}
+});
+test('unconnected workspace receives positive localized copy without invitation pressure',()=>{
+ const now=new Date('2026-12-03T04:00:00Z');
+ assert.equal(homeGreeting(now,'en','Alya',false).note,'Every beautiful future begins somewhere.');
+ assert.equal(homeGreeting(now,'ms','Alya',false).note,'Setiap masa depan yang indah bermula dengan satu langkah.');
+ assert.notEqual(homeGreeting(now,'ms','Alya',true).note,homeGreeting(now,'ms','Alya',false).note);
+});
+test('long Unicode display names are preserved without truncation',()=>{
+ const name='Nur Aisyah ' + '李'.repeat(48);assert.equal(at('2026-12-03T04:00:00Z','ms',name).name,name);
+});
