@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0.1 — A Personal Touch
+- Finalize the Home greeting with stacked responsive typography, sentence-case MYT date, contextual Lucide icon, connection-aware localized copy and staggered entrance motion.
+- Retain saved names, existing theme/navigation/session behaviour and reduced motion. No financial cards, network polling, schema or production data changes.
+
+
 ## 0.10.0 — A New Beginning
 - Phase 4.1: authenticated Home greeting uses the saved display name and language, Malaysia-local date and time-of-day. Refresh on minute boundaries and foreground return without network polling.
 - Responsive editorial greeting using existing brand tokens, safe areas, Pearl/Midnight and reduced motion. Preserve existing navigation, onboarding and data. Financial cards and other dashboard features remain unimplemented.
