@@ -1,6 +1,6 @@
 {
   "name": "romantika",
-  "version": "0.9.5+patch.3",
+  "version": "0.9.5+patch.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "node --test tests/auth/*.test.mjs",
     "check:deps": "bun install --frozen-lockfile && git diff --exit-code -- bun.lock",
-    "audit": "bun audit"
+    "audit": "bun audit",
+    "test:data": "node --test tests/auth/data-assurance.test.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

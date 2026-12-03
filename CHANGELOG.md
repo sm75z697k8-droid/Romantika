@@ -169,3 +169,7 @@
 - Patch @babel/core 7.28.5 → 7.29.6 (GHSA-4x5r-pxfx-6jf8) and ws 8.21.0 → 8.23.0 (GHSA-37g9-w4hg-h9qr).
 - Resolve against previous lockfile; isolated frozen install, Bun audit (0 advisories, 220 packages checked), 50 regression tests, TypeScript and Vite build passed. Require audit before production build and deployment.
 - No application source, styling, schema, auth configuration or production data changes.
+
+### V0.9.5.4 — Data Assurance (2026-12-03)
+- Add synthetic-only AES-256-GCM durable snapshot and in-memory SQLite restoration rehearsal using existing migrations. Restore disabled subjects, omit ephemeral auth grants, validate integrity and fail closed on schema drift.
+- Add seven data-assurance regression tests and an operational runbook; no production data export, provider mutation, migration, UI or runtime code changes. Real off-site backup and separate hosted D1/Supabase restore remain outstanding.
