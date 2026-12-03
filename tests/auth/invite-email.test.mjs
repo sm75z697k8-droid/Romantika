@@ -30,6 +30,6 @@ test('email action is disabled without configuration and rejects injected recipi
 });
 test('email action uses current guarded recipient and blocks concurrent retries',async()=>{
  let sends=0;const counters=new Map();
- const h=createInvitationHandler({origin,now:()=>1000,sessions:{authenticate:async()=>({subject:'owner',email:'owner@example.test'})},store:{emailRecipient:async(s,h,i)=>i===id?'partner@example.test':null},rateStore:{rate:async key=>{const n=(counters.get(key)||0)+1;counters.set(key,n);return n;}},emailProvider:async recipient=>{sends++;assert.equal(recipient,'partner@example.test');return 'submitted';}});
+ const h=createInvitationHandler({origin,now:()=>1000,sessions:{authenticate:async()=>({subject:'owner',email:'owner@example.test'})},store:{emailRecipient:async(s,h,i)=>i===id?'partner@example.test':null,beginEmail:async()=>true,finishEmail:async()=>{}},rateStore:{rate:async key=>{const n=(counters.get(key)||0)+1;counters.set(key,n);return n;}},emailProvider:async recipient=>{sends++;assert.equal(recipient,'partner@example.test');return 'submitted';}});
  const results=await Promise.all([h(req({id})),h(req({id}))]);assert.deepEqual(results.map(r=>r.status).sort(),[200,429]);assert.equal(sends,1);assert.deepEqual(await results.find(r=>r.ok).json(),{emailStatus:'submitted'});
 });

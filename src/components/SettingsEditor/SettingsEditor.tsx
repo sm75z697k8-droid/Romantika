@@ -17,3 +17,9 @@ export function DiscardSheet({open,title,note,stayText,actionText,closeText,icon
  useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open){node.showModal();stay.current?.focus();}else if(!open&&node.open){node.close();trigger.current?.focus({preventScroll:true});}},[open,trigger]);
  return <dialog ref={dialog} className="milestone-dialog" aria-labelledby={id} onCancel={e=>{e.preventDefault();onStay();}}><span className="milestone-handle" aria-hidden="true"/><div className="milestone-dialog-top"><span className="milestone-icon">{icon}</span><button type="button" aria-label={closeText} onClick={onStay}><X size={20} aria-hidden="true"/></button></div><h2 id={id}>{title}</h2><p>{note}</p><button ref={stay} type="button" className="milestone-save" onClick={onStay}>{stayText}</button><button type="button" className="milestone-discard" onClick={onDiscard}>{actionText}</button></dialog>;
 }
+
+export function SettingsSheet({open,title,closeText,onClose,trigger,id,children}:{open:boolean;title:string;closeText:string;onClose:()=>void;trigger:RefObject<HTMLElement|null>;id:string;children:ReactNode}){
+ const dialog=useRef<HTMLDialogElement>(null),close=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{const node=dialog.current;if(!node)return;if(open&&!node.open){node.showModal();close.current?.focus();}else if(!open&&node.open){node.close();trigger.current?.focus({preventScroll:true});}},[open,trigger]);
+ return <dialog ref={dialog} className="milestone-dialog settings-sheet" aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose();}}><span className="milestone-handle" aria-hidden="true"/><div className="milestone-dialog-top"><h2 id={id}>{title}</h2><button ref={close} type="button" onClick={onClose} aria-label={closeText}><X size={20}/></button></div>{children}</dialog>;
+}

@@ -197,3 +197,7 @@
 ### V0.9.6.5 — Seamless Invitations
 - Optional server-only Supabase activation-email requests from owner invitation screen, restricted to the active pending recipient, with same-origin/session checks, durable cooldown and daily limits. No provider credentials in source. Keep separate private workspace link and verified explicit acceptance.
 - Disabled unless ACTIVATION_ENABLED and INVITATION_EMAIL_ENABLED are true and SUPABASE_INVITE_SECRET is a modern server secret. Provider submission is not inbox delivery. No automatic retries or account deletion. No schema migration.
+
+### V0.9.6.6 — An Invitation for Two
+- Compact owner invitation states, server expiry and rate cooldown, shared native settings sheets, bilingual recovery and retained manual sharing.
+- Completed activation authorizes discovery and explicit acceptance only for the exact live invitation, verified account and session. No token persisted in browser; no automatic membership. Persistent per-invitation provider outcome; historical unknowns remain unknown.

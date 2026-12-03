@@ -6,11 +6,11 @@ import type {Locale,Profile} from '../profile/ProfileOnboarding';
 import {isProfile} from '../profile/ProfileOnboarding';
 import {isWorkspace,type Workspace} from '../workspace/WorkspaceChapter';
 type Props={locale:Locale;displayName:string;joining:boolean;token:string;signingOut:boolean;onSaving:(busy:boolean)=>void;onFinish:()=>void;onCancel:()=>void;onJoined:(profile:Profile,workspace:Workspace)=>void;onSwitchAccount:(token:string)=>void};
-type Verified={displayName:string;expiresAt:number;token:string};
+type Verified={displayName:string;expiresAt:number;token:string;invitationId?:string};
 type Joined={profile:Profile;workspace:Workspace;partner:{displayName:string}};
 const words={
- en:{eyebrow:'AN INVITATION FOR TWO',title:'Our forever',accent:'starts here.',intro:'A little space for the life you’ll build together.',from:'PERSONALLY INVITED BY',verified:'Verified invitation',input:'Your private invitation',placeholder:'Paste invitation link',helper:'We’ll verify your invitation before you join.',privacy:'Your account stays yours. Your shared plans begin together.',verify:'Verify invitation',accept:'Accept invitation',expired:'This invitation has expired.',expiredNote:'Ask your partner for a replacement link.',unavailable:'We couldn’t verify this invitation.',unavailableNote:'Check your signed-in account and ask your partner for a valid invitation. The link may have been replaced, revoked or used.',another:'Use another invitation',switchAccount:'Switch account',cancel:'Return without joining',busy:'Checking securely…',accepting:'Joining securely…',failed:'Unable to connect. Please try again.',connected:'Together, at last.',connectedNote:'Two hearts. One journey.',enter:'Enter our space',retry:'Check connection',invalid:'Enter a valid Romantika invitation link.',consent:'Accept only if you recognize the person who invited you. Joining connects your account to their private workspace.',recover:'Your connection may already be saved. Check its status before trying again.'},
- ms:{eyebrow:'JEMPUTAN UNTUK BERDUA',title:'Selamanya',accent:'bermula di sini.',intro:'Ruang kecil untuk kehidupan yang dibina bersama.',from:'DIJEMPUT SECARA PERIBADI OLEH',verified:'Jemputan disahkan',input:'Jemputan peribadi anda',placeholder:'Tampal pautan jemputan',helper:'Kami akan mengesahkan jemputan sebelum anda menyertai.',privacy:'Akaun anda kekal milik anda. Rancangan bersama bermula di sini.',verify:'Sahkan jemputan',accept:'Terima jemputan',expired:'Jemputan ini telah tamat tempoh.',expiredNote:'Minta pautan baharu daripada pasangan anda.',unavailable:'Jemputan tidak dapat disahkan.',unavailableNote:'Semak akaun anda dan minta jemputan yang sah. Pautan mungkin telah diganti, dibatalkan atau digunakan.',another:'Gunakan jemputan lain',switchAccount:'Tukar akaun',cancel:'Kembali tanpa menyertai',busy:'Sedang mengesahkan…',accepting:'Sedang menyertai…',failed:'Sambungan gagal. Sila cuba lagi.',connected:'Akhirnya, bersama.',connectedNote:'Dua hati. Satu perjalanan.',enter:'Masuk ke ruang kita',retry:'Semak sambungan',invalid:'Masukkan pautan jemputan Romantika yang sah.',consent:'Terima hanya jika anda mengenali pengirim. Akaun anda akan disambungkan kepada ruang peribadinya.',recover:'Sambungan mungkin telah disimpan. Semak status sebelum mencuba lagi.'}
+ en:{eyebrow:'AN INVITATION FOR TWO',title:'Our forever',accent:'starts here.',intro:'A little space for the life you’ll build together.',from:'PERSONALLY INVITED BY',verified:'Verified invitation',input:'Your private invitation',placeholder:'Paste a private link (if provided)',helper:'We’ll verify your invitation before you join.',privacy:'Your account stays yours. Your shared plans begin together.',verify:'Verify invitation',accept:'Accept invitation',expired:'This invitation has expired.',expiredNote:'Ask your partner for a replacement link.',unavailable:'We couldn’t verify this invitation.',unavailableNote:'Check your signed-in account and ask your partner for a valid invitation. The link may have been replaced, revoked or used.',another:'Use another invitation',switchAccount:'Switch account',cancel:'Return without joining',busy:'Checking securely…',accepting:'Joining securely…',failed:'Unable to connect. Please try again.',connected:'Together, at last.',connectedNote:'Two hearts. One journey.',enter:'Enter our space',retry:'Check connection',invalid:'Enter a valid Romantika invitation link.',consent:'Accept only if you recognize the person who invited you. Joining connects your account to their private workspace.',recover:'Your connection may already be saved. Check its status before trying again.'},
+ ms:{eyebrow:'JEMPUTAN UNTUK BERDUA',title:'Selamanya',accent:'bermula di sini.',intro:'Ruang kecil untuk kehidupan yang dibina bersama.',from:'DIJEMPUT SECARA PERIBADI OLEH',verified:'Jemputan disahkan',input:'Jemputan peribadi anda',placeholder:'Tampal pautan peribadi (jika ada)',helper:'Kami akan mengesahkan jemputan sebelum anda menyertai.',privacy:'Akaun anda kekal milik anda. Rancangan bersama bermula di sini.',verify:'Sahkan jemputan',accept:'Terima jemputan',expired:'Jemputan ini telah tamat tempoh.',expiredNote:'Minta pautan baharu daripada pasangan anda.',unavailable:'Jemputan tidak dapat disahkan.',unavailableNote:'Semak akaun anda dan minta jemputan yang sah. Pautan mungkin telah diganti, dibatalkan atau digunakan.',another:'Gunakan jemputan lain',switchAccount:'Tukar akaun',cancel:'Kembali tanpa menyertai',busy:'Sedang mengesahkan…',accepting:'Sedang menyertai…',failed:'Sambungan gagal. Sila cuba lagi.',connected:'Akhirnya, bersama.',connectedNote:'Dua hati. Satu perjalanan.',enter:'Masuk ke ruang kita',retry:'Semak sambungan',invalid:'Masukkan pautan jemputan Romantika yang sah.',consent:'Terima hanya jika anda mengenali pengirim. Akaun anda akan disambungkan kepada ruang peribadinya.',recover:'Sambungan mungkin telah disimpan. Semak status sebelum mencuba lagi.'}
 };
 export function InvitationExperience(props:Props){
  return props.joining?<RecipientInvitation {...props}/>:<OwnerInvitationChapter {...props}/>;
@@ -46,6 +46,17 @@ function RecipientInvitation({locale,token,signingOut,onSaving,onCancel,onJoined
    }else setState(p?.status==='expired'?'expired':'unavailable');
   });
  }
+ async function discover(){
+  await run('verify',async()=>{
+   const data=await request('/api/invitation/activated-preview',{});
+   if(!alive.current)return;
+   const p=data.preview;
+   if(p?.status==='verified'&&typeof p.displayName==='string'&&p.displayName.trim()&&Number.isFinite(p.expiresAt)&&typeof p.invitationId==='string'&&/^[0-9a-f]{64}$/.test(p.invitationId)){
+    setVerified({displayName:p.displayName,expiresAt:p.expiresAt,token:'',invitationId:p.invitationId});setState('verified');
+   }else if(p?.status==='expired')setState('expired');
+  });
+ }
+ useEffect(()=>{if(!token)void discover();},[token]);
  async function confirmConnection(){
   const data=await request('/api/profile');
   if(!isProfile(data.profile)||!isWorkspace(data.workspace)||data.workspace.role!=='partner'||data.profile.completedChapters!==3)throw Error('membership_not_confirmed');
@@ -56,7 +67,7 @@ function RecipientInvitation({locale,token,signingOut,onSaving,onCancel,onJoined
  async function accept(){
   if(!verified)return;
   await run('accept',async()=>{
-   try{await request('/api/invitation/accept',{token:verified.token});}catch(e){if(e instanceof Error&&e.message==='403'){setVerified(null);setState('unavailable');return;}throw e;}
+   try{await (verified.invitationId?request('/api/invitation/activated-accept',{id:verified.invitationId}):request('/api/invitation/accept',{token:verified.token}));}catch(e){if(e instanceof Error&&e.message==='403'){setVerified(null);setState('unavailable');return;}throw e;}
    await confirmConnection();
   });
  }

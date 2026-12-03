@@ -11,7 +11,7 @@ const accounts={a:{subject:'a',email:'owner@example.test',token:'a'.repeat(64)},
 async function fixture(){
  const sql=new DatabaseSync(':memory:');
  sql.exec('PRAGMA foreign_keys=ON');
- for(const filename of ['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql'])sql.exec(readFileSync(new URL('../../server/migrations/'+filename,import.meta.url),'utf8'));
+ for(const filename of ['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','006_account_activation.sql','007_invitation_progress.sql'])sql.exec(readFileSync(new URL('../../server/migrations/'+filename,import.meta.url),'utf8'));
  // All records are disposable test data. Use the production prepared SQL and triggers.
  const db={prepare(query){return {bind(...args){return {async first(){const row=sql.prepare(query).get(...args);return row?{...row}:null;}};}};}};
  const profileStore=createProfileStore(db),workspaceStore=createWorkspaceStore(db),store=createInvitationStore(db);
@@ -147,5 +147,49 @@ test('real SQLite: email recipient lookup is restricted to owner, current invita
   assert.equal(await store.emailRecipient('a',hash,created.invitation.id,now+86400),null);
   await send(invite,'/api/invitation/revoke','a',{id:created.invitation.id});
   assert.equal(await store.emailRecipient('a',hash,created.invitation.id,now),null);
+ }finally{sql.close();}
+});
+
+test('single-link consent: only completed activation subject and exact current invitation, never automatic membership',async()=>{
+ const {sql,send,workspace,invite,setTime}=await fixture();
+ try{
+  await send(workspace,'/api/workspace','a',dates,'PUT');
+  const create=async()=> (await(await send(invite,'/api/invitation/create','a',{email:'partner@example.test'})).json());
+  const old=await create();
+  const grant=(id,state='completed')=>sql.prepare("INSERT INTO auth_activations(handle_hash,subject,invitation_id,recipient_email,encrypted_credentials,created_at,expires_at,state) VALUES(?,?,?,?,?,?,?,?)").run(id,'b',id,'partner@example.test','',now,now+600,state);
+  grant(old.invitation.id);
+  const preview=async a=>(await(await send(invite,'/api/invitation/activated-preview',a,{})).json()).preview;
+  assert.equal((await preview('b')).invitationId,old.invitation.id);
+  assert.deepEqual(await preview('d'),{status:'unavailable'});
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM workspace_members').get().n,1);
+  const current=await create();
+  assert.equal((await send(invite,'/api/invitation/activated-accept','b',{id:old.invitation.id})).status,403);
+  assert.deepEqual(await preview('b'),{status:'unavailable'});
+  grant(current.invitation.id,'verified');assert.deepEqual(await preview('b'),{status:'unavailable'});
+  sql.prepare("UPDATE auth_activations SET state='completed' WHERE invitation_id=?").run(current.invitation.id);
+  const owner=await(await send(invite,'/api/invitation','a')).json();assert.equal(owner.progress.activated,true);
+  assert.equal((await send(invite,'/api/invitation/activated-accept','d',{id:current.invitation.id})).status,403);
+  setTime(now+86400);assert.equal((await send(invite,'/api/invitation/activated-accept','b',{id:current.invitation.id})).status,403);
+  setTime(now+1);
+  assert.equal((await send(invite,'/api/invitation/activated-accept','b',{id:current.invitation.id})).status,200);
+  assert.equal((await send(invite,'/api/invitation/activated-accept','b',{id:current.invitation.id})).status,403);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM workspace_members').get().n,2);
+ }finally{sql.close();}
+});
+test('durable owner-only email progress survives fresh reads and rejects stale attempts',async()=>{
+ const {sql,send,workspace,invite}=await fixture();
+ try{
+  await send(workspace,'/api/workspace','a',dates,'PUT');
+  const {invitation}=await(await send(invite,'/api/invitation/create','a',{email:'partner@example.test'})).json();
+  const db={prepare(q){return{bind(...args){return{first:async()=>sql.prepare(q).get(...args)??null}}}}};
+  const store=createInvitationStore(db),hash=await digest(accounts.a.token);
+  assert.equal(await store.beginEmail('a',hash,invitation.id,'one',now),true);
+  assert.equal((await store.progress('a',hash,invitation.id,now)).emailStatus,'unknown');
+  assert.equal(await store.beginEmail('a',hash,invitation.id,'two',now+120),true);
+  await store.finishEmail(invitation.id,'one','submitted');
+  assert.equal((await store.progress('a',hash,invitation.id,now+120)).emailStatus,'unknown');
+  await store.finishEmail(invitation.id,'two','failed');
+  assert.equal((await(await send(invite,'/api/invitation','a')).json()).progress.emailStatus,'failed');
+  assert.equal(await store.progress('b',await digest(accounts.b.token),invitation.id,now),null);
  }finally{sql.close();}
 });
