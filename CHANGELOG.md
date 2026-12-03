@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1.4 — Clarity in Every Detail
+- Dedicated account view, compact balance and settings lists, collapsed archived accounts, account-scoped history and signed financial adjustments.
+- Improved typography, contrast, privacy, scroll/focus restoration and keyboard-aware mobile navigation. No database migration or financial ledger changes.
+
+
 ## 0.10.1.3 — Room to Change
 - Add immutable account revisions, opening balance corrections, eligible reset, archive and restore; preserve original records and goal by default.
 - Compact Savings overview, account details, recent opening/correction activity, review sheets, cancellation and receipts.
