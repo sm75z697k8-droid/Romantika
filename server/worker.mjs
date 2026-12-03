@@ -14,6 +14,8 @@ import {createWorkspaceHandler,createWorkspaceStore} from './workspace/handler.m
 import {createInviteEmailProvider} from './invitation/email-provider.mjs';
 import {createInvitationHandler,createInvitationStore} from './invitation/handler.mjs';
 
+import {createSummaryHandler,createSummaryStore} from './finance/summary.mjs';
+
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
 const redirect=(path)=>new Response(null,{status:303,headers:{...headers,location:path}});
@@ -54,6 +56,7 @@ export function createWorker({resolveServices=services}={}){
         if(!svc)return json({error:'unavailable'},503);
         if(path.startsWith('/api/activation/'))return createActivationHandler({enabled:env.ACTIVATION_ENABLED==='true',origin:env.APP_ORIGIN,store:createActivationStore(env.AUTH_DB),rateStore:svc.store,vault:svc.vault,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path.startsWith('/api/recovery/'))return createRecoveryHandler({enabled:env.RECOVERY_ENABLED==='true',origin:env.APP_ORIGIN,store:svc.store,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
+        if(path==='/api/finance/summary')return createSummaryHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSummaryStore(env.AUTH_DB)})(request);
         if(path==='/api/profile')return createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/workspace')return createWorkspaceHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/invitation'||path.startsWith('/api/invitation/'))return createInvitationHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createInvitationStore(env.AUTH_DB),rateStore:svc.store,emailProvider:env.ACTIVATION_ENABLED==='true'&&env.INVITATION_EMAIL_ENABLED==='true'?createInviteEmailProvider({projectUrl:env.SUPABASE_URL,secretKey:env.SUPABASE_INVITE_SECRET,origin:env.APP_ORIGIN}):null})(request);

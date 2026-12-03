@@ -1,5 +1,5 @@
 # Phase 4.0 — Our Tomorrow
-Status: 4.2B staged financial ledger foundation; no live financial API or UI yet. See ledger.md.
+Status: 4.2C staged financial bridge; summary endpoint is disabled by default and financial UI remains planned. See ledger.md.
 
 ## Existing integration
 App.tsx renders the authenticated shell only after /api/profile verifies the session and profile/workspace onboarding is complete. Replace only the Home section preview with a modular HomePage; retain Header, DesktopSidebar, BottomNavigation, all authentication gates, settings and other section previews. Profile and Workspace already provide displayName, locale, partnerName, role and weddingDate. Do not add a second auth flow or expose raw account identifiers.

@@ -11,7 +11,8 @@ CREATE TABLE finance_accounts (
  UNIQUE(workspace_id,id)
 );
 CREATE TABLE finance_events (
- id TEXT PRIMARY KEY NOT NULL,
+ event_seq INTEGER PRIMARY KEY CHECK(event_seq>0),
+ id TEXT NOT NULL UNIQUE,
  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
  actor_id TEXT NOT NULL REFERENCES profiles(user_id),
  request_key TEXT NOT NULL CHECK(length(request_key)=64),
@@ -68,3 +69,19 @@ CREATE TRIGGER finance_events_no_update BEFORE UPDATE ON finance_events BEGIN SE
 CREATE TRIGGER finance_events_no_delete BEFORE DELETE ON finance_events BEGIN SELECT RAISE(ABORT,'finance immutable event'); END;
 CREATE TRIGGER finance_accounts_no_update BEFORE UPDATE ON finance_accounts BEGIN SELECT RAISE(ABORT,'finance immutable account'); END;
 CREATE TRIGGER finance_accounts_no_delete BEFORE DELETE ON finance_accounts BEGIN SELECT RAISE(ABORT,'finance immutable account'); END;
+
+-- Target changes are immutable revision records; NULL explicitly clears a target.
+CREATE TABLE finance_goals (
+ workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+ revision INTEGER NOT NULL CHECK(typeof(revision)='integer' AND revision BETWEEN 1 AND 1000000000),
+ actor_id TEXT NOT NULL REFERENCES profiles(user_id),
+ target_sen INTEGER CHECK(target_sen IS NULL OR (typeof(target_sen)='integer' AND target_sen BETWEEN 1 AND 1000000000000)),
+ created_at INTEGER NOT NULL CHECK(typeof(created_at)='integer' AND created_at>=0),
+ PRIMARY KEY(workspace_id,revision)
+);
+CREATE TRIGGER finance_goal_rules BEFORE INSERT ON finance_goals BEGIN
+ SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM workspace_members m JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1 WHERE m.workspace_id=NEW.workspace_id AND m.user_id=NEW.actor_id) THEN RAISE(ABORT,'finance membership') END;
+ SELECT CASE WHEN NEW.revision<>COALESCE((SELECT MAX(revision) FROM finance_goals WHERE workspace_id=NEW.workspace_id),0)+1 THEN RAISE(ABORT,'finance goal conflict') END;
+END;
+CREATE TRIGGER finance_goals_no_update BEFORE UPDATE ON finance_goals BEGIN SELECT RAISE(ABORT,'finance immutable goal'); END;
+CREATE TRIGGER finance_goals_no_delete BEFORE DELETE ON finance_goals BEGIN SELECT RAISE(ABORT,'finance immutable goal'); END;
