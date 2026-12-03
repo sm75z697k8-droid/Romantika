@@ -45,6 +45,8 @@ export function createRehearsalDatabase(){
  try{db.exec('PRAGMA foreign_keys=ON');for(const f of files)db.exec(readFileSync(new URL(f,DIR),'utf8'));schema(db);return db;}catch(e){db.close();throw e;}
 }
 function validateRelationships(db){
+ // Onboarding is server-derived from membership; reject a partially omitted couple.
+ if(db.prepare("SELECT count(*) AS n FROM profiles p LEFT JOIN workspace_members m ON m.user_id=p.user_id WHERE p.onboarding_step<>CASE WHEN m.user_id IS NULL THEN 1 WHEN EXISTS (SELECT 1 FROM workspace_members x WHERE x.workspace_id=m.workspace_id AND x.role='partner') THEN 3 ELSE 2 END").get().n)fail();
  if(db.prepare('SELECT count(*) AS n FROM workspaces').get().n>1)fail();
  if(db.prepare("SELECT count(*) AS n FROM workspaces w WHERE NOT EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id=w.id AND m.user_id=w.owner_id AND m.role='owner')").get().n)fail();
  if(db.prepare("SELECT count(*) AS n FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id WHERE (m.role='owner' AND m.user_id<>w.owner_id) OR (m.role='partner' AND m.user_id=w.owner_id)").get().n)fail();
