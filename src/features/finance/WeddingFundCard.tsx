@@ -16,13 +16,23 @@ export function GoalProgress({summary,locale}:{summary:FinanceSummary;locale:Fin
  const p=formatProgress(summary.progressTenths,locale);
  return <div className="finance-progress"><div className="finance-progress-label"><span>{c.progress}</span><strong>{p}</strong></div><div className="finance-track" role="progressbar" aria-label={c.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={summary.fillTenths/10} aria-valuetext={p}><span style={{width:summary.fillTenths/10+'%'}}/></div></div>;
 }
-function Freshness({view,locale}:{view:FinanceView;locale:FinanceLocale}){
+export function Freshness({view,locale}:{view:FinanceView;locale:FinanceLocale}){
  const c=copy[locale];if(!view.summary)return null;
  const timestamp=new Date(view.summary.verifiedAt*1000);
  const when=new Intl.DateTimeFormat(locale==='ms'?'ms-MY':'en-MY',{timeZone:'Asia/Kuala_Lumpur',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(timestamp);
  const stale=view.status!=='ready';
  const Icon=view.status==='updating'?LoaderCircle:view.status==='offline'?WifiOff:stale?Info:CheckCircle2;
  return <div className="finance-freshness" role="status"><Icon size={14} className={view.status==='updating'?'finance-spin':''} aria-hidden="true"/><span>{view.status==='updating'?c.updating:stale?c.stale:c.updated} · <time dateTime={timestamp.toISOString()}>{when}</time></span></div>;
+}
+export function SavingsBalanceCard({view,locale,hidden,onToggle,onRefresh}:{view:FinanceView;locale:FinanceLocale;hidden:boolean;onToggle:()=>void;onRefresh:()=>void}){
+ const c=copy[locale],s=view.summary,[info,setInfo]=useState(false);
+ if(!s)return <WeddingFundCard view={view} locale={locale} hidden={hidden} onToggle={onToggle} onRefresh={onRefresh} compact/>;
+ return <section className="finance-fund savings-balance-card" aria-labelledby="savings-balance-title"><div className="finance-fund-body">
+  <div className="savings-balance-top"><h2 id="savings-balance-title">{locale==='ms'?'Simpanan perkahwinan tersedia':'Available wedding savings'}</h2><button type="button" className="finance-icon" aria-label={hidden?c.show:c.hide} aria-pressed={hidden} onClick={()=>{setInfo(false);onToggle();}}>{hidden?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</button></div>
+  {hidden?<div className="savings-mask"><span className="finance-money finance-money-large" aria-hidden="true">RM ••••••</span><span className="savings-mask-note">{c.hidden}</span></div>:s.balanceSen===null?<div className="finance-empty"><h3>{s.targetSen===null?c.initial:c.targetOnly}</h3><p>{s.targetSen===null?c.initialNote:c.targetOnlyNote}</p></div>:<MoneyAmount sen={s.balanceSen} locale={locale} large/>}
+  <div className="savings-balance-bottom"><Freshness view={view} locale={locale}/><div className="savings-balance-tools"><button type="button" className="finance-icon" aria-label={c.info} aria-expanded={info} onClick={()=>setInfo(v=>!v)}><Info size={18} aria-hidden="true"/></button><button type="button" className="finance-icon" aria-label={c.refresh} disabled={view.status==='updating'} onClick={onRefresh}><RefreshCw size={18} aria-hidden="true"/></button></div></div>
+  {info&&<p className="finance-explanation">{c.explanation}</p>}
+ </div></section>;
 }
 export function WeddingFundCard({view,locale,hidden,onToggle,onRefresh,home=false,compact=false}:{view:FinanceView;locale:FinanceLocale;hidden:boolean;onToggle:()=>void;onRefresh:()=>void;home?:boolean;compact?:boolean}){
  const c=copy[locale],s=view.summary,[info,setInfo]=useState(false);

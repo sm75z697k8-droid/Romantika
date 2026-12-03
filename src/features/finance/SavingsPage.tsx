@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ArrowLeft,LockKeyhole,Target} from 'lucide-react';
-import {WeddingFundCard,copy,type FinanceLocale} from './WeddingFundCard';
+import {SavingsBalanceCard,copy,type FinanceLocale} from './WeddingFundCard';
 import {useBalancePrivacy,useFinanceSummary} from './useFinance';
 import {parseAmount,formatSen,type FinanceSummary} from './finance-state.mjs';
 import {AccountManager} from './AccountManager';
@@ -61,16 +61,18 @@ export function SavingsPage({locale}:{locale:FinanceLocale}){
  const ready=view.status==='ready';
  const [started,setStarted]=useState(false),[completed,setCompleted]=useState(false),[detailOpen,setDetailOpen]=useState(false);
  const detailVisible=detailOpen&&!hidden&&!!s&&!started;
+ useEffect(()=>{document.documentElement.classList.toggle('finance-contextual',detailVisible||started&&!hidden);return()=>document.documentElement.classList.remove('finance-contextual');},[detailVisible,started,hidden]);
  useEffect(()=>{if(hidden||!s)setDetailOpen(false);},[hidden,!!s]);
  // Avoid a floating navigation overlay while the software keyboard is active.
  useEffect(()=>{const viewport=window.visualViewport;const update=()=>{const focused=document.activeElement;const editing=focused instanceof HTMLInputElement&&focused.type!=='checkbox';document.documentElement.classList.toggle('finance-keyboard',!!editing&&!!viewport&&window.innerHeight-viewport.height>120);};viewport?.addEventListener('resize',update);document.addEventListener('focusin',update);document.addEventListener('focusout',update);return()=>{viewport?.removeEventListener('resize',update);document.removeEventListener('focusin',update);document.removeEventListener('focusout',update);document.documentElement.classList.remove('finance-keyboard');};},[]);
  useEffect(()=>{if(view.status==='denied'||view.status==='disabled'||hidden){setStarted(false);setCompleted(false);}},[view.status,hidden]);
  useEffect(()=>{const reset=()=>{setStarted(false);setCompleted(false);};const visible=()=>{if(document.visibilityState!=='visible')reset();};document.addEventListener('visibilitychange',visible);window.addEventListener('pagehide',reset);return()=>{document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',reset);};},[]);
  const initial=!!s&&s.balanceSen===null;
+ const goal=s&&!hidden&&initial?<button className="finance-primary" disabled={!ready} onClick={()=>{setStarted(true);window.scrollTo(0,0);}}>{copy[locale].setup}</button>:s&&!hidden&&!initial?<section className="finance-goal-section"><h2>{locale==='ms'?'Sasaran kita':'Our goal'}</h2><details className="finance-goal-editor"><summary><Target size={20} aria-hidden="true"/><span>{c.target}<small>{s.targetSen===null?(locale==='ms'?'Belum ditetapkan':'Not set yet'):'RM '+formatSen(s.targetSen,locale)}</small></span></summary><TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/></details></section>:null;
  return <div className="finance-page" lang={locale}>
   {!detailVisible&&<><header className="finance-page-header"><span className="finance-eyebrow">{locale==='ms'?'SIMPANAN KITA':'OUR SAVINGS'}</span><h1 id="section-title">{c.title}</h1><p>{c.intro}</p></header>
-  <WeddingFundCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()} compact/></>}
-  {!hidden&&s&&!started&&<AccountManager locale={locale} summary={s} ready={ready} refresh={refresh} onDetailChange={setDetailOpen} onHide={toggle}/>}
-  {!detailVisible&&(view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<><p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p><button className="finance-secondary" onClick={()=>{toggle();if(initial)setStarted(true);}}>{initial?copy[locale].setup:copy[locale].show}</button></>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>{setCompleted(true);setStarted(false);}} onCancel={()=>setStarted(false)}/>:initial&&!hidden?<button className="finance-primary" disabled={!ready} onClick={()=>setStarted(true)}>{copy[locale].setup}</button>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}<details className="finance-goal-editor"><summary>{c.target} · {s.targetSen===null?(locale==='ms'?'Belum ditetapkan':'Not set'):'RM '+formatSen(s.targetSen,locale)}</summary><TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/></details></>:null)}
+  <SavingsBalanceCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()}/></>}
+  {!hidden&&s&&!started&&<AccountManager locale={locale} summary={s} ready={ready} refresh={refresh} onDetailChange={setDetailOpen} onHide={toggle} goal={goal}/>}
+  {!detailVisible&&(view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<><p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p><button className="finance-secondary" onClick={()=>{toggle();}}>{copy[locale].show}</button></>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>{setCompleted(true);setStarted(false);}} onCancel={()=>setStarted(false)}/>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}</>:null)}
  </div>;
 }

@@ -19,3 +19,16 @@ test('actual fund markup masks balance, target, progress and achievement; disabl
   assert.ok(render(s,false,'ready','ms').includes('Simpanan tersedia'));
  }finally{await vite.close();}
 });
+
+test('compact Savings summary masks all amounts and retains honest unavailable states',async()=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'silent'});
+ try{
+  const {SavingsBalanceCard}=await vite.ssrLoadModule('/src/features/finance/WeddingFundCard.tsx');
+  const s=summarize([{id:'fixture',balanceSen:3125000,targetSen:3000000,revision:1}],2000000000);
+  const render=(summary,hidden,status='ready',locale='en')=>renderToStaticMarkup(createElement(SavingsBalanceCard,{view:{status,summary,receivedAt:1000},locale,hidden,onToggle(){},onRefresh(){}}));
+  const shown=render(s,false);assert.ok(shown.includes('31,250.00'));assert.ok(shown.includes('Available wedding savings'));assert.ok(!shown.includes('finance-footer'));
+  for(const x of ['31,250.00','30,000.00','104.2%','Above target'])assert.ok(!render(s,true).includes(x),x);
+  assert.ok(render(null,true,'disabled').includes('Financial setup is not enabled yet'));
+  assert.ok(render(s,false,'ready','ms').includes('Simpanan perkahwinan tersedia'));
+ }finally{await vite.close();}
+});
