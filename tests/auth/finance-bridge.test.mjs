@@ -31,6 +31,7 @@ test('summary distinguishes unset, target-only, verified zero, no-target, progre
 test('summary exact checked aggregation and invalid/overflow fail closed',()=>{
  const row=(id,balanceSen,targetSen=3)=>({id,balanceSen,targetSen,revision:1});
  assert.equal(summarize([row('a',1)],now).progressTenths,'333');
+ assert.equal(summarize([row('a',99999,100000)],now).progressTenths,'999');
  assert.equal(summarize([row('a',1000000000000,1)],now).progressTenths,'1000000000000000');
  for(const rows of [[row('a',1.1)],[row('a',-1)],[row('a',1),row('a',1)],[row('a',1),row('b',1,4)],Array.from({length:9008},(_,i)=>row(String(i),1000000000000))])assert.throws(()=>summarize(rows,now));
 });
