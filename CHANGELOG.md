@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1.3 — Room to Change
+- Add immutable account revisions, opening balance corrections, eligible reset, archive and restore; preserve original records and goal by default.
+- Compact Savings overview, account details, recent opening/correction activity, review sheets, cancellation and receipts.
+- Encrypted synthetic backup v3 and isolated cloud D1 lifecycle/recovery rehearsal. Real iPhone interaction and partner sync still require user testing.
+
+
 ## 0.10.1.2 — Our First Step
 - Promote the tested finance schema to an additive migration, enable initial wedding fund setup after verification, preserve existing records, and document recovery and rollout restrictions.
 
