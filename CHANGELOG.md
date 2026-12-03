@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1 — Financial Bridge (4.2C staged)
+- Add a secure, disabled-by-default savings summary and audited target revisions; checked sen aggregation and exact progress states.
+- Extend offline encrypted backup rehearsal to financial accounts, ordered transactions and target history without restoring access. No live database migration or financial UI.
+
+
 ## 0.10.1 — Our Wedding Fund (4.2B staged foundation)
 - Add staged, server-only integer-sen ledger, guarded prepared statements and immutable financial events; synthetic SQLite regression coverage. No live migration, API or financial UI until backup/restore and summary work is complete.
 
