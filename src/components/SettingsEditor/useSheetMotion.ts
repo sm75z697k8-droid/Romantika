@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef,type RefObject,type MouseEvent,type PointerEvent} from 'react';
+import {useLayoutEffect,useRef,type RefObject,type MouseEvent,type PointerEvent,type KeyboardEvent} from 'react';
 import './sheet-motion.css';
 
 const locked=new Set<HTMLDialogElement>();
@@ -44,6 +44,7 @@ export function useSheetMotion({open,dialog,initial,trigger}:{open:boolean;dialo
  },[open,dialog,initial,trigger]);
  useLayoutEffect(()=>{const node=dialog.current;return()=>{if(timer.current!==null)window.clearTimeout(timer.current);if(node){if(node.open)node.close();unlock(node);}};},[dialog]);
  return {
+  blockClosing(event:KeyboardEvent<HTMLDialogElement>){if(!open){event.preventDefault();event.stopPropagation();}},
   backdrop(event:MouseEvent<HTMLDialogElement>,dismiss:()=>void){if(!open||event.target!==event.currentTarget)return;const r=event.currentTarget.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dismiss();},
   pointerDown(event:PointerEvent<HTMLElement>){if(!open||event.pointerType!=='touch')return;swipe.current={id:event.pointerId,y:event.clientY,x:event.clientX};event.currentTarget.setPointerCapture(event.pointerId);},
   pointerUp(event:PointerEvent<HTMLElement>,dismiss:()=>void){const start=swipe.current;swipe.current=null;if(open&&start?.id===event.pointerId&&event.clientY-start.y>55&&Math.abs(event.clientX-start.x)<55)dismiss();},
