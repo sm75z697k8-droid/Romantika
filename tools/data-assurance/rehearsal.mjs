@@ -28,6 +28,8 @@ const ORDER={finance_accounts:'id',finance_events:'event_seq',finance_goals:'wor
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=()=>{throw new Error('Backup or restore validation failed');};
 const rehearsalDatabases=new WeakSet();
+const schemas=new WeakMap();
+const schemaSignature=db=>JSON.stringify(db.prepare("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").all());
 function memoryOnly(db){
  const list=db.prepare('PRAGMA database_list').all();
  if(!rehearsalDatabases.has(db)||!list.some(r=>r.name==='main'&&r.file==='')||list.some(r=>!['main','temp'].includes(r.name)||r.file!==''))fail();
@@ -35,6 +37,7 @@ function memoryOnly(db){
 }
 function schema(db){
  memoryOnly(db);
+ if(schemas.get(db)!==schemaSignature(db))fail();
  const tables=db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r=>r.name);
  const columns=columnsOf(formatOf(db));
  if(!identical(tables,Object.keys(columns).sort()))fail();
@@ -49,7 +52,7 @@ export function createRehearsalDatabase({finance=false}={}){
  if(!identical(files,MIGRATIONS))fail(); // new migrations must receive an explicit backup review
  const db=new DatabaseSync(':memory:');
  rehearsalDatabases.add(db);
- try{db.exec('PRAGMA foreign_keys=ON');for(const f of files)db.exec(readFileSync(new URL(f,DIR),'utf8'));if(finance){db.exec(readFileSync(new URL('../../server/finance/staged-ledger.sql',import.meta.url),'utf8'));financeDatabases.add(db);}schema(db);return db;}catch(e){db.close();throw e;}
+ try{db.exec('PRAGMA foreign_keys=ON');for(const f of files)db.exec(readFileSync(new URL(f,DIR),'utf8'));if(finance){db.exec(readFileSync(new URL('../../server/finance/staged-ledger.sql',import.meta.url),'utf8'));financeDatabases.add(db);}schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
 }
 function validateRelationships(db){
  // Onboarding is server-derived from membership; reject a partially omitted couple.
@@ -94,7 +97,7 @@ export function openSnapshot(envelope,key){
   const format=envelope.format,columns=columnsOf(format),durable=durableOf(format);
   if(!payload||payload.format!==format||!identical(Object.keys(payload).sort(),['data','format'])||!payload.data||!identical(Object.keys(payload.data).sort(),[...durable].sort()))fail();
   for(const t of durable){
-   const rows=payload.data[t],cols=t==='auth_allowed_users'?['subject']:COLUMNS[t];
+   const rows=payload.data[t],cols=t==='auth_allowed_users'?['subject']:columns[t];
    if(!Array.isArray(rows)||rows.length>10000)fail();
    for(const row of rows){
     if(!row||!identical(Object.keys(row).sort(),[...cols].sort()))fail();
@@ -116,7 +119,7 @@ export function restoreSnapshot(envelope,key){
  try{
   db.exec('BEGIN IMMEDIATE');
   for(const r of data.auth_allowed_users)db.prepare('INSERT INTO auth_allowed_users(subject,enabled) VALUES(?,0)').run(r.subject);
-  const insert=(t,r)=>db.prepare('INSERT INTO '+t+'('+columns[t].join(',')+') VALUES('+columns[t].map(()=>'?').join(',')+')').run(...COLUMNS[t].map(c=>r[c]));
+  const insert=(t,r)=>db.prepare('INSERT INTO '+t+'('+columns[t].join(',')+') VALUES('+columns[t].map(()=>'?').join(',')+')').run(...columns[t].map(c=>r[c]));
   for(const r of data.profiles)insert('profiles',r);
   for(const r of data.workspaces)insert('workspaces',r);
   for(const r of data.workspace_members){
@@ -138,8 +141,8 @@ export function restoreSnapshot(envelope,key){
   }
   const restored=snapshot(db);
   // Round-trip checks ensure missing/duplicate rows or trigger side effects cannot be overlooked.
-  for(const t of DURABLE){
-   const cols=t==='auth_allowed_users'?['subject']:COLUMNS[t];
+  for(const t of durable){
+   const cols=t==='auth_allowed_users'?['subject']:columns[t];
    const normalized=data[t].map(r=>Object.fromEntries(cols.map(c=>[c,r[c]]))).sort((a,b)=>{for(const k of ORDER[t].split(',')){if(a[k]<b[k])return -1;if(a[k]>b[k])return 1;}return 0;});
    if(!identical(restored.data[t],normalized))fail();
   }
