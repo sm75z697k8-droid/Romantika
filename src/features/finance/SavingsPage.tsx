@@ -3,6 +3,7 @@ import {ArrowLeft,LockKeyhole,Target} from 'lucide-react';
 import {WeddingFundCard,copy,type FinanceLocale} from './WeddingFundCard';
 import {useBalancePrivacy,useFinanceSummary} from './useFinance';
 import {parseAmount,type FinanceSummary} from './finance-state.mjs';
+import {AccountManager} from './AccountManager';
 import {GuidedSetup,SetupComplete} from './GuidedSetup';
 import {SettingsSheet} from '../../components/SettingsEditor/SettingsEditor';
 import {recoveryUrl} from '../auth/session-navigation';
@@ -63,8 +64,9 @@ export function SavingsPage({locale}:{locale:FinanceLocale}){
  useEffect(()=>{const reset=()=>{setStarted(false);setCompleted(false);};const visible=()=>{if(document.visibilityState!=='visible')reset();};document.addEventListener('visibilitychange',visible);window.addEventListener('pagehide',reset);return()=>{document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',reset);};},[]);
  const initial=!!s&&s.balanceSen===null;
  return <div className="finance-page" lang={locale}>
-  <header className="finance-page-header"><a href="#home"><ArrowLeft size={17} aria-hidden="true"/>{copy[locale].back}</a><h1 id="section-title">{c.title}</h1><p>{c.intro}</p></header>
-  <WeddingFundCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()}/>
-  {view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<><p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p><button className="finance-secondary" onClick={()=>{toggle();if(initial)setStarted(true);}}>{initial?copy[locale].setup:copy[locale].show}</button></>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>setCompleted(true)}/>:initial&&!hidden?<button className="finance-primary" disabled={!ready} onClick={()=>setStarted(true)}>{copy[locale].setup}</button>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}<TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/><p className="finance-page-note">{c.setupDone}</p></>:null}
+  <header className="finance-page-header"><span className="finance-eyebrow">{locale==='ms'?'SIMPANAN KITA':'OUR SAVINGS'}</span><h1 id="section-title">{c.title}</h1><p>{c.intro}</p></header>
+  <WeddingFundCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()} compact/>
+  {!hidden&&s&&!started&&<AccountManager locale={locale} summary={s} ready={ready} refresh={refresh}/>}
+  {view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<><p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p><button className="finance-secondary" onClick={()=>{toggle();if(initial)setStarted(true);}}>{initial?copy[locale].setup:copy[locale].show}</button></>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>{setCompleted(true);setStarted(false);}} onCancel={()=>setStarted(false)}/>:initial&&!hidden?<button className="finance-primary" disabled={!ready} onClick={()=>setStarted(true)}>{copy[locale].setup}</button>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}<details className="finance-goal-editor"><summary>{c.target} · {s.targetSen===null?(locale==='ms'?'Belum ditetapkan':'Not set'):asInput(s.targetSen)+' MYR'}</summary><TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/></details></>:null}
  </div>;
 }
