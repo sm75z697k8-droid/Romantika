@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ArrowLeft,LockKeyhole,Plus,Target} from 'lucide-react';
 import {WeddingFundCard,copy,type FinanceLocale} from './WeddingFundCard';
-import {useBalancePrivacy,useFinanceSummary,type FinanceView} from './useFinance';
+import {useBalancePrivacy,useFinanceSummary} from './useFinance';
 import {parseAmount,type FinanceSummary} from './finance-state.mjs';
 import {recoveryUrl} from '../auth/session-navigation';
 const words={
@@ -37,6 +37,7 @@ function TargetForm({summary,locale,ready,refresh}:{summary:FinanceSummary;local
  const c=words[locale],[draft,setDraft]=useState(()=>asInput(summary.targetSen)),[revision,setRevision]=useState(summary.revision);
  const {busy,notice,save,setNotice}=useFinanceWrite(refresh);
  const parsed=parseAmount(draft),conflict=revision!==summary.revision,changed=parsed!==summary.targetSen,valid=parsed!==null&&parsed>0;
+ useEffect(()=>{if(notice==='saved'&&revision!==summary.revision){setDraft(asInput(summary.targetSen));setRevision(summary.revision);}},[notice,revision,summary.revision,summary.targetSen]);
  function submit(e:FormEvent){e.preventDefault();if(ready&&!busy&&!conflict&&valid&&changed)void save('/api/finance/summary','PATCH',{targetSen:parsed,expectedRevision:revision});}
  function loadLatest(){setDraft(asInput(summary.targetSen));setRevision(summary.revision);setNotice(null);}
  return <form className="finance-form" onSubmit={submit}>
