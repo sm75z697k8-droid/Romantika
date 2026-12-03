@@ -75,7 +75,7 @@ test('encrypted finance backup restores ordered events, corrections, private acc
   await f.summary.setTarget('owner',f.hashes.owner,30000,0,now);
   await f.summary.setTarget('partner',f.hashes.partner,35000,1,now);
   const before=snapshot(f.db),sealed=sealSnapshot(before,k);
-  assert.equal(before.format,'romantika-durable-v2');assert.equal(JSON.stringify(sealed).includes('Private fixture'),false);
+  assert.equal(before.format,'romantika-durable-v3');assert.equal(JSON.stringify(sealed).includes('Private fixture'),false);
   restored=restoreSnapshot(sealed,k);assert.deepEqual(snapshot(restored),before);
   assert.equal(restored.prepare('SELECT count(*) n FROM auth_allowed_users WHERE enabled=1').get().n,0);
   assert.equal(restored.prepare('SELECT count(*) n FROM auth_sessions').get().n,0);
