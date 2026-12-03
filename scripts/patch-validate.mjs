@@ -3,9 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 function run(cmd,args){const r=spawnSync(cmd,args,{stdio:'inherit'});if(r.status!==0)throw Error(cmd+' failed: '+r.status);}
 try {
  // The branch omits the lock only for Cloudflare's automatic install. Reuse the original lock to minimize resolution churn.
- const old=spawnSync('git',['show','e2844ae2fef47649f7b24aeed0db82080a84e34a:bun.lock'],{encoding:'utf8',maxBuffer:2*1024*1024});
- if(old.status!==0||!old.stdout.includes('"lockfileVersion"'))throw Error('Baseline lock not available');
- writeFileSync('bun.lock',old.stdout);
+ writeFileSync('bun.lock',readFileSync('scripts/baseline.lock','utf8'));
  run('bun',['install','--no-frozen-lockfile']);
  run('bun',['install','--frozen-lockfile']);
  const lock=readFileSync('bun.lock','utf8');
