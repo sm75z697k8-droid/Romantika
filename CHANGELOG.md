@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0 — A New Beginning
+- Phase 4.1: authenticated Home greeting uses the saved display name and language, Malaysia-local date and time-of-day. Refresh on minute boundaries and foreground return without network polling.
+- Responsive editorial greeting using existing brand tokens, safe areas, Pearl/Midnight and reduced motion. Preserve existing navigation, onboarding and data. Financial cards and other dashboard features remain unimplemented.
+
+
 ## 0.9.6.9 — Softly in Motion
 - Shared native sheet lifecycle for More, settings and discard confirmations: circular close controls, bidirectional motion, backdrop dismissal, handle swipe, scroll lock and focus restoration.
 - Preserve reduced motion, keyboard focus indicators, busy guards, authentication and production records. No database or provider configuration changes.
