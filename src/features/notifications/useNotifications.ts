@@ -13,7 +13,7 @@ export function useNotifications(){
  const clear=useCallback((status:Status='loading')=>{epoch.current++;window.clearTimeout(expiry.current);pending.current?.abort();pending.current=null;mutation.current?.abort();mutation.current=null;setBusy(false);setNotice(null);publish(empty(status));},[publish]);
  const refresh=useCallback(async()=>{
   if(!alive.current||document.visibilityState!=='visible'||mutation.current)return;
-  pending.current?.abort();const c=new AbortController();pending.current=c;const generation=epoch.current;
+  last.current=Date.now();pending.current?.abort();const c=new AbortController();pending.current=c;const generation=epoch.current;
   if(!navigator.onLine){pending.current=null;publish(empty('unavailable'));return;}
   if(!current.current.inbox)publish(empty('loading'));
   const timer=window.setTimeout(()=>c.abort(),12000);
