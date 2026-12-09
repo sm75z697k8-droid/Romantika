@@ -45,7 +45,7 @@ export function createContributionStore(db){
  }};
 }
 const json=(data,status=200,clear=false)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer',...(clear?{'set-cookie':clearCookie()}:{})}});
-export function createContributionHandler({enabled=false,origin,sessions,store,now=()=>Math.floor(Date.now()/1000)}){
+export function createContributionHandler({enabled=false,origin,sessions,store,onConfirmed=null,now=()=>Math.floor(Date.now()/1000)}){
  return async request=>{try{
   const url=new URL(request.url);
   if(url.origin!==origin||url.pathname!=='/api/finance/contributions'||url.search||request.headers.get('sec-fetch-site')==='cross-site')return json({error:'forbidden'},403);
@@ -58,7 +58,12 @@ export function createContributionHandler({enabled=false,origin,sessions,store,n
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
   const v=validateContribution(await readBody(request));if(!v)return json({error:'invalid_request'},400);
   const r=await store.change(identity.subject,await digest(id),v,now());
-  if(r.status==='created'||r.status==='replayed')return json({receipt:r.receipt,replayed:r.status==='replayed'},r.status==='created'?201:200);
+  if(r.status==='created'||r.status==='replayed'){
+   // The ledger is already committed. An inbox failure must never change
+   // the financial receipt; the recipient's later read reconciles it.
+   if(onConfirmed){try{await onConfirmed(r.receipt.eventId);}catch{/* notification failure is isolated */}}
+   return json({receipt:r.receipt,replayed:r.status==='replayed'},r.status==='created'?201:200);
+  }
   return r.status==='denied'?json({error:'not_permitted'},403):r.status==='invalid'?json({error:'invalid_request'},400):json({error:'contribution_conflict'},409);
  }catch{return json({error:'unavailable'},503);}};
 }
