@@ -128,12 +128,13 @@ test('session revocation, category opt-out and expiry stop queued delivery; disa
 });
 test('PWA worker contains no fetch/cache handler and notification navigation is fixed same-origin',async()=>{
  const source=readFileSync(new URL('../../public/sw.js',import.meta.url),'utf8'),listeners={},shown=[],opened=[];
- const self={location:{origin},addEventListener:(name,fn)=>listeners[name]=fn,registration:{showNotification:async(...v)=>shown.push(v)},clients:{matchAll:async()=>[],openWindow:async url=>opened.push(url)}};
+ const badges=[];const self={navigator:{setAppBadge:async(...args)=>badges.push(['set',...args]),clearAppBadge:async()=>badges.push(['clear'])},location:{origin},addEventListener:(name,fn)=>listeners[name]=fn,registration:{showNotification:async(...v)=>shown.push(v)},clients:{matchAll:async()=>[],openWindow:async url=>opened.push(url)}};
  runInNewContext(source,{self,URL});
  assert.deepEqual(Object.keys(listeners).sort(),['notificationclick','push']);
  let pending;const tag='b'.repeat(32);listeners.push({data:{json:()=>({v:1,tag,badge:true})},waitUntil:p=>pending=p});await pending;
- assert.equal(shown[0][0],'Romantika');assert.equal(shown[0][1].tag,tag);assert.equal(shown[0][1].body,'You have a new update in Romantika.');
- listeners.push({data:{json:()=>({v:1,tag,url:'https://evil.test'})},waitUntil:()=>{throw Error('invalid payload');}});assert.equal(shown.length,1);
+ assert.equal(shown[0][0],'Romantika');assert.equal(shown[0][1].tag,tag);assert.equal(shown[0][1].body,'You have a new update in Romantika.');assert.deepEqual(badges,[['set']]);
+ listeners.push({data:{json:()=>({v:1,tag,badge:false})},waitUntil:p=>pending=p});await pending;assert.deepEqual(badges,[['set'],['clear']]);
+ listeners.push({data:{json:()=>({v:1,tag,url:'https://evil.test'})},waitUntil:()=>{throw Error('invalid payload');}});assert.equal(shown.length,2);
  listeners.notificationclick({notification:{close(){},data:{url:'https://evil.test'}},waitUntil:p=>pending=p});await pending;assert.deepEqual(opened,[origin+'/app#home']);
  const manifest=JSON.parse(readFileSync(new URL('../../public/manifest.webmanifest',import.meta.url),'utf8'));assert.equal(manifest.start_url,'/app');assert.equal(manifest.display,'standalone');
  const png=brandPng(192);assert.equal(png.readUInt32BE(16),192);assert.equal(png.readUInt32BE(20),192);
@@ -156,4 +157,37 @@ test('delivery expires old events, stops after five attempts and clears expired 
  assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
  assert.equal((await f.summary.read('owner',h.owner,now)).balanceSen,168200);
  }finally{f.db.close();}
+});
+
+test('expired bound session cannot receive pushes even after a new session is created',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ await c.change('owner',h.owner,entry(a,4300,500),now);
+ const freshHash=await digest(key(4301));f.db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(freshHash,'partner','synthetic',now+1801,now+3000,now+3000);
+ let calls=0;
+ const run=createDeliveryRunner({db,vault,transport:{send:async()=>{calls++;return {status:201};}},reconcile:t=>n.reconcileRecent(t),clock:()=>now+1801});
+ await run();assert.equal(calls,0);assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);assert.deepEqual(await d.read('partner',freshHash,now+1801),[]);
+ }finally{f.db.close();}
+});
+test('v5 encrypted recovery preserves historical inbox and preferences but never devices or jobs',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const {sub}=await subscription();await d.register('partner',h.partner,sub,now);
+ const event=await c.change('owner',h.owner,entry(a,4400,500),now);
+ const run=createDeliveryRunner({db,vault,transport:{send:async()=>({status:201})},reconcile:t=>n.reconcileRecent(t),clock:()=>now});await run();
+ await n.markRead('partner',h.partner,{action:'read',eventId:event.receipt.eventId},now+1);
+ await n.updatePreferences('partner',h.partner,prefs(1,{contributions:false}),now+1);
+ const original=snapshot(f.db);assert.equal(original.format,'romantika-durable-v5');assert.equal(original.data.notification_inbox.length,1);assert.equal(original.data.notification_inbox[0].read_at,now+1);assert.ok(!JSON.stringify(original).includes(sub.endpoint));assert.equal(original.data.push_devices,undefined);
+ const secret=randomBytes(32),envelope=sealSnapshot(original,secret),restored=restoreSnapshot(envelope,secret);
+ try{assert.deepEqual(snapshot(restored),original);for(const t of ['push_devices','push_deliveries','auth_sessions'])assert.equal(restored.prepare('SELECT count(*) n FROM '+t).get().n,0);assert.equal(restored.prepare('SELECT count(*) n FROM auth_allowed_users WHERE enabled=1').get().n,0);}
+ finally{restored.close();}
+ const invalid=structuredClone(original);invalid.data.notification_inbox[0].recipient_id='owner';assert.throws(()=>restoreSnapshot(sealSnapshot(invalid,secret),secret));
+ }finally{f.db.close();}
+});
+test('foreground app badge uses verified count and clears when disabled',async()=>{
+ const {syncBadge}=await import('../../src/features/notifications/badge.mjs'),calls=[],target={setAppBadge:async n=>calls.push(n),clearAppBadge:async()=>calls.push('clear')};
+ await syncBadge(target,3);await syncBadge(target,500);await syncBadge(target,2,false);await syncBadge(target,0);await syncBadge({},1);assert.deepEqual(calls,[3,99,'clear','clear']);
 });
