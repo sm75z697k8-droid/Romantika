@@ -24,7 +24,9 @@
     "RECOVERY_ENABLED": "true",
     "ACTIVATION_ENABLED": "true",
     "FINANCE_ENABLED": "true",
-    "CONTRIBUTIONS_ENABLED": "true"
+    "CONTRIBUTIONS_ENABLED": "true",
+    "NOTIFICATIONS_ENABLED": "false",
+    "PUSH_ENABLED": "false"
   },
   "preview_urls": false
 }
