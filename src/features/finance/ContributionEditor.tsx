@@ -37,11 +37,11 @@ export function ContributionEditor({locale,mode,open,ready,refresh,onClose,trigg
   wasOpen.current=open;
  },[open,mode]);
  const account=data?.accounts.find(a=>a.id===accountId),parsed=parseAmount(amount),valid=canRecordContribution(account,parsed);
- const eligible=selected&&data?.activity.some(x=>x.eventId===selected.eventId&&x.canReverse===1);
+ const eligible=!!selected&&!!data?.activity.some(x=>x.eventId===selected.eventId&&x.canReverse===1);
  function close(){
   if(busy)return;
   if(step==='discard'){setStep('edit');return;}
-  if(step==='edit'&&amount.trim()||step==='review'){setStep('discard');return;}
+  if((step==='edit'&&amount.trim())||step==='review'){setStep('discard');return;}
   onClose();
  }
  function review(e:FormEvent){e.preventDefault();if(ready&&!busy&&!loading&&valid)setStep('review');}
@@ -63,7 +63,7 @@ export function ContributionEditor({locale,mode,open,ready,refresh,onClose,trigg
  }
  function confirmRecord(){if(!valid||!account||parsed===null||!ready||loading||busy)return;void submit({payload:{action:'record',requestKey:contributionKey(),accountId:account.id,amountSen:parsed},amountSen:parsed,accountId:account.id});}
  function confirmReverse(){if(!selected||!eligible||!ready||loading||busy)return;void submit({payload:{action:'reverse',requestKey:contributionKey(),eventId:selected.eventId},amountSen:selected.amountSen,accountId:selected.accountId});}
- const canWrite=ready&&!loading&&!busy&&!session.current.pending;
+ const canWrite=ready&&!loading&&!busy&&!session.current.pending&&!session.current.inFlight;
  const pending=session.current.pending;
  const title=step==='history'?c.history:step==='reverse'?c.reverse:step==='receipt'?(receipt?.kind==='reversal'?c.reversedDone:c.done):step==='uncertain'?c.pending:step==='discard'?c.discard:step==='review'?c.review:c.title;
  return <SettingsSheet open={open} title={title} closeText={c.close} onClose={close} trigger={trigger} id="contribution-editor-title">
