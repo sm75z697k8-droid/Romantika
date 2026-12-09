@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {getPlatformProxy} from 'wrangler';
 import {fileURLToPath} from 'node:url';
 import {readFileSync,readdirSync} from 'node:fs';
+import {createNotificationStore} from '../../server/notifications/handler.mjs';
 import {createContributionStore} from '../../server/finance/contributions.mjs';
 import {createSetupStore} from '../../server/finance/setup.mjs';
 import {createSummaryStore} from '../../server/finance/summary.mjs';
@@ -13,6 +14,7 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   // D1 exec splits on newlines; preserve full trigger statements via prepared batches.
   const dir=new URL('../../server/migrations/',import.meta.url);
   const sql=readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(x=>readFileSync(new URL(x,dir),'utf8'));
+  sql.push(readFileSync(new URL('../../server/notifications/staged-notifications.sql',import.meta.url),'utf8'));
   for(const source of sql){
    const statements=[];let buf='',trigger=false;
    for(const line of source.split('\n')){
@@ -67,7 +69,19 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   assert.deepEqual(partnerView.contributions,{youSen:2000,partnerSen:0,combinedSen:2000,unallocatedSen:0,partnerState:'connected'});
   assert.equal(await combinedSummary.read('partner','owner-hash',now),null);
   const activity=await contributions.read('owner','owner-hash',now);assert.equal(activity.accounts[0].balanceSen,7000);assert.equal(activity.activity.length,3);assert.equal(activity.activity.filter(x=>x.kind==='reversal').length,1);assert.ok(activity.activity.every(x=>x.canReverse===0));
+  const inbox=createNotificationStore(db),preferences={expectedRevision:0,contributions:true,corrections:true,showAmounts:false,badge:true};
+  assert.equal((await inbox.updatePreferences('partner','partner-hash',preferences,now)).status,'saved');
+  assert.equal((await inbox.read('partner','partner-hash',now)).unread,0);
+  const alertEvent=await contributions.change('owner','owner-hash',{...entry,requestKey:key(904),amountSen:500},now);
+  await Promise.all([inbox.capture(alertEvent.receipt.eventId),inbox.capture(alertEvent.receipt.eventId)]);
+  assert.deepEqual((await inbox.read('partner','partner-hash',now)).items,[{eventId:alertEvent.receipt.eventId,kind:'contribution',createdAt:now,readAt:null,amountSen:null}]);
+  assert.equal((await inbox.read('owner','owner-hash',now)).unread,0);
+  assert.equal((await inbox.markRead('owner','owner-hash',{action:'read',eventId:alertEvent.receipt.eventId},now)).status,'missing');
+  assert.equal((await inbox.markRead('partner','partner-hash',{action:'read',eventId:alertEvent.receipt.eventId},now)).status,'saved');
+  assert.equal((await inbox.read('partner','partner-hash',now)).unread,0);
+  assert.equal((await combinedSummary.read('owner','owner-hash',now)).balanceSen,7500);
   await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
+  assert.equal(await inbox.read('partner','partner-hash',now),null);
   assert.equal((await contributions.change('partner','partner-hash',{...entry,requestKey:key(903)},now)).status,'denied');
   assert.equal(await combinedSummary.read('partner','partner-hash',now),null);
   assert.equal(await summary.read('partner','partner-hash',now),null);
