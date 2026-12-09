@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2.2 — Quietly Refined
+- Consolidate the savings target into one compact row with a native editor sheet and discard/clear confirmations.
+- Simplify activity layout and hide redundant default account labels in single-account activity. Keep management and archive access with interruptible opening/closing motion and reduced-motion support.
+- Preserve ledger logic and production records.
+
+
 ## 0.10.2.1 — Simply Together
 - Use Wedding Savings automatically during guided setup; optional naming under Additional options and a zero-start default. Opening balances still do not count as individual contributions.
 - Select a sole shared savings account automatically; preserve selection for multiple accounts and explicit review.
