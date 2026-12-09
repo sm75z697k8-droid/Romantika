@@ -7,7 +7,7 @@ export function pushSupported(){return window.isSecureContext&&'serviceWorker' i
 export function standalone(){return matchMedia('(display-mode: standalone)').matches||(navigator as Navigator&{standalone?:boolean}).standalone===true;}
 export async function loadDeviceConfig():Promise<DeviceConfig|null>{
  const r=await fetch(endpoint,{credentials:'same-origin',cache:'no-store'});
- if(r.status===503)return null;if(!r.ok)throw Error('Device settings unavailable');
+ if(r.status===503){const body=await r.json();if(body?.error==='push_not_enabled')return null;}if(!r.ok)throw Error('Device settings unavailable');
  const d=await r.json();if(!validKey(d.publicKey)||!Array.isArray(d.devices)||!d.devices.every((x:Device)=>/^[a-f0-9]{64}$/.test(x.id)&&Number.isSafeInteger(x.createdAt)&&Number.isSafeInteger(x.expiresAt)))throw Error('Invalid device settings');
  return d;
 }
