@@ -17,8 +17,6 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   // D1 exec splits on newlines; preserve full trigger statements via prepared batches.
   const dir=new URL('../../server/migrations/',import.meta.url);
   const sql=readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(x=>readFileSync(new URL(x,dir),'utf8'));
-  sql.push(readFileSync(new URL('../../server/notifications/staged-notifications.sql',import.meta.url),'utf8'));
-  sql.push(readFileSync(new URL('../../server/notifications/staged-push.sql',import.meta.url),'utf8'));
   for(const source of sql){
    const statements=[];let buf='',trigger=false;
    for(const line of source.split('\n')){
@@ -87,8 +85,8 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   const vault=await createVault('ab'.repeat(32)),devices=createDeviceStore(db,vault);
   const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
   const sub={endpoint:'https://web.push.apple.com/synthetic-only',expirationTime:null,keys:{p256dh:b64(await crypto.subtle.exportKey('raw',pair.publicKey)),auth:b64(crypto.getRandomValues(new Uint8Array(16)))}};
-  const device=await devices.register('partner','partner-hash',sub,now);assert.equal(device.status,'saved');
-  assert.equal((await devices.register('owner','owner-hash',sub,now)).status,'conflict');
+  const device=await devices.register('partner','partner-hash',sub,now,key(6001));assert.equal(device.status,'saved');
+  assert.equal((await devices.register('owner','owner-hash',sub,now,key(6002))).status,'conflict');
   await contributions.change('owner','owner-hash',{...entry,requestKey:key(905),amountSen:500},now);
   let sends=0;
   const deliver=createDeliveryRunner({db,vault,transport:{send:async()=>{sends++;return {status:201,retryAfter:null};}},reconcile:t=>inbox.reconcileRecent(t),clock:()=>now});

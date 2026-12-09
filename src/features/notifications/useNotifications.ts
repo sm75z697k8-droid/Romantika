@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {parseInbox,parsePreferences,preferencePayload,redactInbox,type Inbox,type Preferences} from './notification-state.mjs';
+import {syncBadge} from './badge.mjs';
 import {useBalancePrivacy} from '../finance/useFinance';
 type Status='loading'|'ready'|'disabled'|'unavailable'|'denied';
 type View={status:Status;inbox:Inbox|null};
@@ -9,7 +10,7 @@ export function useNotifications(){
  const {hidden}=useBalancePrivacy(),privacy=useRef(hidden);privacy.current=hidden;
  const [view,setView]=useState<View>(()=>empty('loading')),[busy,setBusy]=useState(false),[notice,setNotice]=useState<'saved'|'conflict'|'failed'|null>(null);
  const alive=useRef(false),current=useRef(view),pending=useRef<AbortController|null>(null),mutation=useRef<AbortController|null>(null),epoch=useRef(0),last=useRef(0),expiry=useRef<number|undefined>(undefined);
- const publish=useCallback((v:View)=>{current.current=v;setView(v);},[]);
+ const publish=useCallback((v:View)=>{current.current=v;setView(v);if(v.status==='ready'&&v.inbox)void syncBadge(navigator,v.inbox.unread,v.inbox.preferences.badge);else if(v.status==='denied'||v.status==='disabled')void syncBadge(navigator,0);},[]);
  const clear=useCallback((status:Status='loading')=>{epoch.current++;window.clearTimeout(expiry.current);pending.current?.abort();pending.current=null;mutation.current?.abort();mutation.current=null;setBusy(false);setNotice(null);publish(empty(status));},[publish]);
  const refresh=useCallback(async()=>{
   if(!alive.current||document.visibilityState!=='visible'||mutation.current)return;

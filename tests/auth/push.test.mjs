@@ -2,7 +2,7 @@ import test from 'node:test';
 import {createDecipheriv,hkdfSync,createPublicKey,verify} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {createVault} from '../../server/auth/session.mjs';
-import {createDeviceStore,createDeviceHandler,createDeliveryRunner} from '../../server/notifications/devices.mjs';
+import {createDeviceStore,createDeviceHandler,createDeliveryRunner,revokeBrowserPush,revokeSubscriptionProof,PUSH_COOKIE} from '../../server/notifications/devices.mjs';
 import {validateSubscription,encryptPush,createPushTransport,b64,unb64} from '../../server/notifications/web-push.mjs';
 import {brandPng} from '../../tools/pwa/brand-png.mjs';
 import {readFileSync} from 'node:fs';
@@ -20,13 +20,11 @@ import {createContributionStore,createContributionHandler,validateContribution} 
 const now=2000000000,origin='https://example.test',key=n=>n.toString(16).padStart(64,'0');
 const adapter=db=>({prepare(q){return {bind(...args){return {q,args,async first(){return db.prepare(q).get(...args)??null;},async all(){return {results:db.prepare(q).all(...args)};}};}};},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=stmts.map(({q,args})=>{const s=db.prepare(q);return {results:s.all(...args)};});db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}});
 async function fixture(connected=true){
- const db=createRehearsalDatabase({finance:true,contributions:true});
- db.exec(readFileSync(new URL('../../server/notifications/staged-notifications.sql',import.meta.url),'utf8'));
- db.exec(readFileSync(new URL('../../server/notifications/staged-push.sql',import.meta.url),'utf8'));
+ const db=createRehearsalDatabase({finance:true,contributions:true,notifications:true});
  db.exec("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1),('outsider',1); INSERT INTO profiles VALUES('owner','Synthetic Owner','en',1,100,101),('partner','Synthetic Partner','ms',1,100,101),('outsider','Synthetic Outsider','en',1,100,101); INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103); INSERT INTO workspace_invitations VALUES('space','invite','invite-hash','partner@example.test',104,86504,NULL,NULL,NULL); ");
  if(connected)db.exec("UPDATE workspace_invitations SET accepted_at=105,accepted_by='partner';");
  const ids={owner:key(100),partner:key(101),outsider:key(102)},hashes={};
- for(const [subject,id] of Object.entries(ids)){hashes[subject]=await digest(id);db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(hashes[subject],subject,'synthetic-only',now-1,now+100,now+100);}
+ for(const [subject,id] of Object.entries(ids)){hashes[subject]=await digest(id);db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(hashes[subject],subject,'synthetic-only',now-1,now+28800,now+1800);}
  const store=createSetupStore(adapter(db)),summary=createSummaryStore(adapter(db));
  return {db,ids,hashes,store,summary};
 }
@@ -51,6 +49,8 @@ test('Web Push payload decrypts independently; VAPID signature and audience veri
  assert.equal(validateSubscription({...sub,keys:{...sub.keys,auth:'abc'}}),null);
  const vapid=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),jwk=await crypto.subtle.exportKey('jwk',vapid.privateKey);
  const tag='a'.repeat(32);let sent;
+ assert.ok((await createPushTransport({privateJwk:jwk,contact:'https://example.test/'})).publicKey);
+ await assert.rejects(createPushTransport({privateJwk:jwk,contact:'http://example.test/'}));
  const transport=await createPushTransport({privateJwk:jwk,contact:'mailto:synthetic@example.test',fetcher:async(url,opts)=>{sent={url,opts};return new Response(null,{status:201});}});
  assert.equal((await transport.send(sub,tag,now)).status,201);
  assert.equal(sent.url,sub.endpoint);assert.equal(sent.opts.redirect,'error');assert.equal(sent.opts.headers.Topic,tag);assert.equal(sent.opts.headers['Content-Encoding'],'aes128gcm');
@@ -68,7 +68,7 @@ test('Web Push payload decrypts independently; VAPID signature and audience veri
  const cek=kdf(ikm,salt,Buffer.from('Content-Encoding: aes128gcm\0'),16),nonce=kdf(ikm,salt,Buffer.from('Content-Encoding: nonce\0'),12);
  const decipher=createDecipheriv('aes-128-gcm',cek,nonce);decipher.setAuthTag(encrypted.subarray(-16));
  const plain=Buffer.concat([decipher.update(encrypted.subarray(0,-16)),decipher.final()]);assert.equal(plain.at(-1),2);
- assert.deepEqual(JSON.parse(plain.subarray(0,-1)),{v:1,tag});
+ assert.deepEqual(JSON.parse(plain.subarray(0,-1)),{v:1,tag,badge:false});
  await assert.rejects(transport.send({...sub,endpoint:'https://example.test/steal'},tag,now));assert.ok(!JSON.stringify(sent.opts.headers).includes('835'));
 });
 test('device ownership, private encrypted subscriptions, opt-in, bounded retry and revocation',async()=>{
@@ -77,9 +77,9 @@ test('device ownership, private encrypted subscriptions, opt-in, bounded retry a
  const {sub}=await subscription(),other=(await subscription('other')).sub;
  const old=await c.change('owner',h.owner,entry(a,4000,100),now);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const d=await devices.register('partner',h.partner,sub,now);assert.equal(d.status,'saved');
- assert.equal((await devices.register('owner',h.owner,sub,now)).status,'conflict');
- assert.equal((await devices.register('outsider',h.outsider,other,now)).status,'denied');
+ const d=await devices.register('partner',h.partner,sub,now,key(6001));assert.equal(d.status,'saved');
+ assert.equal((await devices.register('owner',h.owner,sub,now,key(6002))).status,'conflict');
+ assert.equal((await devices.register('outsider',h.outsider,other,now,key(6003))).status,'denied');
  assert.equal((await devices.read('partner',h.partner,now)).length,1);
  assert.deepEqual(await devices.read('owner',h.owner,now),[]);
  assert.equal((await devices.revoke('owner',h.owner,d.device.id,now)).status,'missing');
@@ -93,7 +93,7 @@ test('device ownership, private encrypted subscriptions, opt-in, bounded retry a
  assert.equal(calls[0].tag,calls[1].tag);assert.equal(calls[0].s.endpoint,sub.endpoint);
  assert.equal(f.db.prepare('SELECT state FROM push_deliveries').get().state,'accepted');await run();assert.equal(calls.length,2);
  // New enrollment has a ledger watermark; it cannot deliver the existing alert.
- const second=await devices.register('partner',h.partner,other,now);assert.equal(second.status,'saved');
+ const second=await devices.register('partner',h.partner,other,now,key(6004));assert.equal(second.status,'saved');
  const fresh=await c.change('owner',h.owner,entry(a,4002,2000),now);
  await devices.revoke('partner',h.partner,d.device.id,now);
  statuses=[410];await run();assert.equal(calls.length,3);assert.equal(calls[2].s.endpoint,other.endpoint);
@@ -108,13 +108,14 @@ test('session revocation, category opt-out and expiry stop queued delivery; disa
  const f=await fixture();try{
  const db=adapter(f.db),vault=await createVault('cd'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now,key(6001));assert.equal(device.status,'saved');
  const options={origin,store:d,publicKey:'synthetic',sessions:{authenticate:async id=>id===f.ids.partner?{subject:'partner'}:null},now:()=>now};
- const req=(method='GET',body=null,headers={})=>new Request(origin+'/api/notifications/devices',{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids.partner,...headers},...(method==='GET'?{}:{body:JSON.stringify(body)})});
+ const req=(method='GET',body=null,headers={})=>new Request(origin+'/api/notifications/devices',{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids.partner+'; '+PUSH_COOKIE+'='+key(6001),...headers},...(method==='GET'?{}:{body:JSON.stringify(body)})});
  assert.equal((await createDeviceHandler(options)(req())).status,503);
  const handler=createDeviceHandler({...options,enabled:true});assert.equal((await handler(req('POST',sub,{origin:'https://other.test'}))).status,403);
  assert.equal((await handler(req('POST',{...sub,recipientId:'owner'}))).status,400);
- const read=await handler(req());assert.equal(read.status,200);assert.match(read.headers.get('cache-control'),/no-store/);assert.ok(!(await read.text()).includes(sub.endpoint));
+ assert.equal((await handler(req('POST',sub,{cookie:COOKIE_NAME+'='+f.ids.partner}))).status,409);
+ const read=await handler(req());assert.equal(read.status,200);assert.match(read.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);assert.match(read.headers.get('cache-control'),/no-store/);assert.ok(!(await read.text()).includes(sub.endpoint));
  await c.change('owner',h.owner,entry(a,4100,500),now);
  let calls=0,t=now;
  const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
@@ -130,12 +131,13 @@ test('session revocation, category opt-out and expiry stop queued delivery; disa
 });
 test('PWA worker contains no fetch/cache handler and notification navigation is fixed same-origin',async()=>{
  const source=readFileSync(new URL('../../public/sw.js',import.meta.url),'utf8'),listeners={},shown=[],opened=[];
- const self={location:{origin},addEventListener:(name,fn)=>listeners[name]=fn,registration:{showNotification:async(...v)=>shown.push(v)},clients:{matchAll:async()=>[],openWindow:async url=>opened.push(url)}};
+ const badges=[];const self={navigator:{setAppBadge:async(...args)=>badges.push(['set',...args]),clearAppBadge:async()=>badges.push(['clear'])},location:{origin},addEventListener:(name,fn)=>listeners[name]=fn,registration:{showNotification:async(...v)=>shown.push(v)},clients:{matchAll:async()=>[],openWindow:async url=>opened.push(url)}};
  runInNewContext(source,{self,URL});
  assert.deepEqual(Object.keys(listeners).sort(),['notificationclick','push']);
- let pending;const tag='b'.repeat(32);listeners.push({data:{json:()=>({v:1,tag})},waitUntil:p=>pending=p});await pending;
- assert.equal(shown[0][0],'Romantika');assert.equal(shown[0][1].tag,tag);assert.equal(shown[0][1].body,'You have a new update in Romantika.');
- listeners.push({data:{json:()=>({v:1,tag,url:'https://evil.test'})},waitUntil:()=>{throw Error('invalid payload');}});assert.equal(shown.length,1);
+ let pending;const tag='b'.repeat(32);listeners.push({data:{json:()=>({v:1,tag,badge:true})},waitUntil:p=>pending=p});await pending;
+ assert.equal(shown[0][0],'Romantika');assert.equal(shown[0][1].tag,tag);assert.equal(shown[0][1].body,'You have a new update in Romantika.');assert.deepEqual(badges,[['set']]);
+ listeners.push({data:{json:()=>({v:1,tag,badge:false})},waitUntil:p=>pending=p});await pending;assert.deepEqual(badges,[['set'],['clear']]);
+ listeners.push({data:{json:()=>({v:1,tag,url:'https://evil.test'})},waitUntil:()=>{throw Error('invalid payload');}});assert.equal(shown.length,2);
  listeners.notificationclick({notification:{close(){},data:{url:'https://evil.test'}},waitUntil:p=>pending=p});await pending;assert.deepEqual(opened,[origin+'/app#home']);
  const manifest=JSON.parse(readFileSync(new URL('../../public/manifest.webmanifest',import.meta.url),'utf8'));assert.equal(manifest.start_url,'/app');assert.equal(manifest.display,'standalone');
  const png=brandPng(192);assert.equal(png.readUInt32BE(16),192);assert.equal(png.readUInt32BE(20),192);
@@ -145,7 +147,7 @@ test('delivery expires old events, stops after five attempts and clears expired 
  const f=await fixture();try{
  const db=adapter(f.db),vault=await createVault('ef'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now,key(6001));assert.equal(device.status,'saved');
  const event=await c.change('owner',h.owner,entry(a,4200,500),now);
  let t=now,calls=0;
  const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
@@ -157,5 +159,77 @@ test('delivery expires old events, stops after five attempts and clears expired 
  t=now+30*86400;await run();assert.equal(calls,5);
  assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
  assert.equal((await f.summary.read('owner',h.owner,now)).balanceSen,168200);
+ }finally{f.db.close();}
+});
+
+test('explicit push lease survives idle session expiry but browser-cookie and subscription-proof revocation stop it',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const {sub}=await subscription(),browser=key(6001),browserHash=await digest(browser);
+ const device=await d.register('partner',h.partner,sub,now,browserHash);assert.equal(device.status,'saved');
+ assert.equal((await d.register('partner',h.partner,sub,now,key(6002))).status,'conflict');
+ await c.change('owner',h.owner,entry(a,4300,500),now);
+ let t=now+1801,calls=0;
+ const run=createDeliveryRunner({db,vault,transport:{send:async()=>{calls++;return {status:201};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ assert.equal(await d.read('partner',h.partner,t),null);
+ await run();assert.equal(calls,1);
+ const request=new Request(origin+'/api/auth/logout',{method:'POST',headers:{origin,cookie:PUSH_COOKIE+'='+browser}});
+ await revokeBrowserPush(db,request,t);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ const freshHash=await digest(key(4301));f.db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(freshHash,'partner','synthetic',t,t+3000,t+3000);
+ assert.deepEqual(await d.read('partner',freshHash,t),[]);
+ assert.equal((await d.register('partner',freshHash,sub,t,key(6003))).status,'saved');
+ await revokeSubscriptionProof(db,vault,{...sub,keys:{...sub.keys,auth:b64(randomBytes(16))}},t);
+ assert.notEqual(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ await revokeSubscriptionProof(db,vault,sub,t);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ // Revocation proof never changes account identity or permits endpoint reassignment.
+ assert.equal((await d.register('owner',h.owner,sub,now,key(6004))).status,'conflict');
+ }finally{f.db.close();}
+});
+test('v5 encrypted recovery preserves historical inbox and preferences but never devices or jobs',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const {sub}=await subscription();await d.register('partner',h.partner,sub,now,key(6001));
+ const event=await c.change('owner',h.owner,entry(a,4400,500),now);
+ const run=createDeliveryRunner({db,vault,transport:{send:async()=>({status:201})},reconcile:t=>n.reconcileRecent(t),clock:()=>now});await run();
+ await n.markRead('partner',h.partner,{action:'read',eventId:event.receipt.eventId},now+1);
+ await n.updatePreferences('partner',h.partner,prefs(1,{contributions:false}),now+1);
+ const original=snapshot(f.db);assert.equal(original.format,'romantika-durable-v5');assert.equal(original.data.notification_inbox.length,1);assert.equal(original.data.notification_inbox[0].read_at,now+1);assert.ok(!JSON.stringify(original).includes(sub.endpoint));assert.equal(original.data.push_devices,undefined);
+ const secret=randomBytes(32),envelope=sealSnapshot(original,secret),restored=restoreSnapshot(envelope,secret);
+ try{assert.deepEqual(snapshot(restored),original);for(const t of ['push_devices','push_deliveries','auth_sessions'])assert.equal(restored.prepare('SELECT count(*) n FROM '+t).get().n,0);assert.equal(restored.prepare('SELECT count(*) n FROM auth_allowed_users WHERE enabled=1').get().n,0);}
+ finally{restored.close();}
+ const invalid=structuredClone(original);invalid.data.notification_inbox[0].recipient_id='owner';assert.throws(()=>restoreSnapshot(sealSnapshot(invalid,secret),secret));
+ }finally{f.db.close();}
+});
+test('foreground app badge uses verified count and clears when disabled',async()=>{
+ const {syncBadge}=await import('../../src/features/notifications/badge.mjs'),calls=[],target={setAppBadge:async n=>calls.push(n),clearAppBadge:async()=>calls.push('clear')};
+ await syncBadge(target,3);await syncBadge(target,500);await syncBadge(target,2,false);await syncBadge(target,0);await syncBadge({},1);assert.deepEqual(calls,[3,99,'clear','clear']);
+});
+
+test('Worker login and logout revoke installation after expired web cookie even when delivery is paused',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vaultKey='ab'.repeat(32),vault=await createVault(vaultKey),d=createDeviceStore(db,vault),h=f.hashes;
+ await setup(f);
+ const {sub}=await subscription(),browser=key(6200),browserHash=await digest(browser);
+ assert.equal((await d.register('partner',h.partner,sub,now,browserHash)).status,'saved');
+ // Auth service is synthetic; the real Worker and auth handler execute the hooks.
+ const svc={store:{rate:async()=>1},verifyPassword:async({password})=>password==='correct'?{subject:'owner'}:null,sessions:{start:async identity=>identity?{id:key(6201),maxAge:600}:null,logout:async()=>{},authenticate:async()=>null}};
+ const worker=createWorker({resolveServices:async()=>svc}),env={APP_ORIGIN:origin,AUTH_DB:db,AUTH_ENABLED:'true',NOTIFICATIONS_ENABLED:'false',PUSH_ENABLED:'false',PUSH_SCHEMA_READY:'true',PUSH_VAULT_KEY:vaultKey};
+ const login=(password,cookie,proof)=>new Request(origin+'/api/auth/login',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.1',...(cookie?{cookie}:{})},body:JSON.stringify({email:'synthetic@example.test',password,...(proof?{pushSubscription:proof}:{})})});
+ assert.equal((await worker.fetch(login('wrong',PUSH_COOKIE+'='+browser),env)).status,401);
+ assert.notEqual(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await worker.fetch(login('correct',PUSH_COOKIE+'='+browser),env)).status,200);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await d.register('partner',h.partner,sub,now,browserHash)).status,'saved');
+ assert.equal((await worker.fetch(login('correct',null,sub),env)).status,200);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await d.register('partner',h.partner,sub,now,browserHash)).status,'saved');
+ const logout=new Request(origin+'/api/auth/logout',{method:'POST',headers:{origin,cookie:PUSH_COOKIE+'='+browser}});
+ assert.equal((await worker.fetch(logout,env)).status,200);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await worker.fetch(new Request(origin+'/api/notifications/devices'),env)).status,503);
  }finally{f.db.close();}
 });

@@ -17,7 +17,7 @@ import {createInvitationHandler,createInvitationStore} from './invitation/handle
 import {createSummaryHandler,createSummaryStore} from './finance/summary.mjs';
 import {createSetupHandler,createSetupStore} from './finance/setup.mjs';
 import {createContributionHandler,createContributionStore} from './finance/contributions.mjs';
-import {createDeviceHandler,createDeviceStore,createDeliveryRunner} from './notifications/devices.mjs';
+import {createDeviceHandler,createDeviceStore,createDeliveryRunner,revokeBrowserPush,revokeSubscriptionProof} from './notifications/devices.mjs';
 import {createPushTransport} from './notifications/web-push.mjs';
 import {createNotificationHandler,createNotificationStore} from './notifications/handler.mjs';
 import {createManagementHandler,createManagementStore} from './finance/management.mjs';
@@ -47,7 +47,7 @@ async function services(env){
 }
 export function createWorker({resolveServices=services}={}){
   return {async scheduled(_event,env){
-    if(env.NOTIFICATIONS_ENABLED!=='true'||env.PUSH_ENABLED!=='true'||env.AUTH_ENABLED!=='true'||!env.AUTH_DB)return;
+    if(env.NOTIFICATIONS_ENABLED!=='true'||env.PUSH_ENABLED!=='true'||env.PUSH_SCHEMA_READY!=='true'||env.AUTH_ENABLED!=='true'||!env.AUTH_DB)return;
     const vault=await createVault(env.PUSH_VAULT_KEY),transport=await createPushTransport({privateJwk:env.PUSH_VAPID_PRIVATE_JWK,contact:env.PUSH_CONTACT});
     await createDeliveryRunner({db:env.AUTH_DB,vault,transport,reconcile:now=>createNotificationStore(env.AUTH_DB).reconcileRecent(now)})();
   },async fetch(request,env){
@@ -70,7 +70,7 @@ export function createWorker({resolveServices=services}={}){
         if(path.startsWith('/api/activation/'))return createActivationHandler({enabled:env.ACTIVATION_ENABLED==='true',origin:env.APP_ORIGIN,store:createActivationStore(env.AUTH_DB),rateStore:svc.store,vault:svc.vault,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path.startsWith('/api/recovery/'))return createRecoveryHandler({enabled:env.RECOVERY_ENABLED==='true',origin:env.APP_ORIGIN,store:svc.store,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path==='/api/notifications/devices'){
-          if(env.NOTIFICATIONS_ENABLED!=='true'||env.PUSH_ENABLED!=='true')return json({error:'push_not_enabled'},503);
+          if(env.NOTIFICATIONS_ENABLED!=='true'||env.PUSH_ENABLED!=='true'||env.PUSH_SCHEMA_READY!=='true')return json({error:'push_not_enabled'},503);
           const vault=await createVault(env.PUSH_VAULT_KEY),transport=await createPushTransport({privateJwk:env.PUSH_VAPID_PRIVATE_JWK,contact:env.PUSH_CONTACT});
           return createDeviceHandler({enabled:true,origin:env.APP_ORIGIN,sessions:svc.sessions,store:createDeviceStore(env.AUTH_DB,vault),publicKey:transport.publicKey})(request);
         }
@@ -82,7 +82,9 @@ export function createWorker({resolveServices=services}={}){
         if(path==='/api/profile')return createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/workspace')return createWorkspaceHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/invitation'||path.startsWith('/api/invitation/'))return createInvitationHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createInvitationStore(env.AUTH_DB),rateStore:svc.store,emailProvider:env.ACTIVATION_ENABLED==='true'&&env.INVITATION_EMAIL_ENABLED==='true'?createInviteEmailProvider({projectUrl:env.SUPABASE_URL,secretKey:env.SUPABASE_INVITE_SECRET,origin:env.APP_ORIGIN}):null})(request);
-        return createAuthHandler({enabled:true,origin:env.APP_ORIGIN,...svc})(request);
+        // Once migrated, cleanup remains active even when delivery is paused.
+        const pushSchemaReady=env.PUSH_SCHEMA_READY==='true';
+        return createAuthHandler({enabled:true,origin:env.APP_ORIGIN,...svc,...(pushSchemaReady?{beforeSession:async(req,body,t)=>{await revokeBrowserPush(env.AUTH_DB,req,t);if(body.pushSubscription)await revokeSubscriptionProof(env.AUTH_DB,await createVault(env.PUSH_VAULT_KEY),body.pushSubscription,t);},beforeLogout:(req,t)=>revokeBrowserPush(env.AUTH_DB,req,t)}:{})})(request);
       }
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
       if(path!=='/login'&&path!=='/recover'&&path!=='/activate'){

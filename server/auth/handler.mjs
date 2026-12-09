@@ -6,7 +6,7 @@ const json=(data,status=200,cookie=null)=>{
   if(cookie)headers.set('set-cookie',cookie);
   return new Response(JSON.stringify(data),{status,headers});
 };
-export function createAuthHandler({enabled=false,origin,sessions,verifyPassword,store,now=()=>Math.floor(Date.now()/1000)}) {
+export function createAuthHandler({enabled=false,origin,sessions,verifyPassword,store,beforeSession=null,beforeLogout=null,now=()=>Math.floor(Date.now()/1000)}) {
   return async request=>{
     if(!enabled)return json({error:'unavailable'},503);
     let stage='AUTH-REQUEST';
@@ -22,6 +22,7 @@ export function createAuthHandler({enabled=false,origin,sessions,verifyPassword,
       if(request.method!=='POST')return json({error:'method_not_allowed'},405);
       if(request.headers.get('origin')!==origin || request.headers.get('sec-fetch-site')==='cross-site')return json({error:'forbidden'},403);
       if(path.endsWith('/logout')){
+        if(beforeLogout)await beforeLogout(request,now());
         await sessions.logout(id);return json({ok:true},200,clearCookie());
       }
       if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
@@ -42,6 +43,7 @@ export function createAuthHandler({enabled=false,origin,sessions,verifyPassword,
       const authStartedAt=now();
       const identity=await verifyPassword({email:body.email,password:body.password});
       stage='AUTH-SESSION';
+      if(identity?.subject&&beforeSession)await beforeSession(request,body,now());
       const created=await sessions.start(identity,id,authStartedAt);
       return created?json({ok:true},200,sessionCookie(created.id,created.maxAge)):json({error:'invalid_credentials'},401);
     }catch(error){
