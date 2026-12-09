@@ -15,6 +15,7 @@ import {isWorkspace,type Workspace} from '../features/workspace/WorkspaceChapter
 import {recoveryUrl} from '../features/auth/session-navigation';
 import {SessionRecovery} from '../features/auth/SessionRecovery';
 import {MorePage,type MoreFocus} from '../features/more/MorePage';
+import {clearLocalPush} from '../features/notifications/device-client';
 import {ContributionSession} from '../features/finance/ContributionSession';
 import {HomePage} from '../features/home/HomePage';
 import {SavingsPage} from '../features/finance/SavingsPage';
@@ -125,6 +126,7 @@ export function App(){
     try{
       const r=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
       if(!r.ok)throw Error();
+      void clearLocalPush();
       try{window.localStorage.removeItem('romantika.finance.hidden');}catch{/* privacy defaults hidden */}
       setGate('checking');window.location.replace('/login'+(/^[0-9a-f]{64}$/.test(switchToken)?'#invite='+switchToken:''));
     }catch{
