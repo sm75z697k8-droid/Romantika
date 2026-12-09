@@ -27,6 +27,10 @@ export async function enablePush(registration:ServiceWorkerRegistration,publicKe
 export async function revokeDevice(id:string){
  const r=await fetch(endpoint,{method:'DELETE',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({deviceId:id})});if(!r.ok)throw Error('Revocation not confirmed');
 }
+export async function localPushProof():Promise<PushSubscriptionJSON|null>{
+ if(!('serviceWorker' in navigator))return null;
+ try{const r=await navigator.serviceWorker.getRegistration('/');const sub=await r?.pushManager.getSubscription();return sub?.toJSON()??null;}catch{return null;}
+}
 export async function clearLocalPush(){
  void syncBadge(navigator,0);
  if(!('serviceWorker' in navigator))return;
