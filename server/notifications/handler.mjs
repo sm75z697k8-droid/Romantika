@@ -43,7 +43,7 @@ export function createNotificationStore(db){
     db.prepare("SELECT count(*) AS unread"+currentInbox+" AND n.read_at IS NULL").bind(...args)
    ]);
    if(result[0].results.length!==1)return null;
-   return {preferences:asPreferences(result[2].results[0]),items:result[3].results,unread:result[4].results[0].unread};
+   return {preferences:asPreferences(result[2].results[0]),items:result[3].results.map(({eventId,kind,createdAt,readAt,amountSen})=>({eventId,kind,createdAt,readAt,amountSen})),unread:result[4].results[0].unread};
   },
   async updatePreferences(subject,hash,input,now){
    const v=validatePreferences(input);if(!v)return {status:'invalid'};
