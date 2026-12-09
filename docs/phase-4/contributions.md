@@ -1,0 +1,16 @@
+# Phase 4.3B — Every Ringgit Matters
+
+Approved 4.3A contract: contribution attribution is self-only; an actor is not automatically a contributor. The immutable finance_events ledger remains the single balance authority. A new staged finance_contribution_attributions row explicitly certifies a newly recorded self-contribution. Unmarked historical events remain unattributed, including opening balances. No historical inference or backfill.
+
+## API contract (disabled by default)
+POST /api/finance/contributions. Requires both FINANCE_ENABLED and CONTRIBUTIONS_ENABLED. Exact same origin, authenticated cookie, active session and enabled workspace membership checked inside SQL, strict JSON fields. Only active shared wedding accounts; no private or life accounts.
+- Record: {action:"record",requestKey,accountId,amountSen}. Positive integer sen <= MAX_SEN. Server derives actor and contributor from the authenticated session; no contributor field.
+- Reverse: {action:"reverse",requestKey,eventId}. Only the original contributor can reverse their own explicitly attributed contribution, once, in full, provided its original account is active and has sufficient funds. The reversal is a new ledger event linked to the original. No amount or account override.
+- Both operations return receipt {eventId,kind,amountSen,accountId,relatedId,createdAt} and replayed boolean. 201 created, 200 identical replay, 409 conflict/ineligible, 401/403 authorization, 400 invalid, 503 unavailable. Receipts are scoped to the current actor. No cache. Retain the same request key and payload when retrying an uncertain result; do not generate a new key. One D1 batch commits ledger row and marker or rolls back both. No cross-account funding claim.
+- An event timestamp is server recording time, not a verified bank deposit date. No actual money movement or bank synchronization. Contribution reversal is a record correction, not a withdrawal. No partial reversal or on-behalf recording. Insufficient balance or later constraints require a future reconciliation workflow, not destructive editing.
+
+## Next phases
+4.3C summary will aggregate only explicit attribution markers, net of original linked reversals, across shared wedding history (including archived accounts as appropriate). Exclude unmarked events, openings, expenses, dividends, transfers and refunds. Distinguish disconnected partners and unattributed history. Use the same snapshot as Wedding Fund; no synthetic display. 4.3D UI must expose record review, cancellation, receipts, retry with same key, and eligible reversal with explanation; update activity history and privacy before enabling writes. Existing account reset remains blocked after contribution activity, even if reversed, preserving lifecycle history.
+
+## Safety and recovery
+Staged schema is intentionally outside production migrations. v4 encrypted synthetic rehearsal adds the attribution table and validates full snapshot round-trip, without restoring credentials or sessions. v1/v2/v3 remain readable. Promote schema and update migration manifest only during approved activation. Cloud recovery is whole-database and requires the separate operational safeguards already documented. Do not enable new route before summary/editor/history, recovery, real authorization and production migration checks. No production writes or schema changes in 4.3B.
