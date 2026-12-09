@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2.5 — Gentle Landing
+- Add an independent safe-area-aware bottom-page fade and softly masked backdrop blur behind the floating navigation. Preserve the existing dock styling and motion, page layout and financial logic.
+- Hide the decorative layer on desktop, contextual financial views and keyboard mode; respect reduced transparency and keep underlying controls interactive.
+
+
 ## 0.10.2.4 — Soft Focus
 - Refine the Liquid Bubble Dock with a subtle 12px backdrop blur and translucent Pearl/Midnight surfaces, legible labels, opaque fallback and reduced-transparency support. Preserve geometry and navigation motion.
 
