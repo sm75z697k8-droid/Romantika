@@ -114,3 +114,46 @@ test('notification route is disabled by default, private, origin-checked and rej
  assert.equal(validatePreferences({...prefs(),expectedRevision:-1}),null);
  }finally{f.db.close();}
 });
+
+test('database recipient guard excludes legacy and non-wedding events and cross-workspace users',async()=>{
+ const f=await fixture();try{
+ const {db,hashes:h}=f,a=await setup(f),n=createNotificationStore(adapter(db)),c=createContributionStore(adapter(db));
+ await n.updatePreferences('owner',h.owner,prefs(),now);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ db.exec("INSERT INTO workspaces VALUES('other-space','outsider',NULL,NULL,102,103)");
+ await n.updatePreferences('outsider',h.outsider,prefs(),now);
+ const fresh=await c.change('owner',h.owner,entry(a,2100,1000),now);
+ const put=(subject,workspace,joined,event)=>db.prepare('INSERT INTO notification_inbox(workspace_id,recipient_id,joined_at,event_id) VALUES(?,?,?,?)').run(workspace,subject,joined,event);
+ assert.throws(()=>put('owner','space',102,fresh.receipt.eventId),/invalid notification/);
+ assert.throws(()=>put('outsider','other-space',102,fresh.receipt.eventId),/invalid notification/);
+ const legacy=key(2101);
+ db.prepare("INSERT INTO finance_events(id,workspace_id,actor_id,request_key,kind,amount_sen,destination_id,created_at) VALUES(?,'space','owner',?,'contribution',200,?,?)").run(legacy,key(2102),a,now);
+ assert.throws(()=>put('partner','space',105,legacy),/invalid notification/);
+ await n.capture(legacy);
+ const p=await n.read('partner',h.partner,now);assert.equal(p.items.length,1);assert.equal(p.items[0].eventId,fresh.receipt.eventId);
+ assert.deepEqual((await n.read('outsider',h.outsider,now)).items,[]);
+ assert.equal((await n.markRead('outsider',h.outsider,{action:'read',eventId:fresh.receipt.eventId},now)).status,'missing');
+ await n.markRead('partner',h.partner,{action:'read',eventId:fresh.receipt.eventId},now);
+ assert.throws(()=>db.exec('UPDATE notification_inbox SET read_at=NULL'),/immutable notification/);
+ assert.throws(()=>db.exec("UPDATE notification_inbox SET recipient_id='owner'"),/immutable notification/);
+ assert.equal((await n.read('partner',h.partner,now)).unread,0);
+ }finally{f.db.close();}
+});
+test('worker route respects staged feature gates and captures only committed contribution receipts',async()=>{
+ const f=await fixture();try{
+ const a=await setup(f),db=adapter(f.db),n=createNotificationStore(db);
+ await n.updatePreferences('partner',f.hashes.partner,prefs(),now);
+ const worker=createWorker({resolveServices:async()=>({sessions:{authenticate:async id=>{const pair=Object.entries(f.ids).find(([,v])=>v===id);return pair?{subject:pair[0]}:null;}}})});
+ const env={APP_ORIGIN:origin,AUTH_DB:db,FINANCE_ENABLED:'true',CONTRIBUTIONS_ENABLED:'true',NOTIFICATIONS_ENABLED:'false',PUSH_ENABLED:'false'};
+ const request=(path,subject,method='GET',body)=>new Request(origin+path,{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids[subject]},...(method==='POST'?{body:JSON.stringify(body)}:{})});
+ assert.equal((await worker.fetch(request('/api/notifications','partner'),env)).status,503);
+ const on={...env,NOTIFICATIONS_ENABLED:'true'};
+ const v=entry(a,2105,500);
+ const r=await worker.fetch(request('/api/finance/contributions','owner','POST',v),on);assert.equal(r.status,201);
+ const receipt=(await r.json()).receipt;assert.equal(f.db.prepare('SELECT count(*) n FROM notification_inbox').get().n,1);
+ assert.equal((await worker.fetch(request('/api/finance/contributions','owner','POST',v),on)).status,200);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM notification_inbox').get().n,1);
+ const result=await worker.fetch(request('/api/notifications','partner'),on);assert.equal(result.status,200);
+ assert.equal((await result.json()).items[0].eventId,receipt.eventId);
+ }finally{f.db.close();}
+});
