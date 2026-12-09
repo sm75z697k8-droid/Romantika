@@ -1,3 +1,4 @@
+import {syncBadge} from './badge.mjs';
 type Device={id:string;createdAt:number;expiresAt:number};
 export type DeviceConfig={publicKey:string;devices:Device[]};
 const endpoint='/api/notifications/devices';
@@ -27,6 +28,7 @@ export async function revokeDevice(id:string){
  const r=await fetch(endpoint,{method:'DELETE',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({deviceId:id})});if(!r.ok)throw Error('Revocation not confirmed');
 }
 export async function clearLocalPush(){
+ void syncBadge(navigator,0);
  if(!('serviceWorker' in navigator))return;
  try{const r=await navigator.serviceWorker.getRegistration('/');const sub=await r?.pushManager.getSubscription();await sub?.unsubscribe();}catch{/* server session revocation remains authoritative */}
 }
