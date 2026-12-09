@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {getPlatformProxy} from 'wrangler';
 import {fileURLToPath} from 'node:url';
 import {readFileSync,readdirSync} from 'node:fs';
+import {createVault} from '../../server/auth/session.mjs';
+import {createDeviceStore,createDeliveryRunner} from '../../server/notifications/devices.mjs';
+import {b64} from '../../server/notifications/web-push.mjs';
 import {createNotificationStore} from '../../server/notifications/handler.mjs';
 import {createContributionStore} from '../../server/finance/contributions.mjs';
 import {createSetupStore} from '../../server/finance/setup.mjs';
@@ -15,6 +18,7 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   const dir=new URL('../../server/migrations/',import.meta.url);
   const sql=readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(x=>readFileSync(new URL(x,dir),'utf8'));
   sql.push(readFileSync(new URL('../../server/notifications/staged-notifications.sql',import.meta.url),'utf8'));
+  sql.push(readFileSync(new URL('../../server/notifications/staged-push.sql',import.meta.url),'utf8'));
   for(const source of sql){
    const statements=[];let buf='',trigger=false;
    for(const line of source.split('\n')){
@@ -80,7 +84,17 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   assert.equal((await inbox.markRead('partner','partner-hash',{action:'read',eventId:alertEvent.receipt.eventId},now)).status,'saved');
   assert.equal((await inbox.read('partner','partner-hash',now)).unread,0);
   assert.equal((await combinedSummary.read('owner','owner-hash',now)).balanceSen,7500);
+  const vault=await createVault('ab'.repeat(32)),devices=createDeviceStore(db,vault);
+  const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+  const sub={endpoint:'https://web.push.apple.com/synthetic-only',expirationTime:null,keys:{p256dh:b64(await crypto.subtle.exportKey('raw',pair.publicKey)),auth:b64(crypto.getRandomValues(new Uint8Array(16)))}};
+  const device=await devices.register('partner','partner-hash',sub,now);assert.equal(device.status,'saved');
+  assert.equal((await devices.register('owner','owner-hash',sub,now)).status,'conflict');
+  await contributions.change('owner','owner-hash',{...entry,requestKey:key(905),amountSen:500},now);
+  let sends=0;
+  const deliver=createDeliveryRunner({db,vault,transport:{send:async()=>{sends++;return {status:201,retryAfter:null};}},reconcile:t=>inbox.reconcileRecent(t),clock:()=>now});
+  await Promise.all([deliver(),deliver()]);assert.equal(sends,1);
   await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
+  await deliver();assert.equal(sends,1);assert.equal((await db.prepare('SELECT sealed_subscription FROM push_devices').first()).sealed_subscription,null);
   assert.equal(await inbox.read('partner','partner-hash',now),null);
   assert.equal((await contributions.change('partner','partner-hash',{...entry,requestKey:key(903)},now)).status,'denied');
   assert.equal(await combinedSummary.read('partner','partner-hash',now),null);
