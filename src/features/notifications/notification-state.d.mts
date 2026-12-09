@@ -1,0 +1,9 @@
+export type Preferences={revision:number;contributions:boolean;corrections:boolean;showAmounts:boolean;badge:boolean};
+export type InboxItem={eventId:string;kind:'contribution'|'correction';createdAt:number;readAt:number|null;amountSen:number|null};
+export type Inbox={preferences:Preferences;items:InboxItem[];unread:number};
+export function parsePreferences(v:unknown):Preferences|null;
+export function parseInbox(v:unknown):Inbox|null;
+export function redactInbox(v:Inbox):Inbox;
+export function dayKey(seconds:number):string;
+export function groupInbox(items:InboxItem[]):{day:string;items:InboxItem[]}[];
+export function preferencePayload(p:Preferences):Omit<Preferences,'revision'>&{expectedRevision:number};
