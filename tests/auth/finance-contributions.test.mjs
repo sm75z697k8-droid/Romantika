@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {createRehearsalDatabase,snapshot,sealSnapshot,restoreSnapshot} from '../../tools/data-assurance/rehearsal.mjs';
+import {createSetupStore,createSetupHandler,validateSetup} from '../../server/finance/setup.mjs';
+import {createSummaryStore,summarize} from '../../server/finance/summary.mjs';
+import {digest,COOKIE_NAME} from '../../server/auth/session.mjs';
+import {parseAmount,formatSen,formatProgress,isSummary,initialPrivacy,canKeepSummary} from '../../src/features/finance/finance-state.mjs';
+import {createManagementStore,createManagementHandler} from '../../server/finance/management.mjs';
+import {createContributionStore,createContributionHandler,validateContribution} from '../../server/finance/contributions.mjs';
+const now=2000000000,origin='https://example.test',key=n=>n.toString(16).padStart(64,'0');
+const adapter=db=>({prepare(q){return {bind(...args){return {q,args,async first(){return db.prepare(q).get(...args)??null;},async all(){return {results:db.prepare(q).all(...args)};}};}};},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=stmts.map(({q,args})=>{const s=db.prepare(q);return {results:s.all(...args)};});db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}});
+async function fixture(){
+ const db=createRehearsalDatabase({finance:true,contributions:true});
+ db.exec("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1),('outsider',1); INSERT INTO profiles VALUES('owner','Synthetic Owner','en',1,100,101),('partner','Synthetic Partner','ms',1,100,101),('outsider','Synthetic Outsider','en',1,100,101); INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103); INSERT INTO workspace_invitations VALUES('space','invite','invite-hash','partner@example.test',104,86504,NULL,NULL,NULL); UPDATE workspace_invitations SET accepted_at=105,accepted_by='partner';");
+ const ids={owner:key(100),partner:key(101),outsider:key(102)},hashes={};
+ for(const [subject,id] of Object.entries(ids)){hashes[subject]=await digest(id);db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(hashes[subject],subject,'synthetic-only',now-1,now+100,now+100);}
+ const store=createSetupStore(adapter(db)),summary=createSummaryStore(adapter(db));
+ return {db,ids,hashes,store,summary};
+}
+
+
+test('self-attributed deposits, replays, audited reversals and encrypted restore preserve prior records',async()=>{
+ const f=await fixture(),k=randomBytes(32);let restored;try{
+  const {db,hashes}=f,store=createContributionStore(adapter(db));
+  await f.store.create('owner',hashes.owner,{label:'Synthetic',openingSen:167000,targetSen:300000,expectedRevision:0},now);
+  const a=db.prepare('SELECT id FROM finance_accounts').get().id;
+  const opening=db.prepare('SELECT * FROM finance_events').get();
+  const v={action:'record',accountId:a,requestKey:key(501),amountSen:83500};
+  const own=await store.change('owner',hashes.owner,v,now);
+  assert.equal(own.status,'created');assert.equal(own.receipt.amountSen,83500);
+  assert.deepEqual((await store.change('owner',hashes.owner,v,now)).receipt,own.receipt);
+  assert.equal((await store.change('owner',hashes.owner,{...v,amountSen:1},now)).status,'conflict');
+  assert.equal((await store.change('owner',hashes.owner,{...v,contributorId:'partner'},now)).status,'invalid');
+  const partner=await store.change('partner',hashes.partner,{...v,amountSen:40000},now);
+  assert.equal(partner.status,'created');
+  assert.equal((await f.summary.read('owner',hashes.owner,now)).balanceSen,290500);
+  assert.deepEqual(db.prepare('SELECT contributor_id FROM finance_contribution_attributions ORDER BY contributor_id').all().map(x=>x.contributor_id),['owner','partner']);
+  const undo={action:'reverse',eventId:own.receipt.eventId,requestKey:key(502)};
+  assert.equal((await store.change('partner',hashes.partner,undo,now)).status,'conflict');
+  assert.equal((await store.change('outsider',hashes.outsider,undo,now)).status,'denied');
+  assert.equal((await store.change('owner',hashes.partner,undo,now)).status,'denied');
+  const reversed=await store.change('owner',hashes.owner,undo,now);
+  assert.equal(reversed.status,'created');assert.equal(reversed.receipt.amountSen,83500);assert.equal(reversed.receipt.relatedId,own.receipt.eventId);
+  assert.deepEqual((await store.change('owner',hashes.owner,undo,now)).receipt,reversed.receipt);
+  assert.equal((await store.change('owner',hashes.owner,{...undo,requestKey:key(503)},now)).status,'conflict');
+  assert.equal((await store.change('owner',hashes.owner,{...undo,eventId:opening.id,requestKey:key(504)},now)).status,'conflict');
+  assert.equal((await store.change('owner',hashes.owner,{...undo,eventId:reversed.receipt.eventId,requestKey:key(505)},now)).status,'conflict');
+  assert.equal((await f.summary.read('partner',hashes.partner,now)).balanceSen,207000);
+  assert.deepEqual(db.prepare('SELECT * FROM finance_events WHERE id=?').get(opening.id),opening);
+  assert.equal(db.prepare('SELECT count(*) n FROM finance_events').get().n,4);
+  assert.throws(()=>db.exec("DELETE FROM finance_contribution_attributions"),/immutable/);
+  const before=snapshot(db);assert.equal(before.format,'romantika-durable-v4');const envelope=sealSnapshot(before,k);
+  restored=restoreSnapshot(envelope,k);assert.deepEqual(snapshot(restored),before);
+  assert.equal(restored.prepare('SELECT count(*) n FROM auth_sessions').get().n,0);
+  assert.equal(restored.prepare('SELECT count(*) n FROM auth_allowed_users WHERE enabled<>0').get().n,0);
+  assert.throws(()=>restoreSnapshot({...envelope,tag:Buffer.alloc(16).toString('base64')},k));
+ }finally{restored?.close();f.db.close();k.fill(0);}
+});
+test('contribution restrictions: archived, private, life, invalid amounts, legacy and spent balance',async()=>{
+ const f=await fixture();try{
+ const {db,hashes}=f,store=createContributionStore(adapter(db)),h=hashes.owner;
+ await f.store.create('owner',h,{label:'Synthetic',openingSen:0,targetSen:null,expectedRevision:0},now);
+ const a=db.prepare('SELECT id FROM finance_accounts').get().id;
+ for(const [id,purpose,visibility] of [[key(610),'wedding','private'],[key(611),'life','shared']]){
+  db.prepare('INSERT INTO finance_accounts VALUES(?,?,?,?,?,?,?)').run(id,'space','owner','Other',purpose,visibility,now);
+  assert.equal((await store.change('owner',h,{action:'record',accountId:id,amountSen:100,requestKey:key(612)},now)).status,'conflict');
+ }
+ const v={action:'record',accountId:a,amountSen:100,requestKey:key(613)};
+ for(const amountSen of [0,-1,1.5,1e12+1,'100',null])assert.equal((await store.change('owner',h,{...v,amountSen},now)).status,'invalid');
+ const mg=createManagementStore(adapter(db));assert.equal((await mg.change('owner',h,{accountId:a,requestKey:key(614),action:'archive',revision:0,beforeSen:0,afterSen:0,label:'Synthetic',keepTarget:true,goalRevision:0},now)).status,'saved');
+ assert.equal((await store.change('owner',h,v,now)).status,'conflict');
+ assert.equal((await mg.change('owner',h,{accountId:a,requestKey:key(615),action:'restore',revision:1,beforeSen:0,afterSen:0,label:'Synthetic',keepTarget:true,goalRevision:0},now)).status,'saved');
+ const legacy=key(616);db.prepare("INSERT INTO finance_events(id,workspace_id,actor_id,request_key,kind,amount_sen,destination_id,created_at) VALUES(?,'space','owner',?,'contribution',100,?,?)").run(legacy,v.requestKey,a,now);
+ assert.equal((await store.change('owner',h,v,now)).status,'conflict');assert.equal(db.prepare('SELECT count(*) n FROM finance_contribution_attributions').get().n,0);
+ assert.equal((await store.change('owner',h,{action:'reverse',eventId:legacy,requestKey:key(617)},now)).status,'conflict');
+ const own=await store.change('owner',h,{...v,requestKey:key(618)},now);assert.equal(own.status,'created');
+ assert.throws(()=>db.prepare("INSERT INTO finance_events(id,workspace_id,actor_id,request_key,kind,amount_sen,source_id,related_id,created_at) VALUES(?,'space','partner',?,'reversal',100,?,?,?)").run(key(619),key(620),a,own.receipt.eventId,now),/attribution owner/);
+ db.prepare("INSERT INTO finance_events(id,workspace_id,actor_id,request_key,kind,amount_sen,source_id,created_at) VALUES(?,'space','owner',?,'expense',150,?,?)").run(key(621),key(622),a,now);
+ assert.equal((await store.change('owner',h,{action:'reverse',eventId:own.receipt.eventId,requestKey:key(623)},now)).status,'conflict');
+ assert.equal((await store.change('owner',h,{...v,requestKey:key(624)},now+100)).status,'denied');
+ }finally{f.db.close();}
+});
+test('atomic attribution failure rolls back the ledger write',async()=>{
+ const f=await fixture();try{
+ await f.store.create('owner',f.hashes.owner,{label:'Synthetic',openingSen:0,targetSen:null,expectedRevision:0},now);
+ const id=f.db.prepare('SELECT id FROM finance_accounts').get().id;
+ f.db.exec("CREATE TRIGGER synthetic_attribution_failure BEFORE INSERT ON finance_contribution_attributions BEGIN SELECT RAISE(ABORT,'synthetic marker failure'); END;");
+ await assert.rejects(createContributionStore(adapter(f.db)).change('owner',f.hashes.owner,{action:'record',accountId:id,requestKey:key(625),amountSen:100},now),/synthetic marker failure/);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM finance_events').get().n,0);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM finance_contribution_attributions').get().n,0);
+ }finally{f.db.close();}
+});
+test('HTTP contribution endpoint gates disabled, origin, identity, body and receipts',async()=>{
+ const f=await fixture();try{
+ await f.store.create('owner',f.hashes.owner,{label:'Synthetic',openingSen:0,targetSen:null,expectedRevision:0},now);
+ const v={action:'record',accountId:f.db.prepare('SELECT id FROM finance_accounts').get().id,requestKey:key(626),amountSen:100};
+ const opts={origin,sessions:{authenticate:async id=>id===f.ids.owner?{subject:'owner'}:null},store:createContributionStore(adapter(f.db)),now:()=>now};
+ const request=(body=v,headers={},method='POST')=>new Request(origin+'/api/finance/contributions',{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids.owner,...headers},...(method==='POST'?{body:JSON.stringify(body)}:{})});
+ const disabled=createContributionHandler(opts),handler=createContributionHandler({...opts,enabled:true});
+ assert.equal((await disabled(request())).status,503);
+ assert.equal((await handler(request(v,{origin:'https://other.test'}))).status,403);
+ assert.equal((await handler(request(v,{'sec-fetch-site':'cross-site'}))).status,403);
+ assert.equal((await handler(request(v,{cookie:''}))).status,401);
+ assert.equal((await handler(request({...v,contributorId:'partner'}))).status,400);
+ assert.equal((await handler(request(v,{},'GET'))).status,405);
+ const r=await handler(request());assert.equal(r.status,201);assert.match(r.headers.get('cache-control'),/no-store/);
+ const result=await r.json();const replay=await handler(request());assert.equal(replay.status,200);assert.deepEqual((await replay.json()).receipt,result.receipt);
+ assert.equal((await handler(request({...v,amountSen:200}))).status,409);
+ }finally{f.db.close();}
+});
