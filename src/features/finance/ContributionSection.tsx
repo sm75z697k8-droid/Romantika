@@ -6,6 +6,7 @@ import type {FinanceLocale} from './WeddingFundCard';
 import {ContributionEditor,type ContributionMode} from './ContributionEditor';
 import {useContributionSession} from './ContributionSession';
 import './contributions.css';
+import {ContributionsSkeleton} from './FinanceSkeletons';
 const words={
  en:{title:'Built by both of us',subtitle:'Our individual contributions',you:'You',partner:'Partner',net:'Net contributions',notConnected:'Not connected',combined:'Combined contributions',unallocated:'Unallocated history',note:'Every contribution matters.',info:'About contributions',explain:'Recorded contributions less linked reversals. Opening balances, returns and spending are not personal contributions. Unallocated history is not assigned to either partner. These amounts do not represent ownership or current bank balances.',record:'Record contribution',history:'History',hidden:'Financial information hidden',stale:'Last verified records · not current',unavailable:'Contributions unavailable',setup:'Set up our savings account',pending:'Review unconfirmed request',zero:'No contributions recorded yet.'},
  ms:{title:'Dibina bersama',subtitle:'Sumbangan individu kita',you:'Anda',partner:'Pasangan',net:'Sumbangan bersih',notConnected:'Belum dihubungkan',combined:'Jumlah sumbangan',unallocated:'Sejarah belum diperuntukkan',note:'Setiap sumbangan bermakna.',info:'Tentang sumbangan',explain:'Sumbangan direkodkan selepas ditolak songsangan berkaitan. Baki permulaan, pulangan dan perbelanjaan bukan sumbangan peribadi. Sejarah belum diperuntukkan tidak dikaitkan dengan mana-mana pasangan. Amaun ini bukan hak milik atau baki bank semasa.',record:'Rekod sumbangan',history:'Sejarah',hidden:'Maklumat kewangan disembunyikan',stale:'Rekod terakhir disahkan · bukan terkini',unavailable:'Sumbangan tidak tersedia',setup:'Sediakan akaun simpanan kita',pending:'Semak permintaan belum disahkan',zero:'Tiada sumbangan direkodkan lagi.'}
@@ -19,6 +20,7 @@ export function ContributionSection({view,locale,hidden,refresh,name,partnerName
  // Unmount the sensitive sheet immediately on privacy/expiry, bypassing the
  // retained exit animation so drafts, receipts and history cannot remain in DOM.
  const ready=view.status==='ready'&&!!totals;
+ if(!s&&view.status==='loading')return <ContributionsSkeleton locale={locale}/>;
  if(!totals&&!known)return null;
  if(!totals&&(view.status==='disabled'||view.status==='denied'||view.status==='ready'))return null;
  const amount=(sen:number|null|undefined)=>hidden?'RM ••••••':sen===null||sen===undefined?'—':'RM '+formatSen(sen,locale);

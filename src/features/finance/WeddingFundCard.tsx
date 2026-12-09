@@ -3,6 +3,7 @@ import {ArrowUpRight,CheckCircle2,Eye,EyeOff,Info,LoaderCircle,RefreshCw,Wallet,
 import {formatSen,formatProgress,type FinanceSummary} from './finance-state.mjs';
 import type {FinanceView} from './useFinance';
 import './finance.css';
+import {FundSkeleton} from './FinanceSkeletons';
 export type FinanceLocale='en'|'ms';
 export const copy={
  en:{fund:'Our wedding fund',forever:'For our forever.',available:'Available savings',progress:'Savings progress',target:'Our target',remaining:'Remaining',above:'Above target',achieved:'A beautiful milestone, achieved together.',hide:'Hide financial information',show:'Show financial information',hidden:'Financial information hidden',hiddenNote:'Reveal when you are ready.',info:'About available savings',explanation:'Recorded balances of shared wedding accounts, excluding money already spent. Not a live bank or ASB balance.',initial:'It begins with a little plan.',initialNote:'Choose a savings target and set up our wedding fund.',targetOnly:'Your target is set.',targetOnlyNote:'Set up our wedding fund to calculate progress.',noTarget:'No savings target set yet.',setup:'Begin our savings plan',explore:'Explore our savings',setTarget:'Set our target',loading:'Checking our savings…',disabled:'Our fund is taking shape.',disabledNote:'Financial setup is not enabled yet. We\'re preparing a secure space for our wedding savings.',expired:'Time to refresh.',expiredNote:'Refresh to verify the latest saved records.',unavailable:'Savings unavailable.',unavailableNote:'We could not retrieve your verified savings information.',denied:'Savings access unavailable.',deniedNote:'Your account is not currently authorized to view this fund.',offline:'You are offline.',offlineNote:'Reconnect to retrieve our savings.',updating:'Updating saved records…',last:'Last verified',updated:'Verified',retry:'Try again',details:'About our savings',refresh:'Refresh savings',stale:'Last verified records · not current',back:'Back to Home'},
@@ -41,6 +42,7 @@ function StableFundDetails({summary:s,hidden,locale}:{summary:FinanceSummary;hid
 }
 export function SavingsBalanceCard({view,locale,hidden,onToggle,onRefresh}:{view:FinanceView;locale:FinanceLocale;hidden:boolean;onToggle:()=>void;onRefresh:()=>void}){
  const c=copy[locale],s=view.summary,[info,setInfo]=useState(false);
+ if(!s&&view.status==='loading')return <FundSkeleton locale={locale} compact/>;
  if(!s)return <WeddingFundCard view={view} locale={locale} hidden={hidden} onToggle={onToggle} onRefresh={onRefresh} compact/>;
  return <section className="finance-fund savings-balance-card content-reveal" aria-labelledby="savings-balance-title"><div className="finance-fund-body">
   <div className="savings-balance-top"><h2 id="savings-balance-title">{locale==='ms'?'Simpanan perkahwinan tersedia':'Available wedding savings'}</h2><button type="button" className="finance-icon" aria-label={hidden?c.show:c.hide} aria-pressed={hidden} onClick={()=>{onToggle();}}>{hidden?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</button></div>
@@ -52,6 +54,7 @@ export function SavingsBalanceCard({view,locale,hidden,onToggle,onRefresh}:{view
 export function WeddingFundCard({view,locale,hidden,onToggle,onRefresh,home=false,compact=false}:{view:FinanceView;locale:FinanceLocale;hidden:boolean;onToggle:()=>void;onRefresh:()=>void;home?:boolean;compact?:boolean}){
  const c=copy[locale],s=view.summary,[info,setInfo]=useState(false);
  const retry=['offline','unavailable','expired'].includes(view.status),loading=view.status==='loading'||view.status==='updating';
+ if(!s&&view.status==='loading')return <FundSkeleton locale={locale} compact={compact} home={home}/>;
  const action=hidden&&s?c.explore:s?(s.state==='unconfigured'||s.state==='target_only'?c.setup:s.state==='no_target'?c.setTarget:c.explore):c.details;
  return <section className={(compact?"finance-fund finance-fund-compact":"finance-fund")+(s?" content-reveal":"")} aria-labelledby="finance-fund-title">
   <div className="finance-fund-body">
