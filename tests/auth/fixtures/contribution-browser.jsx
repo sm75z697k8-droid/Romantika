@@ -49,6 +49,7 @@ async function run(){
  }
  host.style.width='380px';renderHidden(false);await pause();
  await click('Record contribution',section);await fill('835');
+ check(!dialog().querySelector('#contribution-account'),'single account selector should be hidden');
  await click('Cancel');await click('Continue editing');
  await click('Review contribution');await click('Confirm record');
  await wait(()=>dialog()?.textContent.includes('The result is not confirmed'),'uncertain state missing');
