@@ -23,3 +23,43 @@
 .session-recovery { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-top:18px; }
 .session-recovery .session-signout { margin-top:0; }
 .session-recovery a { color:var(--accent); padding-block:12px; }
+
+/* Gentle Landing: a viewport-edge treatment, independent of the floating dock.
+   The last content remains reachable above it via the existing bottom padding. */
+.bottom-page-scrim {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .app-shell > .bottom-page-scrim {
+    display: block;
+    position: fixed;
+    inset: auto 0 0;
+    height: calc(100px + env(safe-area-inset-bottom, 0px));
+    z-index: 14; /* below the dock (15), above scrolling content */
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--bg) 30%, transparent) 48%, var(--bg) 100%);
+  }
+  /* Keep the fade even on browsers without backdrop-filter or gradient masks.
+     Mask the filtered layer rather than blurring its foreground or the dock. */
+  @supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) and ((mask-image: linear-gradient(transparent, black)) or (-webkit-mask-image: linear-gradient(transparent, black))) {
+    .bottom-page-scrim::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 10%, black 85%);
+      mask-image: linear-gradient(to bottom, transparent 0%, transparent 10%, black 85%);
+    }
+  }
+  /* The edge treatment follows the same contextual visibility rules as the dock. */
+  .finance-contextual .app-shell > .bottom-page-scrim,
+  .finance-keyboard .app-shell > .bottom-page-scrim,
+  html:has(.finance-goal-editor[open]) .app-shell > .bottom-page-scrim {
+    display: none;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .app-shell > .bottom-page-scrim { display: none; }
+  }
+}
