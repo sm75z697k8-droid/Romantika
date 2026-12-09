@@ -27,9 +27,10 @@ export async function encryptPush(subscription,message){
  const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},await crypto.subtle.importKey('raw',cek,'AES-GCM',false,['encrypt']),concat(body,Uint8Array.of(2))));
  return concat(salt,Uint8Array.of(0,0,16,0,65),pub,encrypted);
 }
+function validContact(value){if(typeof value!=='string'||value.length>512)return false;if(/^mailto:[^\s@]+@[^\s@]+$/.test(value))return true;try{const u=new URL(value);return u.protocol==='https:'&&!!u.hostname&&!u.username&&!u.password&&!u.hash&&!u.search&&u.href===value;}catch{return false;}}
 export async function createPushTransport({privateJwk,contact,fetcher=fetch}){
  const jwk=typeof privateJwk==='string'?JSON.parse(privateJwk):privateJwk;
- if(jwk?.kty!=='EC'||jwk.crv!=='P-256'||!/^mailto:[^\s@]+@[^\s@]+$/.test(contact??''))throw Error('invalid VAPID configuration');
+ if(jwk?.kty!=='EC'||jwk.crv!=='P-256'||!validContact(contact))throw Error('invalid VAPID configuration');
  const publicKey=b64(concat(Uint8Array.of(4),unb64(jwk.x),unb64(jwk.y)));
  if(unb64(publicKey).length!==65)throw Error('invalid key');
  const signing=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:jwk.x,y:jwk.y,d:jwk.d},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
