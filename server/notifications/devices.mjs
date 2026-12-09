@@ -1,0 +1,93 @@
+import {digest,randomId,readCookie,clearCookie} from '../auth/session.mjs';
+import {readBody} from '../profile/handler.mjs';
+import {validateSubscription,unb64} from './web-push.mjs';
+const token=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const scope="SELECT m.workspace_id,m.user_id,m.joined_at FROM workspace_members m JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1 JOIN auth_sessions s ON s.subject=m.user_id WHERE m.user_id=? AND s.session_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.idle_expires_at>?";
+const deviceJoin=" JOIN workspace_members m ON m.workspace_id=d.workspace_id AND m.user_id=d.recipient_id AND m.joined_at=d.joined_at JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1 JOIN auth_sessions s ON s.session_hash=d.session_hash AND s.subject=d.recipient_id AND s.revoked_at IS NULL";
+const active="d.revoked_at IS NULL AND d.expires_at>?";
+const allowed=" AND EXISTS(SELECT 1 FROM notification_preferences p WHERE p.workspace_id=d.workspace_id AND p.recipient_id=d.recipient_id AND p.joined_at=d.joined_at AND (p.contributions=1 OR p.corrections=1))";
+const projection="d.id,d.created_at AS createdAt,d.expires_at AS expiresAt";
+export function createDeviceStore(db,vault){
+ return {
+  async read(subject,hash,now){
+   const args=[subject,hash,now,now];
+   const r=await db.batch([db.prepare(scope).bind(...args),db.prepare("SELECT "+projection+" FROM ("+scope+") a JOIN push_devices d ON d.workspace_id=a.workspace_id AND d.recipient_id=a.user_id AND d.joined_at=a.joined_at"+deviceJoin+" WHERE "+active+" ORDER BY d.created_at DESC").bind(...args,now)]);
+   return r[0].results.length===1?r[1].results.map(x=>({...x})):null;
+  },
+  async register(subject,hash,raw,now){
+   const sub=validateSubscription(raw);if(!sub)return {status:'invalid'};
+   try{await crypto.subtle.importKey('raw',unb64(sub.keys.p256dh),{name:'ECDH',namedCurve:'P-256'},false,[]);}catch{return {status:'invalid'};}
+   const expires=Math.min(now+30*86400,sub.expirationTime===null?Number.MAX_SAFE_INTEGER:Math.floor(sub.expirationTime/1000));if(expires<=now)return {status:'invalid'};
+   const endpointHash=await digest(sub.endpoint),id=randomId(),args=[subject,hash,now,now],sealed=await vault.seal(sub,'push:'+endpointHash+':'+subject);
+   // An endpoint is never reassigned to another account, even after revocation.
+   // Renewals require the current membership and a valid session. All enrollments
+   // start at the current ledger watermark; they never deliver old notifications.
+   const q="INSERT INTO push_devices(id,endpoint_hash,workspace_id,recipient_id,joined_at,session_hash,sealed_subscription,created_at,expires_at,after_seq,revoked_at) SELECT ?,?,a.workspace_id,a.user_id,a.joined_at,?,?,?, ?,COALESCE((SELECT MAX(event_seq) FROM finance_events WHERE workspace_id=a.workspace_id),0),NULL FROM ("+scope+") a WHERE (SELECT count(*) FROM push_devices d WHERE d.workspace_id=a.workspace_id AND d.recipient_id=a.user_id AND d.joined_at=a.joined_at AND d.revoked_at IS NULL AND d.expires_at>? AND d.endpoint_hash<>?)<5 ON CONFLICT(endpoint_hash) DO UPDATE SET session_hash=excluded.session_hash,sealed_subscription=excluded.sealed_subscription,expires_at=excluded.expires_at,after_seq=excluded.after_seq,revoked_at=NULL WHERE push_devices.workspace_id=excluded.workspace_id AND push_devices.recipient_id=excluded.recipient_id AND push_devices.joined_at=excluded.joined_at RETURNING id,created_at AS createdAt,expires_at AS expiresAt";
+   const r=await db.batch([db.prepare(scope).bind(...args),db.prepare(q).bind(id,endpointHash,hash,sealed,now,expires,...args,now,endpointHash)]);
+   if(r[0].results.length!==1)return {status:'denied'};
+   return r[1].results.length===1?{status:'saved',device:{...r[1].results[0]}}:{status:'conflict'};
+  },
+  async revoke(subject,hash,id,now){
+   if(!token(id))return {status:'invalid'};
+   const args=[subject,hash,now,now],q="UPDATE push_devices SET revoked_at=COALESCE(revoked_at,?),sealed_subscription=NULL WHERE id=? AND (workspace_id,recipient_id,joined_at) IN (SELECT workspace_id,user_id,joined_at FROM ("+scope+")) RETURNING id";
+   const r=await db.batch([db.prepare(scope).bind(...args),db.prepare(q).bind(now,id,...args)]);
+   return {status:r[0].results.length!==1?'denied':r[1].results.length===1?'saved':'missing'};
+  }
+ };
+}
+const json=(data,status=200,clear=false)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer',...(clear?{'set-cookie':clearCookie()}:{})}});
+export function createDeviceHandler({enabled=false,origin,sessions,store,publicKey,now=()=>Math.floor(Date.now()/1000)}){
+ return async request=>{try{
+  const u=new URL(request.url);
+  if(u.origin!==origin||u.pathname!=='/api/notifications/devices'||u.search||request.headers.get('sec-fetch-site')==='cross-site')return json({error:'forbidden'},403);
+  if(!enabled)return json({error:'push_not_enabled'},503);
+  if(!['GET','POST','DELETE'].includes(request.method))return json({error:'method_not_allowed'},405);
+  if(request.method!=='GET'&&request.headers.get('origin')!==origin)return json({error:'forbidden'},403);
+  const id=readCookie(request);if(!id)return json({error:'unauthorized'},401,true);
+  const identity=await sessions.authenticate(id);if(!identity?.subject)return json({error:'unauthorized'},401,true);
+  const hash=await digest(id),t=now();
+  if(request.method==='GET'){const devices=await store.read(identity.subject,hash,t);return devices?json({publicKey,devices}):json({error:'not_permitted'},403);}
+  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
+  const body=await readBody(request);
+  const r=request.method==='POST'?await store.register(identity.subject,hash,body,t):body&&Object.keys(body).length===1?await store.revoke(identity.subject,hash,body.deviceId,t):{status:'invalid'};
+  return r.status==='saved'?json(r.device?{device:r.device}:{saved:true}):json({error:r.status==='denied'?'not_permitted':r.status==='missing'?'not_found':r.status==='conflict'?'device_conflict':'invalid_request'},r.status==='denied'?403:r.status==='missing'?404:r.status==='conflict'?409:400);
+ }catch{return json({error:'unavailable'},503);}};
+}
+const deliveryJoin=" FROM push_deliveries q JOIN push_devices d ON d.id=q.device_id AND d.workspace_id=q.workspace_id AND d.recipient_id=q.recipient_id AND d.joined_at=q.joined_at"+deviceJoin+" JOIN notification_inbox n ON n.workspace_id=q.workspace_id AND n.recipient_id=q.recipient_id AND n.joined_at=q.joined_at AND n.event_id=q.event_id JOIN notification_eligible_events e ON e.workspace_id=q.workspace_id AND e.event_id=q.event_id JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at JOIN auth_allowed_users su ON su.subject=sender.user_id AND su.enabled=1 JOIN notification_preferences p ON p.workspace_id=q.workspace_id AND p.recipient_id=q.recipient_id AND p.joined_at=q.joined_at";
+const eligible="d.revoked_at IS NULL AND d.expires_at>? AND e.created_at>? AND n.read_at IS NULL AND e.sender_id<>d.recipient_id AND e.event_seq>d.after_seq AND ((e.kind='contribution' AND p.contributions=1 AND e.event_seq>p.contribution_after) OR (e.kind='reversal' AND p.corrections=1 AND e.event_seq>p.correction_after))";
+const retryDelay=(attempt,header,now)=>{const parsed=header&&(/^\d+$/.test(header)?Number(header):Math.ceil(Date.parse(header)/1000-now));return Math.min(3600,Math.max(60*2**(attempt-1),Number.isFinite(parsed)?parsed:0));};
+export function createDeliveryRunner({db,vault,transport,reconcile,clock=()=>Math.floor(Date.now()/1000)}){
+ return async()=>{
+  const now=clock(),cutoff=now-86400;
+  await reconcile(now);
+  // Expire old leases and clear sealed credentials for revoked session/device.
+  await db.batch([
+   db.prepare("UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE revoked_at IS NULL AND (expires_at<=? OR NOT EXISTS(SELECT 1 FROM auth_sessions s WHERE s.session_hash=push_devices.session_hash AND s.subject=push_devices.recipient_id AND s.revoked_at IS NULL) OR NOT EXISTS(SELECT 1 FROM workspace_members m JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1 WHERE m.workspace_id=push_devices.workspace_id AND m.user_id=push_devices.recipient_id AND m.joined_at=push_devices.joined_at))").bind(now,now),
+   db.prepare("UPDATE push_deliveries SET state='discarded',lease=NULL,lease_until=NULL WHERE state IN ('pending','sending') AND (state='pending' OR lease_until<=?) AND (attempts>=5 OR NOT EXISTS(SELECT 1"+deliveryJoin+" WHERE q.device_id=push_deliveries.device_id AND q.event_id=push_deliveries.event_id AND "+eligible+"))").bind(now,now,cutoff),
+   db.prepare("INSERT INTO push_deliveries(workspace_id,recipient_id,joined_at,event_id,device_id,state,next_at) SELECT n.workspace_id,n.recipient_id,n.joined_at,n.event_id,d.id,'pending',? FROM notification_inbox n JOIN push_devices d ON d.workspace_id=n.workspace_id AND d.recipient_id=n.recipient_id AND d.joined_at=n.joined_at"+deviceJoin+" JOIN notification_eligible_events e ON e.workspace_id=n.workspace_id AND e.event_id=n.event_id JOIN notification_preferences p ON p.workspace_id=n.workspace_id AND p.recipient_id=n.recipient_id AND p.joined_at=n.joined_at JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at JOIN auth_allowed_users su ON su.subject=sender.user_id AND su.enabled=1 WHERE "+eligible+" ON CONFLICT(device_id,event_id) DO NOTHING").bind(now,now,cutoff)
+  ]);
+  const candidates=await db.prepare("SELECT device_id,event_id FROM push_deliveries WHERE attempts<5 AND ((state='pending' AND next_at<=?) OR (state='sending' AND lease_until<=?)) ORDER BY next_at,device_id,event_id LIMIT 10").bind(now,now).all();
+  let accepted=0,retried=0,discarded=0;
+  for(const candidate of candidates.results){
+   const t=clock(),lease=randomId(),args=[candidate.device_id,candidate.event_id],claim=await db.prepare("UPDATE push_deliveries SET state='sending',attempts=attempts+1,lease=?,lease_until=? WHERE device_id=? AND event_id=? AND attempts<5 AND ((state='pending' AND next_at<=?) OR (state='sending' AND lease_until<=?)) RETURNING attempts").bind(lease,t+60,...args,t,t).first();
+   if(!claim)continue;
+   const row=await db.prepare("SELECT d.sealed_subscription,d.endpoint_hash,d.recipient_id,e.created_at"+deliveryJoin+" WHERE q.device_id=? AND q.event_id=? AND q.lease=? AND "+eligible).bind(...args,lease,t,t-86400).first();
+   let state='discarded',next=t,revoked=false;
+   if(row){
+    try{
+     const sub=await vault.open(row.sealed_subscription,'push:'+row.endpoint_hash+':'+row.recipient_id);
+     const tag=(await digest(candidate.event_id+':'+candidate.device_id)).slice(0,32);
+     const result=await transport.send(sub,tag,t,Math.min(3600,86400-(t-row.created_at)));
+     if(result.status>=200&&result.status<300)state='accepted';
+     else if(result.status===404||result.status===410)revoked=true;
+     else if((result.status===429||result.status===408||result.status>=500)&&claim.attempts<5){state='pending';next=t+retryDelay(claim.attempts,result.retryAfter,t);}
+    }catch{if(claim.attempts<5){state='pending';next=t+retryDelay(claim.attempts,null,t);}}
+   }
+   const statements=[db.prepare("UPDATE push_deliveries SET state=?,next_at=?,lease=NULL,lease_until=NULL WHERE device_id=? AND event_id=? AND lease=?").bind(state,next,...args,lease)];
+   if(revoked&&row)statements.push(db.prepare("UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE id=? AND sealed_subscription=? AND revoked_at IS NULL").bind(t,candidate.device_id,row.sealed_subscription));
+   await db.batch(statements);
+   if(state==='accepted')accepted++;else if(state==='pending')retried++;else discarded++;
+  }
+  return {accepted,retried,discarded};
+ };
+}
