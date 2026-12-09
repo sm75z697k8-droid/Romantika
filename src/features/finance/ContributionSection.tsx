@@ -34,9 +34,9 @@ export function ContributionSection({view,locale,hidden,refresh,name,partnerName
    <div className="contribution-person"><div className="contribution-identity"><span className={'contribution-avatar '+(!connected?'contribution-neutral':role==='owner'?'contribution-purple':'contribution-maroon')}>{connected&&partnerName?initial(partnerName):<UserRound size={17} aria-hidden="true"/>}</span><span>{connected&&partnerName?.trim()?partnerName:c.partner}</span></div><strong className="contribution-value">{amount(totals?.partnerSen)}</strong><small>{totals&&!connected?c.notConnected:c.net}</small></div>
   </div>
   <div className="contribution-totals"><div><span>{c.combined}</span><strong>{amount(totals?.combinedSen)}</strong></div><div><span>{c.unallocated}</span><strong>{amount(totals?.unallocatedSen)}</strong></div></div>
-  <p className="contribution-status" role="status">{hidden?c.hidden:!totals?c.unavailable:!ready?c.stale:totals.combinedSen===0&&totals.unallocatedSen===0?c.zero:c.note}</p>
+  <p className="contribution-status" role="status">{hidden?c.hidden:!totals?c.unavailable:!ready?c.stale:pending?c.pending:totals.combinedSen===0&&totals.unallocatedSen===0?c.zero:c.note}</p>
   <div className="contribution-actions">
-   {<button type="button" className="finance-primary" disabled={hidden||!ready} onClick={e=>launch('record',e.currentTarget)}><Plus size={18} aria-hidden="true"/>{!hidden&&pending?c.pending:c.record}</button>}
+   <button type="button" className="finance-primary" disabled={hidden||!ready} onClick={e=>launch('record',e.currentTarget)}><Plus size={18} aria-hidden="true"/>{c.record}</button>
    <button type="button" className="finance-secondary" disabled={hidden||!ready} onClick={e=>launch('history',e.currentTarget)}><History size={17} aria-hidden="true"/>{c.history}</button>
   </div>
   {!hidden&&totals&&<ContributionEditor locale={locale} mode={mode} open={open} ready={ready} refresh={refresh} onClose={()=>setOpen(false)} trigger={trigger}/>}
