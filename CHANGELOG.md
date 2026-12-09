@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2.3 — Typography polish
+- Use normal sentence-case UI typography for savings target status and amounts, with muted supporting text and no extra tracking.
+
+
 ## 0.10.2.2 — Quietly Refined
 - Consolidate the savings target into one compact row with a native editor sheet and discard/clear confirmations.
 - Simplify activity layout and hide redundant default account labels in single-account activity. Keep management and archive access with interruptible opening/closing motion and reduced-motion support.
