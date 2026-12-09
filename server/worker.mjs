@@ -16,6 +16,7 @@ import {createInvitationHandler,createInvitationStore} from './invitation/handle
 
 import {createSummaryHandler,createSummaryStore} from './finance/summary.mjs';
 import {createSetupHandler,createSetupStore} from './finance/setup.mjs';
+import {createContributionHandler,createContributionStore} from './finance/contributions.mjs';
 import {createManagementHandler,createManagementStore} from './finance/management.mjs';
 
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
@@ -58,6 +59,7 @@ export function createWorker({resolveServices=services}={}){
         if(!svc)return json({error:'unavailable'},503);
         if(path.startsWith('/api/activation/'))return createActivationHandler({enabled:env.ACTIVATION_ENABLED==='true',origin:env.APP_ORIGIN,store:createActivationStore(env.AUTH_DB),rateStore:svc.store,vault:svc.vault,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path.startsWith('/api/recovery/'))return createRecoveryHandler({enabled:env.RECOVERY_ENABLED==='true',origin:env.APP_ORIGIN,store:svc.store,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
+        if(path==='/api/finance/contributions')return createContributionHandler({enabled:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createContributionStore(env.AUTH_DB)})(request);
         if(path==='/api/finance/manage')return createManagementHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createManagementStore(env.AUTH_DB)})(request);
         if(path==='/api/finance/setup')return createSetupHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSetupStore(env.AUTH_DB)})(request);
         if(path==='/api/finance/summary')return createSummaryHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSummaryStore(env.AUTH_DB)})(request);
