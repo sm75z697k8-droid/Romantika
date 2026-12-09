@@ -26,7 +26,7 @@ export function ContributionSection({view,locale,hidden,refresh,name,partnerName
  const initial=(v:string)=>Array.from(v.trim())[0]?.toLocaleUpperCase(locale)||'';
  const pending=!!session.current.pending;
  function launch(next:ContributionMode,e:HTMLElement){if(hidden||!ready)return;trigger.current=e;setMode(next);setOpen(true);}
- return <section className="home-contributions" aria-labelledby="home-contribution-title">
+ return <section className={"home-contributions"+(totals?" content-reveal content-reveal-secondary":"")} aria-labelledby="home-contribution-title">
   <header className="contribution-heading"><div><h2 id="home-contribution-title">{c.title} <HeartHandshake size={18} aria-hidden="true"/></h2><p>{c.subtitle}</p></div><button type="button" className="contribution-info" aria-label={c.info} aria-expanded={info} aria-controls="contribution-explanation" onClick={()=>setInfo(v=>!v)}><Info size={19} aria-hidden="true"/></button></header>
   {info&&<p id="contribution-explanation" className="contribution-explanation">{c.explain}</p>}
   <div className="contribution-pair">
