@@ -1,0 +1,51 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {SavingsPage} from '../../../src/features/finance/SavingsPage';
+import {ContributionSession} from '../../../src/features/finance/ContributionSession';
+const key=n=>n.toString(16).padStart(64,'0'),accountId=key(1),archivedId=key(2),now=2000000000;
+let configured=false,request=null,createdLabel='Wedding Savings',target=null;
+const totals={youSen:0,partnerSen:0,combinedSen:0,unallocatedSen:0,partnerState:'connected'};
+const summary=()=>({currency:'MYR',balanceSen:configured?0:null,targetSen:target,revision:target?1:0,state:configured?(target?'zero':'no_target'):'unconfigured',progressTenths:configured&&target?'0':null,fillTenths:configured&&target?0:null,remainingSen:configured&&target?target:null,surplusSen:configured&&target?0:null,verifiedAt:now,contributions:totals});
+const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
+window.fetch=async(url,opts)=>{
+ if(url==='/api/finance/summary')return response({summary:summary()});
+ if(url==='/api/finance/manage')return response({accounts:configured?[{id:accountId,label:createdLabel,archived:0,revision:0,balanceSen:0,openingOnly:1,createdAt:now},{id:archivedId,label:'Synthetic archived',archived:1,revision:1,balanceSen:0,openingOnly:1,createdAt:now}]:[],changes:[],openings:[],contributions:[]});
+ if(url==='/api/finance/contributions')return response({accounts:configured?[{id:accountId,label:createdLabel,balanceSen:0}]:[],activity:[]});
+ if(url==='/api/finance/setup'&&opts?.method==='POST'){request=JSON.parse(opts.body);createdLabel=request.label;target=request.targetSen;configured=true;return response({created:true},201);}
+ throw Error('unexpected request '+url);
+};
+localStorage.setItem('romantika.finance.hidden','false');
+const host=document.getElementById('host'),result=document.getElementById('result');host.style.width='380px';
+createRoot(host).render(<ContributionSession><SavingsPage locale="en"/></ContributionSession>);
+const pause=()=>new Promise(r=>setTimeout(r,35));
+const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+async function wait(fn,msg){for(let i=0;i<100;i++){const v=fn();if(v)return v;await pause();}throw Error(msg);}
+const button=(name,root=document)=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===name&&!b.disabled&&b.getClientRects().length);
+async function click(name,root=document){(await wait(()=>button(name,root),'button '+name)).click();await pause();}
+async function fill(id,v){const input=await wait(()=>document.getElementById(id),id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,v);input.dispatchEvent(new Event('input',{bubbles:true}));await pause();}
+async function run(){
+ await click('Begin our savings plan');await fill('wizard-target','30000');await click('Continue');
+ check(document.getElementById('wizard-opening').value==='0','zero start missing');
+ const options=document.querySelector('.finance-setup-options');check(!options.open,'advanced options open by default');
+ options.querySelector('summary').click();await pause();await fill('wizard-label','  Custom ASB  ');await click('Review our plan');check(host.textContent.includes('Custom ASB'),'custom name not shown in review');
+ await click('Back');await fill('wizard-label','');await click('Review our plan');
+ check(host.textContent.includes('Wedding Savings'),'default name missing from review');
+ await click('Create our wedding fund');const dialog=await wait(()=>document.querySelector('dialog[open]'),'confirmation missing');
+ await click('Create our wedding fund',dialog);
+ await wait(()=>button('Record savings'),'Savings actions missing after setup');
+ check(request.label==='Wedding Savings'&&request.openingSen===0&&request.targetSen===3000000&&request.expectedRevision===0,'incorrect setup payload');
+ check(!host.textContent.includes('Synthetic archived'),'archived account not collapsed');
+ check(!host.querySelector('.finance-account-row'),'account row not collapsed');
+ await click('Manage target');check(document.querySelector('.finance-goal-editor').open,'target action did not open editor');
+ document.querySelector('.finance-goal-editor').open=false;await pause();
+ await click('Manage savings');check(host.querySelector('.finance-account-row'),'account management inaccessible');
+ await click('Archived accounts1');check(host.textContent.includes('Synthetic archived'),'archive inaccessible');
+ await click('Record savings');const edit=await wait(()=>document.querySelector('dialog[open] #contribution-amount'),'record editor missing');check(!document.querySelector('#contribution-account'),'sole account picker shown');check(edit.value==='','contribution amount not empty');
+ await click('Cancel',document.querySelector('dialog[open]'));
+ await wait(()=>!document.querySelector('dialog[open]'),'editor not closed');
+ const eye=await wait(()=>document.querySelector('[aria-label="Hide financial information"]'),'privacy control missing');eye.click();await pause();
+ check(!host.textContent.includes('30,000.00'),'target leaked');check(!host.textContent.includes('Synthetic archived'),'archive leaked');
+ check(!host.querySelector('.finance-account-row'),'private account DOM retained');
+ result.textContent='INTERACTION_PASS';
+}
+run().catch(e=>{result.textContent='FAIL: '+e.message;});
