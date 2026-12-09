@@ -1,0 +1,44 @@
+/* Built by Both of Us — native surface, equal prominence, no competitive chart. */
+.home-contributions{max-width:560px;min-width:0;display:grid;gap:12px;color:var(--text);padding:0 2px}
+.contribution-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.contribution-heading h2{font:600 1.05rem/1.4 var(--font-ui);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;color:var(--text)}
+.contribution-heading h2 svg{color:var(--accent);flex:none}
+.contribution-heading p,.contribution-explanation{margin:3px 0 0;color:var(--text-muted);font-size:.75rem;line-height:1.5}
+.contribution-info{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;background:transparent;border:0;border-radius:50%;color:var(--accent);cursor:pointer}
+.contribution-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.contribution-person{min-width:0;display:grid;gap:6px}
+.contribution-person+.contribution-person{border-left:1px solid var(--border);padding-left:12px}
+.contribution-identity{display:flex;align-items:center;gap:8px;min-width:0;min-height:36px;font-size:.8125rem;font-weight:600}
+.contribution-identity>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contribution-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:0 0 34px;color:#F8F3F7;font-size:.9rem}
+.contribution-maroon{background:#650000}.contribution-purple{background:#5B2A86}.contribution-neutral{background:var(--surface-soft);color:var(--text-muted)}
+.contribution-value{display:flex;align-items:center;min-width:0;block-size:2.8em;overflow-wrap:anywhere;font:600 clamp(.85rem,4.2vw,1.12rem)/1.25 var(--font-ui);font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.contribution-person small{color:var(--text-muted);font-size:.72rem;line-height:1.4;block-size:2.8em;overflow-wrap:anywhere}
+.contribution-totals{border-top:1px solid var(--border);padding-top:10px;display:grid;gap:5px}
+.contribution-totals>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;min-height:2.7em;font-size:.78rem;line-height:1.35}
+.contribution-totals span{color:var(--text-muted);overflow-wrap:anywhere}
+.contribution-totals strong{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.contribution-status{margin:0;color:var(--text-muted);font-size:.75rem;line-height:1.4;block-size:2.8em;display:flex;align-items:center}
+.contribution-actions{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.contribution-actions>*{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;padding:8px;font-size:.78rem;text-align:center;text-decoration:none;line-height:1.3}
+.contribution-actions svg{flex:none}
+.contribution-actions button:disabled,.contribution-editor button:disabled{opacity:.55;cursor:default}
+.home-contributions :focus-visible,.contribution-editor :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.contribution-editor{display:grid;gap:12px;min-width:0}
+.contribution-editor p,.contribution-editor small{margin:0;font-size:.8rem;color:var(--text-muted);line-height:1.5;overflow-wrap:anywhere}
+.contribution-editor p svg{vertical-align:middle;color:var(--accent)}
+.contribution-form{display:grid;gap:10px}
+.contribution-form label{font-size:.8rem;font-weight:600;color:var(--text)}
+.contribution-form input,.contribution-form select{box-sizing:border-box;width:100%;min-width:0;min-height:48px;border:1px solid var(--control-border);border-radius:12px;padding:12px;background:var(--bg);color:var(--text);font:inherit;font-size:1rem;scroll-margin-block:24px}
+.contribution-editor .finance-primary,.contribution-editor .finance-secondary{width:100%;min-height:44px}
+.contribution-review,.contribution-receipt{display:grid;gap:8px;padding:14px;border:1px solid var(--border);background:var(--surface-soft);border-radius:16px;min-width:0}
+.contribution-receipt{text-align:center;justify-items:center}
+.contribution-receipt>svg{color:var(--accent)}
+.contribution-review .finance-currency,.contribution-receipt .finance-currency{color:var(--text-muted)}
+.contribution-history{display:grid;gap:0;min-width:0}
+.contribution-history-row{display:grid;gap:6px;border-bottom:1px solid var(--border);padding:12px 0}
+.contribution-history-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr);gap:8px;align-items:start;font-size:.8rem}
+.contribution-history-top>span:first-child{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.contribution-delta{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.contribution-reverse{min-height:44px;border:0;background:transparent;color:var(--accent);text-align:left;display:flex;align-items:center;gap:8px;font:600 .8rem/1.3 var(--font-ui);cursor:pointer}
+@media(max-width:340px){.contribution-pair{gap:8px}.contribution-person+.contribution-person{padding-left:8px}.contribution-identity{gap:5px}.contribution-avatar{width:30px;height:30px;flex-basis:30px}.contribution-actions{grid-template-columns:1fr}.contribution-actions>*{min-height:44px}.contribution-totals>div{min-height:3.4em}}
