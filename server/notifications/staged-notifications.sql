@@ -32,3 +32,22 @@ CREATE VIEW notification_eligible_events AS
  JOIN finance_events o ON o.workspace_id=c.workspace_id AND o.id=c.event_id AND o.kind='contribution'
  JOIN finance_accounts a ON a.workspace_id=o.workspace_id AND a.id=o.destination_id AND a.purpose='wedding' AND a.visibility='shared'
  WHERE e.kind IN ('contribution','reversal') AND e.actor_id=c.contributor_id;
+
+-- Database defense in depth: the inbox cannot contain self-addressed, unallocated,
+-- cross-workspace or pre-opt-in events even if a future caller bypasses the projection.
+CREATE TRIGGER notification_inbox_guard BEFORE INSERT ON notification_inbox BEGIN
+ SELECT CASE WHEN NOT EXISTS(
+  SELECT 1 FROM notification_preferences p
+  JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=p.recipient_id AND m.joined_at=p.joined_at
+  JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1
+  JOIN notification_eligible_events e ON e.workspace_id=p.workspace_id AND e.event_id=NEW.event_id
+  JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at
+  JOIN auth_allowed_users su ON su.subject=sender.user_id AND su.enabled=1
+  WHERE p.workspace_id=NEW.workspace_id AND p.recipient_id=NEW.recipient_id AND p.joined_at=NEW.joined_at
+  AND e.sender_id<>p.recipient_id AND e.created_at>=p.joined_at
+  AND ((e.kind='contribution' AND p.contributions=1 AND e.event_seq>p.contribution_after) OR (e.kind='reversal' AND p.corrections=1 AND e.event_seq>p.correction_after))
+ ) OR NEW.read_at IS NOT NULL THEN RAISE(ABORT,'invalid notification recipient or event') END;
+END;
+CREATE TRIGGER notification_inbox_read_only BEFORE UPDATE ON notification_inbox BEGIN
+ SELECT CASE WHEN NEW.workspace_id<>OLD.workspace_id OR NEW.recipient_id<>OLD.recipient_id OR NEW.joined_at<>OLD.joined_at OR NEW.event_id<>OLD.event_id OR (OLD.read_at IS NOT NULL AND NEW.read_at IS NOT OLD.read_at) OR NEW.read_at IS NULL THEN RAISE(ABORT,'immutable notification identity or read state') END;
+END;
