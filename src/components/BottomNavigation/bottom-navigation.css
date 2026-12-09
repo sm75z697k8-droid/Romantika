@@ -2,9 +2,8 @@
 .bottom-nav {
   --dock-surface: #FCF9FB;
   --dock-glass: rgba(252,249,251,.86);
-  --dock-glass-muted: #695563;
   --dock-border: #EAE0E7;
-  --dock-muted: #806E7B;
+  --dock-muted: #695563;
   --dock-active: #650000;
   --dock-icon-active: #650000;
   --dock-indicator: linear-gradient(135deg,#6500001C,#4A0D3A16,#5B2A8623);
@@ -24,9 +23,8 @@
 :root[data-theme='dark'] .bottom-nav {
   --dock-surface: #2B1825;
   --dock-glass: rgba(43,24,37,.88);
-  --dock-glass-muted: #C0A7B5;
   --dock-border: #3F2938;
-  --dock-muted: #AB909F;
+  --dock-muted: #C0A7B5;
   --dock-active: #F8F3F7;
   --dock-icon-active: #D8C7E8;
   --dock-indicator: linear-gradient(135deg,#A4476A40,#7E427F38,#9861D14D);
@@ -37,10 +35,9 @@
 @media(prefers-color-scheme:dark) {
   :root:not([data-theme]) .bottom-nav {
     --dock-surface: #2B1825;
-  --dock-glass: rgba(43,24,37,.88);
-  --dock-glass-muted: #C0A7B5;
+    --dock-glass: rgba(43,24,37,.88);
     --dock-border: #3F2938;
-    --dock-muted: #AB909F;
+    --dock-muted: #C0A7B5;
     --dock-active: #F8F3F7;
     --dock-icon-active: #D8C7E8;
     --dock-indicator: linear-gradient(135deg,#A4476A40,#7E427F38,#9861D14D);
@@ -54,7 +51,6 @@
 @supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
   .bottom-nav {
     background: var(--dock-glass);
-    --dock-muted: var(--dock-glass-muted);
     -webkit-backdrop-filter: blur(12px) saturate(108%);
     backdrop-filter: blur(12px) saturate(108%);
   }
