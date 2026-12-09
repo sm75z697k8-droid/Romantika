@@ -73,7 +73,7 @@ export function createDeliveryRunner({db,vault,transport,reconcile,clock=()=>Mat
    if(!claim)continue;
    const row=await db.prepare("SELECT d.sealed_subscription,d.endpoint_hash,d.recipient_id,e.created_at"+deliveryJoin+" WHERE q.device_id=? AND q.event_id=? AND q.lease=? AND "+eligible).bind(...args,lease,t,t-86400).first();
    let state='discarded',next=t,revoked=false;
-   if(row){
+   if(row&&row.created_at<=t){
     try{
      const sub=await vault.open(row.sealed_subscription,'push:'+row.endpoint_hash+':'+row.recipient_id);
      const tag=(await digest(candidate.event_id+':'+candidate.device_id)).slice(0,32);
