@@ -1,4 +1,4 @@
--- STAGED: not applied to production. Self-attribution is explicit, never inferred
+-- 010: Additive contribution attribution. Self-attribution is explicit, never inferred
 -- from existing actor_id. The original ledger remains the sole balance authority.
 CREATE TABLE finance_contribution_attributions (
  event_id TEXT PRIMARY KEY NOT NULL,

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2 — Built by Both of Us
+- Introduce self-attributed recorded contributions and audited full reversals, exact shared financial snapshots, compact Home contribution totals, bilingual review and receipt sheets, and signed Savings history.
+- Add immutable attribution migration 010; opening balances and pre-existing records are not backfilled. Preserve existing financial privacy and ledger constraints.
+- Activation requires isolated recovery rehearsal, passing release checks and a production recovery checkpoint. No bank synchronization; current history is bounded to 100 contribution events. Uncertain requests retain their key in memory only.
+
+
 ## 0.10.1.7 — Room to Grow
 - Compact Home and Savings balance cards through tighter padding, row spacing and reserved privacy slots. Preserve all information, 44px controls, financial privacy and the existing ledger.
 
