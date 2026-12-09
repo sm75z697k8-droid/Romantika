@@ -37,6 +37,7 @@
     height: calc(100px + env(safe-area-inset-bottom, 0px));
     z-index: 14; /* below the dock (15), above scrolling content */
     pointer-events: none;
+    background: linear-gradient(to bottom, transparent, var(--bg));
     background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--bg) 30%, transparent) 48%, var(--bg) 100%);
   }
   /* Keep the fade even on browsers without backdrop-filter or gradient masks.
