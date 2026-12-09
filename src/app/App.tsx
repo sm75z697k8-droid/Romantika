@@ -126,7 +126,7 @@ export function App(){
     try{
       const r=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
       if(!r.ok)throw Error();
-      void clearLocalPush();
+      await Promise.race([clearLocalPush(),new Promise<void>(resolve=>window.setTimeout(resolve,750))]);
       try{window.localStorage.removeItem('romantika.finance.hidden');}catch{/* privacy defaults hidden */}
       setGate('checking');window.location.replace('/login'+(/^[0-9a-f]{64}$/.test(switchToken)?'#invite='+switchToken:''));
     }catch{
