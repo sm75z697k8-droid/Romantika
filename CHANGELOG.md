@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2.7 — Silken Loading
+- Replace initial Home and Savings financial loading indicators with theme-aware, layout-shaped skeletons and a soft left-to-right shimmer. Include contribution history and editor reads. Ready content retains the existing reveal animation; refreshes keep verified data visible.
+- Skeletons are decorative, inaccessible as controls, contain no financial values and respect Reduce Motion. Preserve errors, empty states, action confirmation and privacy.
+
+
 ## 0.10.2.6 — Soft Arrival
 - Gently reveal verified Home and Savings content when it first becomes available, with a short opacity and vertical motion transition. Keep already loaded data stable during refreshes and privacy toggles; respect Reduce Motion. No loading delays or retained sensitive exit content.
 
