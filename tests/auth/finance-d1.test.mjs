@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {getPlatformProxy} from 'wrangler';
 import {fileURLToPath} from 'node:url';
 import {readFileSync,readdirSync} from 'node:fs';
+import {createContributionStore} from '../../server/finance/contributions.mjs';
 import {createSetupStore} from '../../server/finance/setup.mjs';
 import {createSummaryStore} from '../../server/finance/summary.mjs';
 test('isolated local D1 runtime: migration, atomic setup, concurrent partners and rollback',async()=>{
@@ -12,6 +13,7 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   // D1 exec splits on newlines; preserve full trigger statements via prepared batches.
   const dir=new URL('../../server/migrations/',import.meta.url);
   const sql=readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(x=>readFileSync(new URL(x,dir),'utf8'));
+  sql.push(readFileSync(new URL('../../server/finance/staged-contributions.sql',import.meta.url),'utf8'));
   for(const source of sql){
    const statements=[];let buf='',trigger=false;
    for(const line of source.split('\n')){
@@ -42,7 +44,25 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   const a=await summary.read('owner','owner-hash',now),b=await summary.read('partner','partner-hash',now);
   assert.deepEqual(a,b);assert.equal(a.balanceSen,5000);assert.equal(a.targetSen,30000);
   assert.equal(await summary.read('partner','owner-hash',now),null);
+  const contributions=createContributionStore(db),accountId=(await db.prepare('SELECT id FROM finance_accounts').first()).id;
+  const key=n=>n.toString(16).padStart(64,'0'),entry={action:'record',accountId,requestKey:key(900),amountSen:1000};
+  await db.prepare("CREATE TRIGGER synthetic_attribution_failure BEFORE INSERT ON finance_contribution_attributions BEGIN SELECT RAISE(ABORT,'test rollback'); END;").run();
+  await assert.rejects(contributions.change('owner','owner-hash',entry,now));
+  assert.equal((await summary.read('owner','owner-hash',now)).balanceSen,5000);
+  assert.equal((await db.prepare('SELECT count(*) n FROM finance_contribution_attributions').first()).n,0);
+  await db.prepare('DROP TRIGGER synthetic_attribution_failure').run();
+  const repeats=await Promise.all([contributions.change('owner','owner-hash',entry,now),contributions.change('owner','owner-hash',entry,now)]);
+  assert.deepEqual(repeats.map(x=>x.status).sort(),['created','replayed']);
+  assert.equal(repeats[0].receipt.eventId,repeats[1].receipt.eventId);
+  assert.equal((await contributions.change('partner','partner-hash',{...entry,amountSen:2000},now)).status,'created');
+  const undo={action:'reverse',eventId:repeats[0].receipt.eventId,requestKey:key(901)};
+  assert.equal((await contributions.change('partner','partner-hash',undo,now)).status,'conflict');
+  const reversed=await Promise.all([contributions.change('owner','owner-hash',undo,now),contributions.change('owner','owner-hash',{...undo,requestKey:key(902)},now)]);
+  assert.deepEqual(reversed.map(x=>x.status).sort(),['conflict','created']);
+  assert.equal((await summary.read('owner','owner-hash',now)).balanceSen,7000);
+  assert.equal((await summary.read('partner','partner-hash',now)).balanceSen,7000);
   await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
+  assert.equal((await contributions.change('partner','partner-hash',{...entry,requestKey:key(903)},now)).status,'denied');
   assert.equal(await summary.read('partner','partner-hash',now),null);
  }finally{await mf.dispose();}
 });
