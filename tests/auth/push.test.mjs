@@ -49,6 +49,8 @@ test('Web Push payload decrypts independently; VAPID signature and audience veri
  assert.equal(validateSubscription({...sub,keys:{...sub.keys,auth:'abc'}}),null);
  const vapid=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),jwk=await crypto.subtle.exportKey('jwk',vapid.privateKey);
  const tag='a'.repeat(32);let sent;
+ assert.ok((await createPushTransport({privateJwk:jwk,contact:'https://example.test/'})).publicKey);
+ await assert.rejects(createPushTransport({privateJwk:jwk,contact:'http://example.test/'}));
  const transport=await createPushTransport({privateJwk:jwk,contact:'mailto:synthetic@example.test',fetcher:async(url,opts)=>{sent={url,opts};return new Response(null,{status:201});}});
  assert.equal((await transport.send(sub,tag,now)).status,201);
  assert.equal(sent.url,sub.endpoint);assert.equal(sent.opts.redirect,'error');assert.equal(sent.opts.headers.Topic,tag);assert.equal(sent.opts.headers['Content-Encoding'],'aes128gcm');
