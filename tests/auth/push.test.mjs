@@ -1,0 +1,161 @@
+import test from 'node:test';
+import {createDecipheriv,hkdfSync,createPublicKey,verify} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
+import {createVault} from '../../server/auth/session.mjs';
+import {createDeviceStore,createDeviceHandler,createDeliveryRunner} from '../../server/notifications/devices.mjs';
+import {validateSubscription,encryptPush,createPushTransport,b64,unb64} from '../../server/notifications/web-push.mjs';
+import {brandPng} from '../../tools/pwa/brand-png.mjs';
+import {readFileSync} from 'node:fs';
+import {createNotificationStore,createNotificationHandler,validatePreferences,validateReadAction} from '../../server/notifications/handler.mjs';
+import {createWorker} from '../../server/worker.mjs';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {createRehearsalDatabase,snapshot,sealSnapshot,restoreSnapshot} from '../../tools/data-assurance/rehearsal.mjs';
+import {createSetupStore,createSetupHandler,validateSetup} from '../../server/finance/setup.mjs';
+import {createSummaryStore,summarize,summarizeContributions} from '../../server/finance/summary.mjs';
+import {digest,COOKIE_NAME} from '../../server/auth/session.mjs';
+import {parseAmount,formatSen,formatProgress,isSummary,isContributionSummary,initialPrivacy,canKeepSummary} from '../../src/features/finance/finance-state.mjs';
+import {createManagementStore,createManagementHandler} from '../../server/finance/management.mjs';
+import {createContributionStore,createContributionHandler,validateContribution} from '../../server/finance/contributions.mjs';
+const now=2000000000,origin='https://example.test',key=n=>n.toString(16).padStart(64,'0');
+const adapter=db=>({prepare(q){return {bind(...args){return {q,args,async first(){return db.prepare(q).get(...args)??null;},async all(){return {results:db.prepare(q).all(...args)};}};}};},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=stmts.map(({q,args})=>{const s=db.prepare(q);return {results:s.all(...args)};});db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}});
+async function fixture(connected=true){
+ const db=createRehearsalDatabase({finance:true,contributions:true});
+ db.exec(readFileSync(new URL('../../server/notifications/staged-notifications.sql',import.meta.url),'utf8'));
+ db.exec(readFileSync(new URL('../../server/notifications/staged-push.sql',import.meta.url),'utf8'));
+ db.exec("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1),('outsider',1); INSERT INTO profiles VALUES('owner','Synthetic Owner','en',1,100,101),('partner','Synthetic Partner','ms',1,100,101),('outsider','Synthetic Outsider','en',1,100,101); INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103); INSERT INTO workspace_invitations VALUES('space','invite','invite-hash','partner@example.test',104,86504,NULL,NULL,NULL); ");
+ if(connected)db.exec("UPDATE workspace_invitations SET accepted_at=105,accepted_by='partner';");
+ const ids={owner:key(100),partner:key(101),outsider:key(102)},hashes={};
+ for(const [subject,id] of Object.entries(ids)){hashes[subject]=await digest(id);db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(hashes[subject],subject,'synthetic-only',now-1,now+100,now+100);}
+ const store=createSetupStore(adapter(db)),summary=createSummaryStore(adapter(db));
+ return {db,ids,hashes,store,summary};
+}
+
+
+
+const prefs=(expectedRevision=0,overrides={})=>({expectedRevision,contributions:true,corrections:true,showAmounts:false,badge:true,...overrides});
+async function setup(f){
+ await f.store.create('owner',f.hashes.owner,{label:'Synthetic',openingSen:167000,targetSen:300000,expectedRevision:0},now);
+ return f.db.prepare('SELECT id FROM finance_accounts').get().id;
+}
+const entry=(accountId,n,amountSen=83500)=>({action:'record',accountId,requestKey:key(n),amountSen});
+
+async function subscription(id='synthetic'){
+ const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+ const sub={endpoint:'https://web.push.apple.com/'+id,expirationTime:null,keys:{p256dh:b64(await crypto.subtle.exportKey('raw',pair.publicKey)),auth:b64(randomBytes(16))}};
+ return {pair,sub};
+}
+test('Web Push payload decrypts independently; VAPID signature and audience verified; no redirects or unsafe endpoints',async()=>{
+ const {pair,sub}=await subscription();
+ for(const endpoint of ['http://web.push.apple.com/a','https://web.push.apple.com.evil.test/a','https://web.push.apple.com@127.0.0.1/a','https://web.push.apple.com:8443/a','https://127.0.0.1/a','https://web.push.apple.com/a?x=1'])assert.equal(validateSubscription({...sub,endpoint}),null);
+ assert.equal(validateSubscription({...sub,keys:{...sub.keys,auth:'abc'}}),null);
+ const vapid=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),jwk=await crypto.subtle.exportKey('jwk',vapid.privateKey);
+ const tag='a'.repeat(32);let sent;
+ const transport=await createPushTransport({privateJwk:jwk,contact:'mailto:synthetic@example.test',fetcher:async(url,opts)=>{sent={url,opts};return new Response(null,{status:201});}});
+ assert.equal((await transport.send(sub,tag,now)).status,201);
+ assert.equal(sent.url,sub.endpoint);assert.equal(sent.opts.redirect,'error');assert.equal(sent.opts.headers.Topic,tag);assert.equal(sent.opts.headers['Content-Encoding'],'aes128gcm');
+ const [jwt,publicKey]=sent.opts.headers.Authorization.slice('vapid t='.length).split(', k=');
+ assert.equal(publicKey,transport.publicKey);const [header,payload,sig]=jwt.split('.');
+ assert.equal(JSON.parse(Buffer.from(payload,'base64url')).aud,'https://web.push.apple.com');
+ assert.equal(JSON.parse(Buffer.from(payload,'base64url')).exp,now+3600);
+ assert.ok(verify('sha256',Buffer.from(header+'.'+payload),{key:createPublicKey({key:await crypto.subtle.exportKey('jwk',vapid.publicKey),format:'jwk'}),dsaEncoding:'ieee-p1363'},Buffer.from(sig,'base64url')));
+ const body=Buffer.from(sent.opts.body),salt=body.subarray(0,16),rs=body.readUInt32BE(16),size=body[20],sender=body.subarray(21,21+size),encrypted=body.subarray(21+size);
+ assert.equal(rs,4096);assert.equal(size,65);
+ const peer=await crypto.subtle.importKey('raw',sender,{name:'ECDH',namedCurve:'P-256'},false,[]);
+ const secret=Buffer.from(await crypto.subtle.deriveBits({name:'ECDH',public:peer},pair.privateKey,256));
+ const kdf=(ikm,salt,info,n)=>Buffer.from(hkdfSync('sha256',ikm,salt,info,n));
+ const ikm=kdf(secret,unb64(sub.keys.auth),Buffer.concat([Buffer.from('WebPush: info\0'),Buffer.from(unb64(sub.keys.p256dh)),sender]),32);
+ const cek=kdf(ikm,salt,Buffer.from('Content-Encoding: aes128gcm\0'),16),nonce=kdf(ikm,salt,Buffer.from('Content-Encoding: nonce\0'),12);
+ const decipher=createDecipheriv('aes-128-gcm',cek,nonce);decipher.setAuthTag(encrypted.subarray(-16));
+ const plain=Buffer.concat([decipher.update(encrypted.subarray(0,-16)),decipher.final()]);assert.equal(plain.at(-1),2);
+ assert.deepEqual(JSON.parse(plain.subarray(0,-1)),{v:1,tag});
+ await assert.rejects(transport.send({...sub,endpoint:'https://example.test/steal'},tag,now));assert.ok(!JSON.stringify(sent.opts.headers).includes('835'));
+});
+test('device ownership, private encrypted subscriptions, opt-in, bounded retry and revocation',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),devices=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
+ const {sub}=await subscription(),other=(await subscription('other')).sub;
+ const old=await c.change('owner',h.owner,entry(a,4000,100),now);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const d=await devices.register('partner',h.partner,sub,now);assert.equal(d.status,'saved');
+ assert.equal((await devices.register('owner',h.owner,sub,now)).status,'conflict');
+ assert.equal((await devices.register('outsider',h.outsider,other,now)).status,'denied');
+ assert.equal((await devices.read('partner',h.partner,now)).length,1);
+ assert.deepEqual(await devices.read('owner',h.owner,now),[]);
+ assert.equal((await devices.revoke('owner',h.owner,d.device.id,now)).status,'missing');
+ const stored=f.db.prepare('SELECT * FROM push_devices').get();assert.ok(!stored.sealed_subscription.includes(sub.endpoint));assert.ok(!JSON.stringify(await devices.read('partner',h.partner,now)).includes(sub.endpoint));
+ const first=await c.change('owner',h.owner,entry(a,4001,1000),now);
+ let t=now,calls=[],statuses=[429,201];
+ const run=createDeliveryRunner({db,vault,transport:{async send(s,tag,at,ttl){calls.push({s,tag,at,ttl});return {status:statuses.shift()??201,retryAfter:'120'};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ assert.deepEqual(await run(),{accepted:0,retried:1,discarded:0});assert.equal(calls.length,1);
+ assert.equal(f.db.prepare('SELECT state FROM push_deliveries').get().state,'pending');
+ t+=119;await run();assert.equal(calls.length,1);t++;await Promise.all([run(),run()]);assert.equal(calls.length,2);
+ assert.equal(calls[0].tag,calls[1].tag);assert.equal(calls[0].s.endpoint,sub.endpoint);
+ assert.equal(f.db.prepare('SELECT state FROM push_deliveries').get().state,'accepted');await run();assert.equal(calls.length,2);
+ // New enrollment has a ledger watermark; it cannot deliver the existing alert.
+ const second=await devices.register('partner',h.partner,other,now);assert.equal(second.status,'saved');
+ const fresh=await c.change('owner',h.owner,entry(a,4002,2000),now);
+ await devices.revoke('partner',h.partner,d.device.id,now);
+ statuses=[410];await run();assert.equal(calls.length,3);assert.equal(calls[2].s.endpoint,other.endpoint);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM push_devices WHERE sealed_subscription IS NOT NULL').get().n,0);
+ assert.equal((await devices.read('partner',h.partner,now)).length,0);
+ assert.equal((await f.summary.read('owner',h.owner,now)).balanceSen,170100);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM notification_inbox').get().n,2);
+ assert.equal(f.db.prepare('PRAGMA foreign_key_check').all().length,0);
+ }finally{f.db.close();}
+});
+test('session revocation, category opt-out and expiry stop queued delivery; disabled HTTP route rejects writes',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vault=await createVault('cd'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ const options={origin,store:d,publicKey:'synthetic',sessions:{authenticate:async id=>id===f.ids.partner?{subject:'partner'}:null},now:()=>now};
+ const req=(method='GET',body=null,headers={})=>new Request(origin+'/api/notifications/devices',{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids.partner,...headers},...(method==='GET'?{}:{body:JSON.stringify(body)})});
+ assert.equal((await createDeviceHandler(options)(req())).status,503);
+ const handler=createDeviceHandler({...options,enabled:true});assert.equal((await handler(req('POST',sub,{origin:'https://other.test'}))).status,403);
+ assert.equal((await handler(req('POST',{...sub,recipientId:'owner'}))).status,400);
+ const read=await handler(req());assert.equal(read.status,200);assert.match(read.headers.get('cache-control'),/no-store/);assert.ok(!(await read.text()).includes(sub.endpoint));
+ await c.change('owner',h.owner,entry(a,4100,500),now);
+ let calls=0,t=now;
+ const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ await run();assert.equal(calls,1);
+ await n.updatePreferences('partner',h.partner,prefs(1,{contributions:false}),now);
+ t+=60;await run();assert.equal(calls,1);assert.equal(f.db.prepare('SELECT state FROM push_deliveries').get().state,'discarded');
+ await n.updatePreferences('partner',h.partner,prefs(2),now);
+ await c.change('owner',h.owner,entry(a,4101,500),now);
+ f.db.exec("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'");
+ await run();assert.equal(calls,1);assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal(await d.read('partner',h.partner,now),null);
+ }finally{f.db.close();}
+});
+test('PWA worker contains no fetch/cache handler and notification navigation is fixed same-origin',async()=>{
+ const source=readFileSync(new URL('../../public/sw.js',import.meta.url),'utf8'),listeners={},shown=[],opened=[];
+ const self={location:{origin},addEventListener:(name,fn)=>listeners[name]=fn,registration:{showNotification:async(...v)=>shown.push(v)},clients:{matchAll:async()=>[],openWindow:async url=>opened.push(url)}};
+ runInNewContext(source,{self,URL});
+ assert.deepEqual(Object.keys(listeners).sort(),['notificationclick','push']);
+ let pending;const tag='b'.repeat(32);listeners.push({data:{json:()=>({v:1,tag})},waitUntil:p=>pending=p});await pending;
+ assert.equal(shown[0][0],'Romantika');assert.equal(shown[0][1].tag,tag);assert.equal(shown[0][1].body,'You have a new update in Romantika.');
+ listeners.push({data:{json:()=>({v:1,tag,url:'https://evil.test'})},waitUntil:()=>{throw Error('invalid payload');}});assert.equal(shown.length,1);
+ listeners.notificationclick({notification:{close(){},data:{url:'https://evil.test'}},waitUntil:p=>pending=p});await pending;assert.deepEqual(opened,[origin+'/app#home']);
+ const manifest=JSON.parse(readFileSync(new URL('../../public/manifest.webmanifest',import.meta.url),'utf8'));assert.equal(manifest.start_url,'/app');assert.equal(manifest.display,'standalone');
+ const png=brandPng(192);assert.equal(png.readUInt32BE(16),192);assert.equal(png.readUInt32BE(20),192);
+});
+
+test('delivery expires old events, stops after five attempts and clears expired device credentials',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vault=await createVault('ef'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ const event=await c.change('owner',h.owner,entry(a,4200,500),now);
+ let t=now,calls=0;
+ const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ for(let i=0;i<5;i++){await run();t+=60*2**i;}
+ assert.equal(calls,5);let row=f.db.prepare('SELECT state,attempts FROM push_deliveries WHERE event_id=?').get(event.receipt.eventId);assert.equal(row.state,'discarded');assert.equal(row.attempts,5);
+ await run();assert.equal(calls,5);
+ const older=await c.change('owner',h.owner,entry(a,4201,700),now);await n.capture(older.receipt.eventId);
+ t=now+86400;await run();assert.equal(calls,5);
+ t=now+30*86400;await run();assert.equal(calls,5);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await f.summary.read('owner',h.owner,now)).balanceSen,168200);
+ }finally{f.db.close();}
+});

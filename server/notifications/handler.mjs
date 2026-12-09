@@ -30,6 +30,9 @@ export function createNotificationStore(db){
    if(!token(eventId))throw Error('invalid event');
    await db.batch([db.prepare(captureBase+" WHERE "+eligible+" AND e.event_id=? ON CONFLICT(workspace_id,recipient_id,joined_at,event_id) DO NOTHING").bind(eventId)]);
   },
+  async reconcileRecent(now){
+   await db.batch([db.prepare(captureBase+" WHERE "+eligible+" AND e.created_at>? AND e.created_at<=? ON CONFLICT(workspace_id,recipient_id,joined_at,event_id) DO NOTHING").bind(now-86400,now)]);
+  },
   async read(subject,hash,now){
    const args=[subject,hash,now,now];
    // Reconcile missing inbox records from the immutable ledger, including
