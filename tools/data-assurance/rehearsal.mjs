@@ -2,9 +2,9 @@
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
-const VERSION='romantika-durable-v1',FINANCE_VERSION='romantika-durable-v2',MANAGEMENT_VERSION='romantika-durable-v3',CONTRIBUTION_VERSION='romantika-durable-v4',LIMIT=1024*1024;
+const VERSION='romantika-durable-v1',FINANCE_VERSION='romantika-durable-v2',MANAGEMENT_VERSION='romantika-durable-v3',CONTRIBUTION_VERSION='romantika-durable-v4',NOTIFICATION_VERSION='romantika-durable-v5',LIMIT=1024*1024;
 const DIR=new URL('../../server/migrations/',import.meta.url);
-const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql','008_finance.sql','009_finance_management.sql','010_finance_contributions.sql'];
+const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql','008_finance.sql','009_finance_management.sql','010_finance_contributions.sql','011_notifications.sql','012_push.sql'];
 const COLUMNS={
  auth_allowed_users:['subject','enabled'],
  profiles:['user_id','display_name','locale','onboarding_step','created_at','updated_at'],
@@ -20,13 +20,15 @@ const COLUMNS={
 const FINANCE_COLUMNS={finance_accounts:['id','workspace_id','created_by','label','purpose','visibility','created_at'],finance_events:['event_seq','id','workspace_id','actor_id','request_key','kind','amount_sen','source_id','destination_id','related_id','created_at'],finance_goals:['workspace_id','revision','actor_id','target_sen','created_at']};
 const MANAGEMENT_COLUMNS={finance_account_changes:['change_seq','request_key','workspace_id','account_id','actor_id','revision','action','label','archived','before_sen','after_sen','keep_target','goal_revision','event_watermark','reverse_id','opening_id','created_at']};
 const CONTRIBUTION_COLUMNS={finance_contribution_attributions:['event_id','workspace_id','contributor_id']};
+const NOTIFICATION_COLUMNS={notification_preferences:['workspace_id','recipient_id','joined_at','revision','contributions','corrections','show_amounts','badge','contribution_after','correction_after'],notification_inbox:['workspace_id','recipient_id','joined_at','event_id','read_at']};
+const PUSH_COLUMNS={push_devices:['id','endpoint_hash','workspace_id','recipient_id','joined_at','session_hash','sealed_subscription','created_at','expires_at','after_seq','revoked_at'],push_deliveries:['workspace_id','recipient_id','joined_at','event_id','device_id','state','attempts','next_at','lease','lease_until']};
 const DURABLE=['auth_allowed_users','profiles','workspaces','workspace_members'];
 const EPHEMERAL=Object.keys(COLUMNS).filter(t=>!DURABLE.includes(t));
-const financeDatabases=new WeakSet(),managementDatabases=new WeakSet(),contributionDatabases=new WeakSet();
-const formatOf=db=>contributionDatabases.has(db)?CONTRIBUTION_VERSION:managementDatabases.has(db)?MANAGEMENT_VERSION:financeDatabases.has(db)?FINANCE_VERSION:VERSION;
-const columnsOf=format=>format===CONTRIBUTION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS}:format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
-const durableOf=format=>format===CONTRIBUTION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS)]:format===MANAGEMENT_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS)]:format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
-const ORDER={finance_contribution_attributions:'event_id',finance_account_changes:'change_seq',finance_accounts:'id',finance_events:'event_seq',finance_goals:'workspace_id,revision',auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
+const financeDatabases=new WeakSet(),managementDatabases=new WeakSet(),contributionDatabases=new WeakSet(),notificationDatabases=new WeakSet();
+const formatOf=db=>notificationDatabases.has(db)?NOTIFICATION_VERSION:contributionDatabases.has(db)?CONTRIBUTION_VERSION:managementDatabases.has(db)?MANAGEMENT_VERSION:financeDatabases.has(db)?FINANCE_VERSION:VERSION;
+const columnsOf=format=>format===NOTIFICATION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS,...NOTIFICATION_COLUMNS,...PUSH_COLUMNS}:format===CONTRIBUTION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS}:format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
+const durableOf=format=>format===NOTIFICATION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS),...Object.keys(NOTIFICATION_COLUMNS)]:format===CONTRIBUTION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS)]:format===MANAGEMENT_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS)]:format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
+const ORDER={notification_preferences:'workspace_id,recipient_id,joined_at',notification_inbox:'workspace_id,recipient_id,joined_at,event_id',finance_contribution_attributions:'event_id',finance_account_changes:'change_seq',finance_accounts:'id',finance_events:'event_seq',finance_goals:'workspace_id,revision',auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=()=>{throw new Error('Backup or restore validation failed');};
 const rehearsalDatabases=new WeakSet();
@@ -49,13 +51,13 @@ function schema(db){
  if(db.prepare('PRAGMA foreign_keys').get().foreign_keys!==1)fail();
  if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').all().length)fail();
 }
-export function createRehearsalDatabase({finance=false,management=finance,contributions=false}={}){
- if(contributions&&(!finance||!management))fail();
+export function createRehearsalDatabase({finance=false,management=finance,contributions=false,notifications=false}={}){
+ if(contributions&&(!finance||!management)||notifications&&!contributions)fail();
  const files=readdirSync(DIR).filter(x=>x.endsWith('.sql')).sort();
  if(!identical(files,MIGRATIONS))fail(); // new migrations must receive an explicit backup review
  const db=new DatabaseSync(':memory:');
  rehearsalDatabases.add(db);
- try{db.exec('PRAGMA foreign_keys=ON');for(const f of files){if((f==='008_finance.sql'&&!finance)||(f==='009_finance_management.sql'&&!management)||(f==='010_finance_contributions.sql'&&!contributions))continue;db.exec(readFileSync(new URL(f,DIR),'utf8'));}if(finance)financeDatabases.add(db);if(management)managementDatabases.add(db);if(contributions)contributionDatabases.add(db);schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
+ try{db.exec('PRAGMA foreign_keys=ON');for(const f of files){if((f==='008_finance.sql'&&!finance)||(f==='009_finance_management.sql'&&!management)||(f==='010_finance_contributions.sql'&&!contributions)||(['011_notifications.sql','012_push.sql'].includes(f)&&!notifications))continue;db.exec(readFileSync(new URL(f,DIR),'utf8'));}if(finance)financeDatabases.add(db);if(management)managementDatabases.add(db);if(contributions)contributionDatabases.add(db);if(notifications)notificationDatabases.add(db);schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
 }
 function validateRelationships(db){
  // Onboarding is server-derived from membership; reject a partially omitted couple.
@@ -77,7 +79,7 @@ export function snapshot(db){
 function keyCheck(key){if(!Buffer.isBuffer(key)||key.length!==32)fail();}
 export function sealSnapshot(payload,key){
  keyCheck(key);
- if(![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION].includes(payload?.format))fail();
+ if(![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION].includes(payload?.format))fail();
  const plain=Buffer.from(JSON.stringify(payload),'utf8');if(plain.length>LIMIT)fail();
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
  cipher.setAAD(Buffer.from(payload.format));
@@ -91,7 +93,7 @@ function decode(s,max){
 export function openSnapshot(envelope,key){
  try{
   keyCheck(key);
-  if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION].includes(envelope.format))fail();
+  if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION].includes(envelope.format))fail();
   const iv=decode(envelope.iv,12),tag=decode(envelope.tag,16),ciphertext=decode(envelope.ciphertext,LIMIT);
   if(iv.length!==12||tag.length!==16)fail();
   const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(Buffer.from(envelope.format));d.setAuthTag(tag);
@@ -106,7 +108,8 @@ export function openSnapshot(envelope,key){
     if(!row||!identical(Object.keys(row).sort(),[...cols].sort()))fail();
     for(const col of cols){
      const v=row[col];
-     if(['created_at','updated_at','joined_at','onboarding_step','event_seq','revision','amount_sen','change_seq','archived','before_sen','after_sen','keep_target','goal_revision','event_watermark'].includes(col)){if(!Number.isSafeInteger(v)||v<0)fail();}
+     if(['created_at','updated_at','joined_at','onboarding_step','event_seq','revision','amount_sen','change_seq','archived','before_sen','after_sen','keep_target','goal_revision','event_watermark','contributions','corrections','show_amounts','badge','contribution_after','correction_after'].includes(col)){if(!Number.isSafeInteger(v)||v<0)fail();}
+     else if(col==='read_at'){if(v!==null&&(!Number.isSafeInteger(v)||v<0))fail();}
      else if(col==='target_sen'){if(v!==null&&(!Number.isSafeInteger(v)||v<1||v>1000000000000))fail();}
      else if(v===null&&['anniversary','wedding_date','source_id','destination_id','related_id'].includes(col))continue;
      else if(typeof v!=='string'||!v.length||v.length>1024)fail();
@@ -118,7 +121,7 @@ export function openSnapshot(envelope,key){
 }
 export function restoreSnapshot(envelope,key){
  // No target path, D1 binding, network transport or production credential can be supplied.
- const payload=openSnapshot(envelope,key),finance=payload.format!==VERSION,contributions=payload.format===CONTRIBUTION_VERSION,management=payload.format===MANAGEMENT_VERSION||contributions,db=createRehearsalDatabase({finance,management,contributions}),data=payload.data,columns=columnsOf(payload.format),durable=durableOf(payload.format);
+ const payload=openSnapshot(envelope,key),finance=payload.format!==VERSION,notifications=payload.format===NOTIFICATION_VERSION,contributions=payload.format===CONTRIBUTION_VERSION||notifications,management=payload.format===MANAGEMENT_VERSION||contributions,db=createRehearsalDatabase({finance,management,contributions,notifications}),data=payload.data,columns=columnsOf(payload.format),durable=durableOf(payload.format);
  try{
   db.exec('BEGIN IMMEDIATE');
   for(const r of data.auth_allowed_users)db.prepare('INSERT INTO auth_allowed_users(subject,enabled) VALUES(?,0)').run(r.subject);
@@ -147,6 +150,19 @@ export function restoreSnapshot(envelope,key){
    }else for(const r of events)insert('finance_events',r);
    for(const r of [...data.finance_goals].sort((a,b)=>a.revision-b.revision))insert('finance_goals',r);
    if(contributions)for(const r of data.finance_contribution_attributions)insert('finance_contribution_attributions',r);
+   if(notifications){
+    for(const r of data.notification_preferences)insert('notification_preferences',r);
+    // Historical inbox items may predate the current preference watermark or
+    // already be read. Restore only in memory after independent relationship
+    // validation; reinstate the exact live insert trigger before snapshot.
+    const guard=db.prepare("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='notification_inbox_guard'").get().sql;
+    db.exec('DROP TRIGGER notification_inbox_guard');
+    for(const r of data.notification_inbox){
+     if(!db.prepare("SELECT 1 FROM notification_eligible_events e JOIN workspace_members m ON m.workspace_id=e.workspace_id AND m.user_id=? AND m.joined_at=? JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at WHERE e.workspace_id=? AND e.event_id=? AND e.sender_id<>m.user_id AND e.created_at>=m.joined_at AND (? IS NULL OR ?>=e.created_at)").get(r.recipient_id,r.joined_at,r.workspace_id,r.event_id,r.read_at,r.read_at))fail();
+     insert('notification_inbox',r);
+    }
+    db.exec(guard);
+   }
    db.exec('UPDATE auth_allowed_users SET enabled=0');
   }
   const restored=snapshot(db);
@@ -157,7 +173,7 @@ export function restoreSnapshot(envelope,key){
    if(!identical(restored.data[t],normalized))fail();
   }
   if(db.prepare('SELECT count(*) AS n FROM auth_allowed_users WHERE enabled<>0').get().n)fail();
-  for(const t of EPHEMERAL)if(db.prepare('SELECT count(*) AS n FROM '+t).get().n)fail();
+  for(const t of [...EPHEMERAL,...(notifications?Object.keys(PUSH_COLUMNS):[])])if(db.prepare('SELECT count(*) AS n FROM '+t).get().n)fail();
   db.exec('COMMIT');return db;
  }catch{try{db.exec('ROLLBACK');}catch{}db.close();fail();}
 }
