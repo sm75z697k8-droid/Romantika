@@ -5,8 +5,16 @@ export function parseAmount(v){
  return sen<=1000000000000n?Number(sen):null;
 }
 const safe=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+export function isContributionSummary(v){
+ if(!v||typeof v!=='object'||Array.isArray(v)||!safe(v.youSen)||!safe(v.combinedSen)||!safe(v.unallocatedSen))return false;
+ if(v.partnerState==='connected'){if(!safe(v.partnerSen))return false;}
+ else if(v.partnerState!=='not_connected'||v.partnerSen!==null)return false;
+ const combined=BigInt(v.youSen)+BigInt(v.partnerSen??0);
+ return combined===BigInt(v.combinedSen)&&combined+BigInt(v.unallocatedSen)<=BigInt(Number.MAX_SAFE_INTEGER);
+}
 export function isSummary(v){
  if(!v||typeof v!=='object'||v.currency!=='MYR'||!safe(v.revision,0,1000000000)||!safe(v.verifiedAt,0,8640000000000))return false;
+ if(Object.hasOwn(v,'contributions')&&!isContributionSummary(v.contributions))return false;
  const b=v.balanceSen,t=v.targetSen;
  if(b!==null&&!safe(b)||t!==null&&!safe(t,1,1000000000000))return false;
  const state=b===null?(t===null?'unconfigured':'target_only'):t===null?'no_target':b>=t?'achieved':b===0?'zero':'in_progress';
