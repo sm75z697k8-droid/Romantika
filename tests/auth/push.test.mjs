@@ -208,3 +208,28 @@ test('foreground app badge uses verified count and clears when disabled',async()
  const {syncBadge}=await import('../../src/features/notifications/badge.mjs'),calls=[],target={setAppBadge:async n=>calls.push(n),clearAppBadge:async()=>calls.push('clear')};
  await syncBadge(target,3);await syncBadge(target,500);await syncBadge(target,2,false);await syncBadge(target,0);await syncBadge({},1);assert.deepEqual(calls,[3,99,'clear','clear']);
 });
+
+test('Worker login and logout revoke installation after expired web cookie even when delivery is paused',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vaultKey='ab'.repeat(32),vault=await createVault(vaultKey),d=createDeviceStore(db,vault),h=f.hashes;
+ await setup(f);
+ const {sub}=await subscription(),browser=key(6200),browserHash=await digest(browser);
+ assert.equal((await d.register('partner',h.partner,sub,now,browserHash)).status,'saved');
+ // Auth service is synthetic; the real Worker and auth handler execute the hooks.
+ const svc={store:{rate:async()=>1},verifyPassword:async({password})=>password==='correct'?{subject:'owner'}:null,sessions:{start:async identity=>identity?{id:key(6201),maxAge:600}:null,logout:async()=>{},authenticate:async()=>null}};
+ const worker=createWorker({resolveServices:async()=>svc}),env={APP_ORIGIN:origin,AUTH_DB:db,AUTH_ENABLED:'true',NOTIFICATIONS_ENABLED:'false',PUSH_ENABLED:'false',PUSH_SCHEMA_READY:'true',PUSH_VAULT_KEY:vaultKey};
+ const login=(password,cookie,proof)=>new Request(origin+'/api/auth/login',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.1',...(cookie?{cookie}:{})},body:JSON.stringify({email:'synthetic@example.test',password,...(proof?{pushSubscription:proof}:{})})});
+ assert.equal((await worker.fetch(login('wrong',PUSH_COOKIE+'='+browser),env)).status,401);
+ assert.notEqual(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await worker.fetch(login('correct',PUSH_COOKIE+'='+browser),env)).status,200);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await d.register('partner',h.partner,sub,now,browserHash)).status,'saved');
+ assert.equal((await worker.fetch(login('correct',null,sub),env)).status,200);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await d.register('partner',h.partner,sub,now,browserHash)).status,'saved');
+ const logout=new Request(origin+'/api/auth/logout',{method:'POST',headers:{origin,cookie:PUSH_COOKIE+'='+browser}});
+ assert.equal((await worker.fetch(logout,env)).status,200);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await worker.fetch(new Request(origin+'/api/notifications/devices'),env)).status,503);
+ }finally{f.db.close();}
+});
