@@ -6,6 +6,7 @@ CREATE TABLE push_devices (
  recipient_id TEXT NOT NULL REFERENCES profiles(user_id),
  joined_at INTEGER NOT NULL,
  session_hash TEXT NOT NULL,
+ browser_hash TEXT NOT NULL CHECK(length(browser_hash)=64),
  sealed_subscription TEXT,
  created_at INTEGER NOT NULL,
  expires_at INTEGER NOT NULL,
@@ -30,6 +31,7 @@ CREATE TABLE push_deliveries (
  FOREIGN KEY(workspace_id,recipient_id,joined_at,device_id) REFERENCES push_devices(workspace_id,recipient_id,joined_at,id) ON DELETE CASCADE
 );
 CREATE INDEX push_due ON push_deliveries(state,next_at,lease_until);
+CREATE INDEX push_browser ON push_devices(browser_hash,revoked_at);
 CREATE INDEX push_recipient ON push_devices(workspace_id,recipient_id,joined_at,revoked_at);
 
 -- Revocation is immediate on the database, independent of browser cleanup.
