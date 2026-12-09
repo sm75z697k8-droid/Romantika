@@ -44,6 +44,7 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   const a=await summary.read('owner','owner-hash',now),b=await summary.read('partner','partner-hash',now);
   assert.deepEqual(a,b);assert.equal(a.balanceSen,5000);assert.equal(a.targetSen,30000);
   assert.equal(await summary.read('partner','owner-hash',now),null);
+  const combinedSummary=createSummaryStore(db,{contributions:true});
   const contributions=createContributionStore(db),accountId=(await db.prepare('SELECT id FROM finance_accounts').first()).id;
   const key=n=>n.toString(16).padStart(64,'0'),entry={action:'record',accountId,requestKey:key(900),amountSen:1000};
   await db.prepare("CREATE TRIGGER synthetic_attribution_failure BEFORE INSERT ON finance_contribution_attributions BEGIN SELECT RAISE(ABORT,'test rollback'); END;").run();
@@ -61,8 +62,14 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   assert.deepEqual(reversed.map(x=>x.status).sort(),['conflict','created']);
   assert.equal((await summary.read('owner','owner-hash',now)).balanceSen,7000);
   assert.equal((await summary.read('partner','partner-hash',now)).balanceSen,7000);
+  const ownerView=await combinedSummary.read('owner','owner-hash',now),partnerView=await combinedSummary.read('partner','partner-hash',now);
+  assert.equal(ownerView.balanceSen,7000);assert.equal(ownerView.targetSen,30000);
+  assert.deepEqual(ownerView.contributions,{youSen:0,partnerSen:2000,combinedSen:2000,unallocatedSen:0,partnerState:'connected'});
+  assert.deepEqual(partnerView.contributions,{youSen:2000,partnerSen:0,combinedSen:2000,unallocatedSen:0,partnerState:'connected'});
+  assert.equal(await combinedSummary.read('partner','owner-hash',now),null);
   await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
   assert.equal((await contributions.change('partner','partner-hash',{...entry,requestKey:key(903)},now)).status,'denied');
+  assert.equal(await combinedSummary.read('partner','partner-hash',now),null);
   assert.equal(await summary.read('partner','partner-hash',now),null);
  }finally{await mf.dispose();}
 });
