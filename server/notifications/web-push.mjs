@@ -33,12 +33,12 @@ export async function createPushTransport({privateJwk,contact,fetcher=fetch}){
  const publicKey=b64(concat(Uint8Array.of(4),unb64(jwk.x),unb64(jwk.y)));
  if(unb64(publicKey).length!==65)throw Error('invalid key');
  const signing=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:jwk.x,y:jwk.y,d:jwk.d},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
- return {publicKey,async send(subscription,tag,now,ttl=3600){
+ return {publicKey,async send(subscription,tag,now,ttl=3600,badge=false){
   const s=validateSubscription(subscription);if(!s||!/^[a-f0-9]{32}$/.test(tag)||!Number.isInteger(ttl)||ttl<1||ttl>3600)throw Error('invalid request');
   const jwt=b64(utf(JSON.stringify({typ:'JWT',alg:'ES256'})))+'.'+b64(utf(JSON.stringify({aud:new URL(s.endpoint).origin,exp:now+3600,sub:contact})));
   const sig=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},signing,utf(jwt)));
   // Always generic lock-screen payload. No names, IDs, amounts or financial type.
-  const body=await encryptPush(s,{v:1,tag});
+  const body=await encryptPush(s,{v:1,tag,badge:badge===true});
   const r=await fetcher(s.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'vapid t='+jwt+'.'+sig+', k='+publicKey,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:String(ttl),Urgency:'normal',Topic:tag},body});
   const retry=r.headers.get('retry-after');if(r.body)await r.body.cancel().catch(()=>{});
   return {status:r.status,retryAfter:retry};
