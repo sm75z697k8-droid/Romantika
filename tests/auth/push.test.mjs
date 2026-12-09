@@ -2,7 +2,7 @@ import test from 'node:test';
 import {createDecipheriv,hkdfSync,createPublicKey,verify} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {createVault} from '../../server/auth/session.mjs';
-import {createDeviceStore,createDeviceHandler,createDeliveryRunner} from '../../server/notifications/devices.mjs';
+import {createDeviceStore,createDeviceHandler,createDeliveryRunner,revokeBrowserPush,revokeSubscriptionProof,PUSH_COOKIE} from '../../server/notifications/devices.mjs';
 import {validateSubscription,encryptPush,createPushTransport,b64,unb64} from '../../server/notifications/web-push.mjs';
 import {brandPng} from '../../tools/pwa/brand-png.mjs';
 import {readFileSync} from 'node:fs';
@@ -77,9 +77,9 @@ test('device ownership, private encrypted subscriptions, opt-in, bounded retry a
  const {sub}=await subscription(),other=(await subscription('other')).sub;
  const old=await c.change('owner',h.owner,entry(a,4000,100),now);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const d=await devices.register('partner',h.partner,sub,now);assert.equal(d.status,'saved');
- assert.equal((await devices.register('owner',h.owner,sub,now)).status,'conflict');
- assert.equal((await devices.register('outsider',h.outsider,other,now)).status,'denied');
+ const d=await devices.register('partner',h.partner,sub,now,key(6001));assert.equal(d.status,'saved');
+ assert.equal((await devices.register('owner',h.owner,sub,now,key(6002))).status,'conflict');
+ assert.equal((await devices.register('outsider',h.outsider,other,now,key(6003))).status,'denied');
  assert.equal((await devices.read('partner',h.partner,now)).length,1);
  assert.deepEqual(await devices.read('owner',h.owner,now),[]);
  assert.equal((await devices.revoke('owner',h.owner,d.device.id,now)).status,'missing');
@@ -93,7 +93,7 @@ test('device ownership, private encrypted subscriptions, opt-in, bounded retry a
  assert.equal(calls[0].tag,calls[1].tag);assert.equal(calls[0].s.endpoint,sub.endpoint);
  assert.equal(f.db.prepare('SELECT state FROM push_deliveries').get().state,'accepted');await run();assert.equal(calls.length,2);
  // New enrollment has a ledger watermark; it cannot deliver the existing alert.
- const second=await devices.register('partner',h.partner,other,now);assert.equal(second.status,'saved');
+ const second=await devices.register('partner',h.partner,other,now,key(6004));assert.equal(second.status,'saved');
  const fresh=await c.change('owner',h.owner,entry(a,4002,2000),now);
  await devices.revoke('partner',h.partner,d.device.id,now);
  statuses=[410];await run();assert.equal(calls.length,3);assert.equal(calls[2].s.endpoint,other.endpoint);
@@ -108,13 +108,14 @@ test('session revocation, category opt-out and expiry stop queued delivery; disa
  const f=await fixture();try{
  const db=adapter(f.db),vault=await createVault('cd'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now,key(6001));assert.equal(device.status,'saved');
  const options={origin,store:d,publicKey:'synthetic',sessions:{authenticate:async id=>id===f.ids.partner?{subject:'partner'}:null},now:()=>now};
- const req=(method='GET',body=null,headers={})=>new Request(origin+'/api/notifications/devices',{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids.partner,...headers},...(method==='GET'?{}:{body:JSON.stringify(body)})});
+ const req=(method='GET',body=null,headers={})=>new Request(origin+'/api/notifications/devices',{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids.partner+'; '+PUSH_COOKIE+'='+key(6001),...headers},...(method==='GET'?{}:{body:JSON.stringify(body)})});
  assert.equal((await createDeviceHandler(options)(req())).status,503);
  const handler=createDeviceHandler({...options,enabled:true});assert.equal((await handler(req('POST',sub,{origin:'https://other.test'}))).status,403);
  assert.equal((await handler(req('POST',{...sub,recipientId:'owner'}))).status,400);
- const read=await handler(req());assert.equal(read.status,200);assert.match(read.headers.get('cache-control'),/no-store/);assert.ok(!(await read.text()).includes(sub.endpoint));
+ assert.equal((await handler(req('POST',sub,{cookie:COOKIE_NAME+'='+f.ids.partner}))).status,409);
+ const read=await handler(req());assert.equal(read.status,200);assert.match(read.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);assert.match(read.headers.get('cache-control'),/no-store/);assert.ok(!(await read.text()).includes(sub.endpoint));
  await c.change('owner',h.owner,entry(a,4100,500),now);
  let calls=0,t=now;
  const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
@@ -146,7 +147,7 @@ test('delivery expires old events, stops after five attempts and clears expired 
  const f=await fixture();try{
  const db=adapter(f.db),vault=await createVault('ef'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now,key(6001));assert.equal(device.status,'saved');
  const event=await c.change('owner',h.owner,entry(a,4200,500),now);
  let t=now,calls=0;
  const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
@@ -161,23 +162,37 @@ test('delivery expires old events, stops after five attempts and clears expired 
  }finally{f.db.close();}
 });
 
-test('expired bound session cannot receive pushes even after a new session is created',async()=>{
+test('explicit push lease survives idle session expiry but browser-cookie and subscription-proof revocation stop it',async()=>{
  const f=await fixture();try{
  const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ const {sub}=await subscription(),browser=key(6001),browserHash=await digest(browser);
+ const device=await d.register('partner',h.partner,sub,now,browserHash);assert.equal(device.status,'saved');
+ assert.equal((await d.register('partner',h.partner,sub,now,key(6002))).status,'conflict');
  await c.change('owner',h.owner,entry(a,4300,500),now);
- const freshHash=await digest(key(4301));f.db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(freshHash,'partner','synthetic',now+1801,now+3000,now+3000);
- let calls=0;
- const run=createDeliveryRunner({db,vault,transport:{send:async()=>{calls++;return {status:201};}},reconcile:t=>n.reconcileRecent(t),clock:()=>now+1801});
- await run();assert.equal(calls,0);assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);assert.deepEqual(await d.read('partner',freshHash,now+1801),[]);
+ let t=now+1801,calls=0;
+ const run=createDeliveryRunner({db,vault,transport:{send:async()=>{calls++;return {status:201};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ assert.equal(await d.read('partner',h.partner,t),null);
+ await run();assert.equal(calls,1);
+ const request=new Request(origin+'/api/auth/logout',{method:'POST',headers:{origin,cookie:PUSH_COOKIE+'='+browser}});
+ await revokeBrowserPush(db,request,t);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ const freshHash=await digest(key(4301));f.db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(freshHash,'partner','synthetic',t,t+3000,t+3000);
+ assert.deepEqual(await d.read('partner',freshHash,t),[]);
+ assert.equal((await d.register('partner',freshHash,sub,t,key(6003))).status,'saved');
+ await revokeSubscriptionProof(db,vault,{...sub,keys:{...sub.keys,auth:b64(randomBytes(16))}},t);
+ assert.notEqual(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ await revokeSubscriptionProof(db,vault,sub,t);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ // Revocation proof never changes account identity or permits endpoint reassignment.
+ assert.equal((await d.register('owner',h.owner,sub,now,key(6004))).status,'conflict');
  }finally{f.db.close();}
 });
 test('v5 encrypted recovery preserves historical inbox and preferences but never devices or jobs',async()=>{
  const f=await fixture();try{
  const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const {sub}=await subscription();await d.register('partner',h.partner,sub,now);
+ const {sub}=await subscription();await d.register('partner',h.partner,sub,now,key(6001));
  const event=await c.change('owner',h.owner,entry(a,4400,500),now);
  const run=createDeliveryRunner({db,vault,transport:{send:async()=>({status:201})},reconcile:t=>n.reconcileRecent(t),clock:()=>now});await run();
  await n.markRead('partner',h.partner,{action:'read',eventId:event.receipt.eventId},now+1);
