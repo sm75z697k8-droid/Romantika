@@ -23,7 +23,8 @@
     "AUTH_ENABLED": "true",
     "RECOVERY_ENABLED": "true",
     "ACTIVATION_ENABLED": "true",
-    "FINANCE_ENABLED": "true"
+    "FINANCE_ENABLED": "true",
+    "CONTRIBUTIONS_ENABLED": "true"
   },
   "preview_urls": false
 }
