@@ -1,6 +1,8 @@
 /* Phase 2.2 — Liquid Bubble Dock */
 .bottom-nav {
   --dock-surface: #FCF9FB;
+  --dock-glass: rgba(252,249,251,.86);
+  --dock-glass-muted: #695563;
   --dock-border: #EAE0E7;
   --dock-muted: #806E7B;
   --dock-active: #650000;
@@ -21,6 +23,8 @@
 }
 :root[data-theme='dark'] .bottom-nav {
   --dock-surface: #2B1825;
+  --dock-glass: rgba(43,24,37,.88);
+  --dock-glass-muted: #C0A7B5;
   --dock-border: #3F2938;
   --dock-muted: #AB909F;
   --dock-active: #F8F3F7;
@@ -33,6 +37,8 @@
 @media(prefers-color-scheme:dark) {
   :root:not([data-theme]) .bottom-nav {
     --dock-surface: #2B1825;
+  --dock-glass: rgba(43,24,37,.88);
+  --dock-glass-muted: #C0A7B5;
     --dock-border: #3F2938;
     --dock-muted: #AB909F;
     --dock-active: #F8F3F7;
@@ -43,11 +49,17 @@
     --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
   }
 }
-@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+/* Soft frost: the surface remains tinted, while scrolling content is gently diffused.
+   Opaque default above is the fallback for browsers without backdrop filtering. */
+@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
   .bottom-nav {
-    background: color-mix(in srgb, var(--dock-surface) 96%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(110%);
-    backdrop-filter: blur(18px) saturate(110%);
+    background: var(--dock-glass);
+    --dock-muted: var(--dock-glass-muted);
+    -webkit-backdrop-filter: blur(12px) saturate(108%);
+    backdrop-filter: blur(12px) saturate(108%);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .bottom-nav { background: var(--dock-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
 }
 .bottom-nav-track {
