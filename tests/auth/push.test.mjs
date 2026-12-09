@@ -20,13 +20,11 @@ import {createContributionStore,createContributionHandler,validateContribution} 
 const now=2000000000,origin='https://example.test',key=n=>n.toString(16).padStart(64,'0');
 const adapter=db=>({prepare(q){return {bind(...args){return {q,args,async first(){return db.prepare(q).get(...args)??null;},async all(){return {results:db.prepare(q).all(...args)};}};}};},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=stmts.map(({q,args})=>{const s=db.prepare(q);return {results:s.all(...args)};});db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}});
 async function fixture(connected=true){
- const db=createRehearsalDatabase({finance:true,contributions:true});
- db.exec(readFileSync(new URL('../../server/notifications/staged-notifications.sql',import.meta.url),'utf8'));
- db.exec(readFileSync(new URL('../../server/notifications/staged-push.sql',import.meta.url),'utf8'));
+ const db=createRehearsalDatabase({finance:true,contributions:true,notifications:true});
  db.exec("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1),('outsider',1); INSERT INTO profiles VALUES('owner','Synthetic Owner','en',1,100,101),('partner','Synthetic Partner','ms',1,100,101),('outsider','Synthetic Outsider','en',1,100,101); INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103); INSERT INTO workspace_invitations VALUES('space','invite','invite-hash','partner@example.test',104,86504,NULL,NULL,NULL); ");
  if(connected)db.exec("UPDATE workspace_invitations SET accepted_at=105,accepted_by='partner';");
  const ids={owner:key(100),partner:key(101),outsider:key(102)},hashes={};
- for(const [subject,id] of Object.entries(ids)){hashes[subject]=await digest(id);db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(hashes[subject],subject,'synthetic-only',now-1,now+100,now+100);}
+ for(const [subject,id] of Object.entries(ids)){hashes[subject]=await digest(id);db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').run(hashes[subject],subject,'synthetic-only',now-1,now+28800,now+1800);}
  const store=createSetupStore(adapter(db)),summary=createSummaryStore(adapter(db));
  return {db,ids,hashes,store,summary};
 }
@@ -68,7 +66,7 @@ test('Web Push payload decrypts independently; VAPID signature and audience veri
  const cek=kdf(ikm,salt,Buffer.from('Content-Encoding: aes128gcm\0'),16),nonce=kdf(ikm,salt,Buffer.from('Content-Encoding: nonce\0'),12);
  const decipher=createDecipheriv('aes-128-gcm',cek,nonce);decipher.setAuthTag(encrypted.subarray(-16));
  const plain=Buffer.concat([decipher.update(encrypted.subarray(0,-16)),decipher.final()]);assert.equal(plain.at(-1),2);
- assert.deepEqual(JSON.parse(plain.subarray(0,-1)),{v:1,tag});
+ assert.deepEqual(JSON.parse(plain.subarray(0,-1)),{v:1,tag,badge:false});
  await assert.rejects(transport.send({...sub,endpoint:'https://example.test/steal'},tag,now));assert.ok(!JSON.stringify(sent.opts.headers).includes('835'));
 });
 test('device ownership, private encrypted subscriptions, opt-in, bounded retry and revocation',async()=>{
@@ -133,7 +131,7 @@ test('PWA worker contains no fetch/cache handler and notification navigation is 
  const self={location:{origin},addEventListener:(name,fn)=>listeners[name]=fn,registration:{showNotification:async(...v)=>shown.push(v)},clients:{matchAll:async()=>[],openWindow:async url=>opened.push(url)}};
  runInNewContext(source,{self,URL});
  assert.deepEqual(Object.keys(listeners).sort(),['notificationclick','push']);
- let pending;const tag='b'.repeat(32);listeners.push({data:{json:()=>({v:1,tag})},waitUntil:p=>pending=p});await pending;
+ let pending;const tag='b'.repeat(32);listeners.push({data:{json:()=>({v:1,tag,badge:true})},waitUntil:p=>pending=p});await pending;
  assert.equal(shown[0][0],'Romantika');assert.equal(shown[0][1].tag,tag);assert.equal(shown[0][1].body,'You have a new update in Romantika.');
  listeners.push({data:{json:()=>({v:1,tag,url:'https://evil.test'})},waitUntil:()=>{throw Error('invalid payload');}});assert.equal(shown.length,1);
  listeners.notificationclick({notification:{close(){},data:{url:'https://evil.test'}},waitUntil:p=>pending=p});await pending;assert.deepEqual(opened,[origin+'/app#home']);
