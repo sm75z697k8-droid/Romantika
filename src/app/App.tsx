@@ -150,6 +150,6 @@ export function App(){
         <small>Phase 3.4 · {section.label}</small><h1 id="section-title">{section.title}</h1>
         <p>{section.description}</p><div className="preview-note">{section.phase} · Feature not built yet</div>
       </div>}
-    </main><BottomNavigation active={active}/>
+    </main><div className="bottom-page-scrim" aria-hidden="true"/><BottomNavigation active={active}/>
   </div></ContributionSession>;
 }
