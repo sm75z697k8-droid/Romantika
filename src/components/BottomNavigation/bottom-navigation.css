@@ -1,8 +1,9 @@
 /* Phase 2.2 — Liquid Bubble Dock */
 .bottom-nav {
   --dock-surface: #FCF9FB;
+  --dock-glass: rgba(252,249,251,.86);
   --dock-border: #EAE0E7;
-  --dock-muted: #806E7B;
+  --dock-muted: #695563;
   --dock-active: #650000;
   --dock-icon-active: #650000;
   --dock-indicator: linear-gradient(135deg,#6500001C,#4A0D3A16,#5B2A8623);
@@ -21,8 +22,9 @@
 }
 :root[data-theme='dark'] .bottom-nav {
   --dock-surface: #2B1825;
+  --dock-glass: rgba(43,24,37,.88);
   --dock-border: #3F2938;
-  --dock-muted: #AB909F;
+  --dock-muted: #C0A7B5;
   --dock-active: #F8F3F7;
   --dock-icon-active: #D8C7E8;
   --dock-indicator: linear-gradient(135deg,#A4476A40,#7E427F38,#9861D14D);
@@ -33,8 +35,9 @@
 @media(prefers-color-scheme:dark) {
   :root:not([data-theme]) .bottom-nav {
     --dock-surface: #2B1825;
+    --dock-glass: rgba(43,24,37,.88);
     --dock-border: #3F2938;
-    --dock-muted: #AB909F;
+    --dock-muted: #C0A7B5;
     --dock-active: #F8F3F7;
     --dock-icon-active: #D8C7E8;
     --dock-indicator: linear-gradient(135deg,#A4476A40,#7E427F38,#9861D14D);
@@ -43,11 +46,16 @@
     --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
   }
 }
-@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+/* Soft frost: the surface remains tinted, while scrolling content is gently diffused.
+   Opaque default above is the fallback for browsers without backdrop filtering. */
+@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
   .bottom-nav {
-    background: color-mix(in srgb, var(--dock-surface) 96%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(110%);
-    backdrop-filter: blur(18px) saturate(110%);
+    background: var(--dock-glass);
+    -webkit-backdrop-filter: blur(12px) saturate(108%);
+    backdrop-filter: blur(12px) saturate(108%);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .bottom-nav { background: var(--dock-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
 }
 .bottom-nav-track {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2.4 — Soft Focus
+- Refine the Liquid Bubble Dock with a subtle 12px backdrop blur and translucent Pearl/Midnight surfaces, legible labels, opaque fallback and reduced-transparency support. Preserve geometry and navigation motion.
+
+
 ## 0.10.2.3 — Typography polish
 - Use normal sentence-case UI typography for savings target status and amounts, with muted supporting text and no extra tracking.
 
