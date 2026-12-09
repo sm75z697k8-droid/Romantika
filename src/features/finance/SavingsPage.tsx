@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Plus,LockKeyhole,Target} from 'lucide-react';
-import {SavingsBalanceCard,copy,type FinanceLocale} from './WeddingFundCard';
+import {SavingsBalanceCard,GoalProgress,copy,type FinanceLocale} from './WeddingFundCard';
 import {useBalancePrivacy,useFinanceSummary} from './useFinance';
 import {parseAmount,formatSen,type FinanceSummary} from './finance-state.mjs';
 import {ContributionEditor} from './ContributionEditor';
-import {GoalProgress} from './WeddingFundCard';
+import './contributions.css';
 import {AccountManager} from './AccountManager';
 import {GuidedSetup,SetupComplete} from './GuidedSetup';
 import {SettingsSheet} from '../../components/SettingsEditor/SettingsEditor';
@@ -72,7 +72,7 @@ export function SavingsPage({locale}:{locale:FinanceLocale}){
  useEffect(()=>{if(view.status==='denied'||view.status==='disabled'||hidden){setStarted(false);setCompleted(false);}},[view.status,hidden]);
  useEffect(()=>{const reset=()=>{setStarted(false);setCompleted(false);};const visible=()=>{if(document.visibilityState!=='visible')reset();};document.addEventListener('visibilitychange',visible);window.addEventListener('pagehide',reset);return()=>{document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',reset);};},[]);
  const initial=!!s&&s.balanceSen===null;
- const goal=s&&!hidden&&initial?<button className="finance-primary" disabled={!ready} onClick={()=>{setStarted(true);window.scrollTo(0,0);}}>{copy[locale].setup}</button>:s&&!hidden&&!initial?<section className="finance-goal-section"><details ref={goalRef} className="finance-goal-editor"><summary><Target size={20} aria-hidden="true"/><span>{c.target}<small>{s.targetSen===null?(locale==='ms'?'Belum ditetapkan':'Not set yet'):'RM '+formatSen(s.targetSen,locale)}</small></span></summary><TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/></details>{s.progressTenths!==null&&<div className="finance-simple-progress"><GoalProgress summary={s} locale={locale}/><small>{s.surplusSen?copy[locale].above:copy[locale].remaining}: RM {formatSen(s.surplusSen||s.remainingSen||0,locale)}</small></div>}</section>:null;
+ const goal=s&&!hidden&&initial?<button className="finance-primary" disabled={!ready} onClick={()=>{setStarted(true);window.scrollTo(0,0);}}>{copy[locale].setup}</button>:s&&!hidden&&!initial?<section className="finance-goal-section"><details ref={goalRef} className="finance-goal-editor"><summary><Target size={20} aria-hidden="true"/><span>{c.target}<small>{s.targetSen===null?(locale==='ms'?'Belum ditetapkan':'Not set yet'):'RM '+formatSen(s.targetSen,locale)}</small></span></summary><TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/></details>{s.progressTenths!==null&&<div className="finance-simple-progress"><GoalProgress summary={s} locale={locale}/><small>{s.surplusSen?copy[locale].above:copy[locale].remaining}: RM {formatSen(s.surplusSen?s.surplusSen:s.remainingSen!,locale)}</small></div>}</section>:null;
  return <div className="finance-page" lang={locale}>
   {!detailVisible&&<><header className="finance-page-header"><span className="finance-eyebrow">{locale==='ms'?'SIMPANAN KITA':'OUR SAVINGS'}</span><h1 id="section-title">{c.title}</h1><p>{c.intro}</p></header>
   <SavingsBalanceCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()}/></>}
