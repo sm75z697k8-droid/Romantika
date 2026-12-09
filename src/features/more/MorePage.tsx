@@ -6,7 +6,6 @@ import {useAppearance,type Theme} from '../appearance/appearance';
 import {connectionState,parseInvitationStatus,type InvitationStatus} from './connection.mjs';
 import {recoveryUrl} from '../auth/session-navigation';
 import {useRetainedSheet,useSheetMotion} from '../../components/SettingsEditor/useSheetMotion';
-import {DeviceSettings} from '../notifications/DeviceSettings';
 import './more.css';
 declare const __ROMANTIKA_VERSION__:string;
 export type MoreDestination='edit'|'workspace-edit'|'invitation';
@@ -67,7 +66,6 @@ export function MorePage({profileNotice,milestoneNotice,profile,workspace,syncin
     <Row id="more-language" icon={<Languages size={20}/>} title={c.language} value={locale==='ms'?'Bahasa Melayu':'English'} onClick={()=>onOpen('edit','language')} disabled={busy}/>
     <Row icon={<Sun size={20}/>} title={c.appearance} value={c[theme]} onClick={()=>open('appearance')} disabled={busy}/>
    </div></section>
-   <DeviceSettings locale={locale}/>
    <section className="more-group more-security" aria-labelledby="more-security-title"><h2 className="more-eyebrow" id="more-security-title">{c.security}</h2><div className="more-panel">
     <Row icon={<ShieldCheck size={20}/>} title={c.account} onClick={()=>open('security')} disabled={busy}/>
     <Row icon={<Database size={20}/>} title={c.data} onClick={()=>open('privacy')} disabled={busy}/>
