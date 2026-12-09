@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2.6 — Soft Arrival
+- Gently reveal verified Home and Savings content when it first becomes available, with a short opacity and vertical motion transition. Keep already loaded data stable during refreshes and privacy toggles; respect Reduce Motion. No loading delays or retained sensitive exit content.
+
+
 ## 0.10.2.5 — Gentle Landing
 - Add an independent safe-area-aware bottom-page fade and softly masked backdrop blur behind the floating navigation. Preserve the existing dock styling and motion, page layout and financial logic.
 - Hide the decorative layer on desktop, contextual financial views and keyboard mode; respect reduced transparency and keep underlying controls interactive.
