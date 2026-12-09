@@ -26,12 +26,26 @@ export function summarize(rows,now){
   fillTenths:progressTenths===null?null:Number(progressTenths>1000n?1000n:progressTenths),
   remainingSen:both?Math.max(0,targetSen-balanceSen):null,surplusSen:both?Math.max(0,balanceSen-targetSen):null,verifiedAt:now};
 }
-export function createSummaryStore(db){
+// Count each explicit attribution once, excluding linked reversals.
+// Archived accounts preserve historical credit. Unmarked or former-member
+// contributions remain unallocated to the current couple.
+const contributionCTEs=", pair AS (SELECT a.workspace_id,a.user_id,p.user_id AS partner_id FROM authorized a LEFT JOIN workspace_members p ON p.workspace_id=a.workspace_id AND p.user_id<>a.user_id), live_contributions AS (SELECT e.workspace_id,e.amount_sen,c.contributor_id FROM authorized a JOIN finance_events e ON e.workspace_id=a.workspace_id AND e.kind='contribution' JOIN finance_accounts f ON f.workspace_id=e.workspace_id AND f.id=e.destination_id AND f.visibility='shared' AND f.purpose='wedding' LEFT JOIN finance_contribution_attributions c ON c.workspace_id=e.workspace_id AND c.event_id=e.id WHERE NOT EXISTS(SELECT 1 FROM finance_events r WHERE r.workspace_id=e.workspace_id AND r.kind='reversal' AND r.related_id=e.id)), contribution_totals AS (SELECT p.workspace_id,CASE WHEN p.partner_id IS NULL THEN 0 ELSE 1 END AS partnerConnected,COALESCE(SUM(CASE WHEN e.contributor_id=p.user_id THEN e.amount_sen ELSE 0 END),0) AS youSen,CASE WHEN p.partner_id IS NULL THEN NULL ELSE COALESCE(SUM(CASE WHEN e.contributor_id=p.partner_id THEN e.amount_sen ELSE 0 END),0) END AS partnerSen,COALESCE(SUM(CASE WHEN e.contributor_id IS NULL OR (e.contributor_id<>p.user_id AND (p.partner_id IS NULL OR e.contributor_id<>p.partner_id)) THEN e.amount_sen ELSE 0 END),0) AS unallocatedSen FROM pair p LEFT JOIN live_contributions e ON e.workspace_id=p.workspace_id GROUP BY p.workspace_id,p.user_id,p.partner_id)";
+export function summarizeContributions(rows){
+ if(!rows.length)return null;
+ const {partnerConnected,youSen,partnerSen,unallocatedSen}=rows[0];
+ if(![0,1].includes(partnerConnected)||!safe(youSen)||!safe(unallocatedSen)||(partnerConnected?!safe(partnerSen):partnerSen!==null))throw Error('invalid contribution summary');
+ for(const r of rows)if(r.partnerConnected!==partnerConnected||r.youSen!==youSen||r.partnerSen!==partnerSen||r.unallocatedSen!==unallocatedSen)throw Error('inconsistent contribution summary');
+ const combined=BigInt(youSen)+BigInt(partnerSen??0);
+ if(combined+BigInt(unallocatedSen)>BigInt(Number.MAX_SAFE_INTEGER))throw Error('contribution overflow');
+ return {youSen,partnerSen,combinedSen:Number(combined),unallocatedSen,partnerState:partnerConnected?'connected':'not_connected'};
+}
+export function createSummaryStore(db,{contributions=false}={}){
  return {
   async read(subject,hash,now){
-   const q="WITH authorized AS ("+scope+"), latest AS (SELECT g.* FROM finance_goals g JOIN authorized a ON a.workspace_id=g.workspace_id ORDER BY g.revision DESC LIMIT 1) SELECT b.id,b.balance_sen AS balanceSen,g.target_sen AS targetSen,COALESCE(g.revision,0) AS revision FROM authorized a LEFT JOIN latest g ON g.workspace_id=a.workspace_id LEFT JOIN finance_managed_accounts b ON b.workspace_id=a.workspace_id AND b.visibility='shared' AND b.purpose='wedding' AND b.archived=0 ORDER BY b.id";
+   const q="WITH authorized AS ("+scope+"), latest AS (SELECT g.* FROM finance_goals g JOIN authorized a ON a.workspace_id=g.workspace_id ORDER BY g.revision DESC LIMIT 1)"+(contributions?contributionCTEs:"")+" SELECT b.id,b.balance_sen AS balanceSen,g.target_sen AS targetSen,COALESCE(g.revision,0) AS revision"+(contributions?",c.partnerConnected,c.youSen,c.partnerSen,c.unallocatedSen":"")+" FROM authorized a LEFT JOIN latest g ON g.workspace_id=a.workspace_id LEFT JOIN finance_managed_accounts b ON b.workspace_id=a.workspace_id AND b.visibility='shared' AND b.purpose='wedding' AND b.archived=0"+(contributions?" JOIN contribution_totals c ON c.workspace_id=a.workspace_id":"")+" ORDER BY b.id";
    const r=await db.prepare(q).bind(subject,hash,now,now).all();
-   return summarize(r.results,now);
+   const summary=summarize(r.results,now);
+   return summary&&contributions?{...summary,contributions:summarizeContributions(r.results)}:summary;
   },
   async setTarget(subject,hash,targetSen,expectedRevision,now){
    if((targetSen!==null&&!safe(targetSen,1,MAX_SEN))||!safe(expectedRevision,0,999999999))return {status:'invalid'};
