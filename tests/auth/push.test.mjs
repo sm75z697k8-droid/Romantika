@@ -140,3 +140,22 @@ test('PWA worker contains no fetch/cache handler and notification navigation is 
  const manifest=JSON.parse(readFileSync(new URL('../../public/manifest.webmanifest',import.meta.url),'utf8'));assert.equal(manifest.start_url,'/app');assert.equal(manifest.display,'standalone');
  const png=brandPng(192);assert.equal(png.readUInt32BE(16),192);assert.equal(png.readUInt32BE(20),192);
 });
+
+test('delivery expires old events, stops after five attempts and clears expired device credentials',async()=>{
+ const f=await fixture();try{
+ const db=adapter(f.db),vault=await createVault('ef'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now);assert.equal(device.status,'saved');
+ const event=await c.change('owner',h.owner,entry(a,4200,500),now);
+ let t=now,calls=0;
+ const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ for(let i=0;i<5;i++){await run();t+=60*2**i;}
+ assert.equal(calls,5);let row=f.db.prepare('SELECT state,attempts FROM push_deliveries WHERE event_id=?').get(event.receipt.eventId);assert.equal(row.state,'discarded');assert.equal(row.attempts,5);
+ await run();assert.equal(calls,5);
+ const older=await c.change('owner',h.owner,entry(a,4201,700),now);await n.capture(older.receipt.eventId);
+ t=now+86400;await run();assert.equal(calls,5);
+ t=now+30*86400;await run();assert.equal(calls,5);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+ assert.equal((await f.summary.read('owner',h.owner,now)).balanceSen,168200);
+ }finally{f.db.close();}
+});
