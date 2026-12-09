@@ -192,3 +192,16 @@
 .finance-page .finance-archive-items{gap:8px}
 @media(max-width:340px){.finance-goal-edit{display:none}.finance-management .finance-history .finance-activity{grid-template-columns:32px minmax(0,1fr) auto;gap:7px}.finance-activity-icon{width:32px;height:32px}.finance-management .finance-delta{max-width:92px;font-size:.75rem}}
 @media(prefers-reduced-motion:reduce){.finance-page button,.finance-disclosure,.finance-disclosure[data-expanded=true],.finance-archive-toggle svg:last-child{transition:none!important;animation:none!important}.finance-page button:not(:disabled):active{transform:none!important}}
+
+/* Silken Loading — keep geometry close to ready content, with no artificial wait. */
+.finance-fund[data-skeleton]>.skeleton-layout{gap:0}
+.finance-fund[data-skeleton] .skeleton-layout .finance-fund-header>.skeleton-stack{flex:1}
+.finance-fund[data-skeleton] .finance-stable-progress.skeleton-stack{display:grid;align-content:center;gap:7px}
+.finance-fund[data-skeleton] .finance-stable-amount{align-items:center}
+.finance-fund[data-skeleton] .finance-footer{cursor:default}
+.finance-management-loading{display:grid;gap:16px;min-width:0;max-width:560px}
+.savings-overview-skeleton>.skeleton-layout{gap:16px}
+.activity-skeleton{padding:2px 0;max-width:560px}
+.activity-skeleton>.skeleton-layout{gap:12px}
+.contributions-skeleton{max-width:560px;min-width:0;padding:0 2px}
+.contributions-skeleton .contribution-value{block-size:2.8em}
