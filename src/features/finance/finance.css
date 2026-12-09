@@ -135,3 +135,12 @@
  .finance-stable-stats{block-size:3.6rem}
  .finance-fund .finance-stable-note,.finance-fund .savings-stable-note{block-size:4.05em}
 }
+
+/* Simply Together: progressive disclosure keeps account machinery out of the daily flow. */
+.finance-setup-options{display:grid;gap:10px;border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+.finance-setup-options summary{min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:600;color:var(--accent);list-style:none}
+.finance-setup-options summary::after{content:'⌄';margin-left:auto}.finance-setup-options[open] summary::after{transform:rotate(180deg)}
+.finance-setup-options:not([open]){padding-block:0}.finance-setup-options summary::-webkit-details-marker{display:none}
+.finance-setup-options[open]>label,.finance-setup-options[open]>input,.finance-setup-options[open]>p{margin-block-start:8px}.finance-setup-options input{width:100%;min-width:0;box-sizing:border-box}
+.finance-simple-progress{display:grid;gap:5px;padding:4px 2px;color:var(--text)}.finance-simple-progress .finance-track{background:var(--surface-soft)}.finance-simple-progress .finance-track>span{background:var(--accent)}.finance-simple-progress small{color:var(--text-muted);font-size:.75rem}.finance-simple-progress .finance-progress-label{color:var(--text)}
+.finance-simple-actions{margin-block:0 2px}.finance-management .finance-archive-items{padding-top:6px}
