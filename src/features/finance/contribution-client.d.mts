@@ -1,0 +1,11 @@
+export type ContributionAccount={id:string;label:string;balanceSen:number};
+export type ContributionActivity={eventId:string;originalId:string;accountId:string;label:string;kind:'contribution'|'reversal';amountSen:number;createdAt:number;actor:'you'|'partner'|'unallocated';reversed:0|1;canReverse:0|1};
+export type ContributionData={accounts:ContributionAccount[];activity:ContributionActivity[]};
+export type ContributionPayload={action:'record';requestKey:string;accountId:string;amountSen:number}|{action:'reverse';requestKey:string;eventId:string};
+export type PendingContribution={payload:ContributionPayload;amountSen:number;accountId:string};
+export type ContributionReceipt={eventId:string;accountId:string;kind:'contribution'|'reversal';amountSen:number;relatedId:string|null;createdAt:number};
+export function contributionKey():string;
+export function isContributionActivity(v:unknown):v is ContributionActivity;
+export function isContributionData(v:unknown):v is ContributionData;
+export function matchesContributionReceipt(v:unknown,pending:PendingContribution):v is {receipt:ContributionReceipt;replayed:boolean};
+export function canRecordContribution(a:ContributionAccount|undefined,amount:number|null):boolean;

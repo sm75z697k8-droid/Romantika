@@ -67,6 +67,7 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   assert.deepEqual(ownerView.contributions,{youSen:0,partnerSen:2000,combinedSen:2000,unallocatedSen:0,partnerState:'connected'});
   assert.deepEqual(partnerView.contributions,{youSen:2000,partnerSen:0,combinedSen:2000,unallocatedSen:0,partnerState:'connected'});
   assert.equal(await combinedSummary.read('partner','owner-hash',now),null);
+  const activity=await contributions.read('owner','owner-hash',now);assert.equal(activity.accounts[0].balanceSen,7000);assert.equal(activity.activity.length,3);assert.equal(activity.activity.filter(x=>x.kind==='reversal').length,1);assert.ok(activity.activity.every(x=>x.canReverse===0));
   await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
   assert.equal((await contributions.change('partner','partner-hash',{...entry,requestKey:key(903)},now)).status,'denied');
   assert.equal(await combinedSummary.read('partner','partner-hash',now),null);

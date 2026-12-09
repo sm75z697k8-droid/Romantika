@@ -15,6 +15,7 @@ import {isWorkspace,type Workspace} from '../features/workspace/WorkspaceChapter
 import {recoveryUrl} from '../features/auth/session-navigation';
 import {SessionRecovery} from '../features/auth/SessionRecovery';
 import {MorePage,type MoreFocus} from '../features/more/MorePage';
+import {ContributionSession} from '../features/finance/ContributionSession';
 import {HomePage} from '../features/home/HomePage';
 import {SavingsPage} from '../features/finance/SavingsPage';
 
@@ -142,7 +143,7 @@ export function App(){
   if(profileFlow==='edit'&&profile&&workspace&&!joining)return <ProfileEditor profile={profile} entry={returnFocus==='language'?'language':'profile'} onClose={closeMilestones} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileNotice(true);closeMilestones();}}/>;
   if(profileFlow==='workspace-edit'&&profile&&workspace&&!joining)return <MilestoneEditor workspace={workspace} locale={profile.locale} onClose={closeMilestones} onSaved={saved=>{profileRevision.current++;setWorkspace(previous=>({...saved,partnerName:previous?.partnerName??null}));setMilestoneNotice(true);closeMilestones();}}/>;
   if(!profile||!workspace||profileFlow||invitationMode)return <ProfileOnboarding settingsMode={active==='more'&&!joining&&(profileFlow==='edit'||profileFlow==='workspace-edit'||profileFlow==='invitation')} onJoined={(saved,space)=>{profileRevision.current++;setProfile(saved);setWorkspace(space);setRecipientFlow(false);setInviteToken('');setProfileFlow(null);window.history.replaceState(null,'','/app');setActive('home');window.scrollTo(0,0);}} onSwitchAccount={value=>void signOut(value)} invitationMode={invitationMode} joining={joining} inviteToken={inviteToken} onInvitationFinish={()=>{profileRevision.current++;setProfile(p=>p?{...p,completedChapters:3}:p);setProfileFlow(null);refreshCheck.current();if(active!=='more')window.scrollTo(0,0);}} onInvitationCancel={()=>{window.history.replaceState(null,'','/app');setInviteToken('');setRecipientFlow(!workspace&&!canCreateWorkspace);setProfileFlow(null);window.scrollTo(0,0);}} initial={profile} editing={profileFlow==='edit'} workspaceMode={!!profile&&profileFlow!=='edit'&&profileFlow!=='previous'&&(!workspace||profileFlow==='workspace'||profileFlow==='workspace-edit')} workspaceEditing={profileFlow==='workspace-edit'} workspace={workspace} onSaved={saved=>{profileRevision.current++;setProfile(saved);setProfileFlow(mode=>mode==='edit'?'edit':joining?'invitation':'workspace');}} onWorkspaceSaved={saved=>{profileRevision.current++;setWorkspace(previous=>({...saved,partnerName:previous?.partnerName??null}));setProfile(p=>p?{...p,completedChapters:Math.max(2,p.completedChapters)}:p);setProfileFlow(mode=>mode==='workspace-edit'?'workspace-edit':'invitation');}} onWorkspaceBack={()=>{setProfileFlow(profileFlow==='workspace-edit'?null:'previous');if(active!=='more')window.scrollTo(0,0);}} onFinish={()=>{setProfileFlow(null);if(active!=='more')window.scrollTo(0,0);}} onSignOut={()=>void signOut()} signingOut={busy} signOutError={problem}/>;
-  return <div className="app-shell">
+  return <ContributionSession><div className="app-shell">
     <Header/><DesktopSidebar active={active}/>
     <main className={'preview-stage'+(active==='more'?' more-stage':active==='home'?' home-stage':active==='savings'?' finance-stage':'')} id="main-content" aria-labelledby="section-title">
       {active==='home'?<HomePage profile={profile} workspace={workspace}/>:active==='savings'?<SavingsPage locale={profile.locale}/>:active==='more'?<MorePage profileNotice={profileNotice} milestoneNotice={milestoneNotice} profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={problem} onOpen={(destination,focus)=>{returnScroll.current=window.scrollY;setReturnFocus(focus??destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
@@ -150,5 +151,5 @@ export function App(){
         <p>{section.description}</p><div className="preview-note">{section.phase} · Feature not built yet</div>
       </div>}
     </main><BottomNavigation active={active}/>
-  </div>;
+  </div></ContributionSession>;
 }

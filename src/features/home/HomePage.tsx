@@ -3,6 +3,7 @@ import {Sunrise,Sun,Sunset,MoonStar} from 'lucide-react';
 import type {Profile} from '../profile/ProfileOnboarding';
 import {homeGreeting} from './greeting.mjs';
 import './home.css';
+import {ContributionSection} from '../finance/ContributionSection';
 import {WeddingFundCard} from '../finance/WeddingFundCard';
 import {useBalancePrivacy,useFinanceSummary} from '../finance/useFinance';
 
@@ -37,5 +38,6 @@ export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspac
    <p>{greeting.note}</p>
   </header>
   <WeddingFundCard view={view} locale={profile.locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()} home/>
+  <ContributionSection view={view} locale={profile.locale} hidden={hidden} refresh={refresh} name={profile.displayName} partnerName={workspace.partnerName} role={workspace.role}/>
  </div>;
 }

@@ -2,7 +2,8 @@
 export function accountActivity(data,accountId=null,limit=20){
  const rows=[
   ...data.changes.map(x=>({key:x.requestKey,accountId:x.accountId,when:x.createdAt,kind:x.action,delta:x.action==='correct'||x.action==='reset'?x.afterSen-x.beforeSen:null,actor:x.actor})),
-  ...data.openings.map(x=>({key:x.id,accountId:x.accountId,when:x.createdAt,kind:'opening',delta:x.amountSen,actor:x.actor}))
+  ...data.openings.map(x=>({key:x.id,accountId:x.accountId,when:x.createdAt,kind:'opening',delta:x.amountSen,actor:x.actor})),
+  ...(data.contributions??[]).map(x=>({key:x.eventId,accountId:x.accountId,when:x.createdAt,kind:x.kind==='reversal'?'contribution_reversal':'contribution',delta:x.kind==='reversal'?-x.amountSen:x.amountSen,actor:x.actor}))
  ];
  return rows.filter(x=>accountId===null||x.accountId===accountId).sort((a,b)=>b.when-a.when).slice(0,limit);
 }

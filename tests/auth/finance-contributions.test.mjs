@@ -104,7 +104,8 @@ test('HTTP contribution endpoint gates disabled, origin, identity, body and rece
  assert.equal((await handler(request(v,{'sec-fetch-site':'cross-site'}))).status,403);
  assert.equal((await handler(request(v,{cookie:''}))).status,401);
  assert.equal((await handler(request({...v,contributorId:'partner'}))).status,400);
- assert.equal((await handler(request(v,{},'GET'))).status,405);
+ const empty=await handler(request(v,{},'GET'));assert.equal(empty.status,200);assert.equal((await empty.json()).activity.length,0);
+ assert.equal((await handler(request(v,{},'DELETE'))).status,405);
  const r=await handler(request());assert.equal(r.status,201);assert.match(r.headers.get('cache-control'),/no-store/);
  const result=await r.json();const replay=await handler(request());assert.equal(replay.status,200);assert.deepEqual((await replay.json()).receipt,result.receipt);
  assert.equal((await handler(request({...v,amountSen:200}))).status,409);
@@ -178,4 +179,34 @@ test('summary validation rejects overflow, inconsistent snapshots and malformed 
  for(const bad of [{...row,youSen:-1},{...row,partnerSen:null},{...row,partnerConnected:0},{...row,youSen:Number.MAX_SAFE_INTEGER},{...row,unallocatedSen:Number.MAX_SAFE_INTEGER},{...row,partnerSen:0.5}])assert.throws(()=>summarizeContributions([bad]));
  assert.throws(()=>summarizeContributions([row,{...row,youSen:101}]));
  for(const bad of [{...valid,combinedSen:301},{...valid,partnerSen:null},{...valid,partnerState:'not_connected'},{...valid,unallocatedSen:-1},{...valid,youSen:Number.MAX_SAFE_INTEGER}])assert.equal(isContributionSummary(bad),false);
+});
+
+test('authorized contribution history includes original and reversal, scoped eligibility and legacy attribution',async()=>{
+ const f=await fixture();try{
+ const {db,hashes}=f,store=createContributionStore(adapter(db)),h=hashes.owner;
+ await f.store.create('owner',h,{label:'Synthetic',openingSen:1000,targetSen:null,expectedRevision:0},now);
+ const a=db.prepare('SELECT id FROM finance_accounts').get().id;
+ const own=await store.change('owner',h,{action:'record',accountId:a,amountSen:83500,requestKey:key(1400)},now);
+ const other=await store.change('partner',hashes.partner,{action:'record',accountId:a,amountSen:40000,requestKey:key(1401)},now);
+ let history=await store.read('owner',h,now);
+ assert.equal(history.accounts[0].balanceSen,124500);
+ assert.equal(history.activity.find(x=>x.eventId===own.receipt.eventId).canReverse,1);
+ assert.equal(history.activity.find(x=>x.eventId===other.receipt.eventId).canReverse,0);
+ const partner=await store.read('partner',hashes.partner,now);
+ assert.equal(partner.activity.find(x=>x.eventId===other.receipt.eventId).actor,'you');
+ assert.equal(partner.activity.find(x=>x.eventId===other.receipt.eventId).canReverse,1);
+ assert.equal(await store.read('outsider',hashes.outsider,now),null);
+ assert.equal(await store.read('partner',h,now),null);
+ assert.equal(await store.read('owner',h,now+100),null);
+ const reversed=await store.change('owner',h,{action:'reverse',eventId:own.receipt.eventId,requestKey:key(1402)},now);
+ db.prepare("INSERT INTO finance_events(id,workspace_id,actor_id,request_key,kind,amount_sen,destination_id,created_at) VALUES(?,'space','owner',?,'contribution',200,?,?)").run(key(1403),key(1404),a,now);
+ history=await store.read('owner',h,now);
+ assert.equal(history.accounts[0].balanceSen,41200);
+ assert.deepEqual(history.activity.map(x=>[x.kind,x.amountSen,x.actor,x.reversed,x.canReverse]),[['contribution',200,'unallocated',0,0],['reversal',83500,'you',1,0],['contribution',40000,'partner',0,0],['contribution',83500,'you',1,0]]);
+ assert.equal(history.activity[1].originalId,own.receipt.eventId);assert.equal(history.activity[1].eventId,reversed.receipt.eventId);
+ const mg=await createManagementStore(adapter(db),{contributions:true}).read('owner',h,now);
+ assert.deepEqual(mg.contributions,history.activity);
+ assert.ok(!Object.hasOwn(await createManagementStore(adapter(db)).read('owner',h,now),'contributions'));
+ assert.ok(!JSON.stringify(history).includes('owner-hash'));assert.ok(!JSON.stringify(history).includes(key(1400)));
+ }finally{f.db.close();}
 });
