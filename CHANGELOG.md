@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2.1 — Simply Together
+- Use Wedding Savings automatically during guided setup; optional naming under Additional options and a zero-start default. Opening balances still do not count as individual contributions.
+- Select a sole shared savings account automatically; preserve selection for multiple accounts and explicit review.
+- Savings prioritizes contribution recording, target and recent activity, with account details and archives inside Manage savings. Existing ledger and authorization unchanged.
+
+
 ## 0.10.2 — Built by Both of Us
 - Introduce self-attributed recorded contributions and audited full reversals, exact shared financial snapshots, compact Home contribution totals, bilingual review and receipt sheets, and signed Savings history.
 - Add immutable attribution migration 010; opening balances and pre-existing records are not backfilled. Preserve existing financial privacy and ledger constraints.
