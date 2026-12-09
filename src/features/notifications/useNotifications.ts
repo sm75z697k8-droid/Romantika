@@ -8,13 +8,13 @@ const url='/api/notifications';
 export function useNotifications(){
  const {hidden}=useBalancePrivacy(),privacy=useRef(hidden);privacy.current=hidden;
  const [view,setView]=useState<View>(()=>empty('loading')),[busy,setBusy]=useState(false),[notice,setNotice]=useState<'saved'|'conflict'|'failed'|null>(null);
- const alive=useRef(false),current=useRef(view),pending=useRef<AbortController|null>(null),mutation=useRef<AbortController|null>(null),epoch=useRef(0),last=useRef(0);
+ const alive=useRef(false),current=useRef(view),pending=useRef<AbortController|null>(null),mutation=useRef<AbortController|null>(null),epoch=useRef(0),last=useRef(0),expiry=useRef<number|undefined>(undefined);
  const publish=useCallback((v:View)=>{current.current=v;setView(v);},[]);
- const clear=useCallback((status:Status='loading')=>{epoch.current++;pending.current?.abort();pending.current=null;mutation.current?.abort();mutation.current=null;setBusy(false);setNotice(null);publish(empty(status));},[publish]);
+ const clear=useCallback((status:Status='loading')=>{epoch.current++;window.clearTimeout(expiry.current);pending.current?.abort();pending.current=null;mutation.current?.abort();mutation.current=null;setBusy(false);setNotice(null);publish(empty(status));},[publish]);
  const refresh=useCallback(async()=>{
   if(!alive.current||document.visibilityState!=='visible'||mutation.current)return;
   pending.current?.abort();const c=new AbortController();pending.current=c;const generation=epoch.current;
-  if(!navigator.onLine){publish(empty('unavailable'));return;}
+  if(!navigator.onLine){pending.current=null;publish(empty('unavailable'));return;}
   if(!current.current.inbox)publish(empty('loading'));
   const timer=window.setTimeout(()=>c.abort(),12000);
   try{
@@ -23,7 +23,7 @@ export function useNotifications(){
    if(r.status===503&&raw.error==='notifications_not_enabled'){publish(empty('disabled'));return;}
    if(r.status===401||r.status===403){publish(empty('denied'));return;}
    const inbox=parseInbox(raw);if(!r.ok||!inbox)throw Error();
-   last.current=Date.now();publish({status:'ready',inbox:privacy.current?redactInbox(inbox):inbox});
+   last.current=Date.now();publish({status:'ready',inbox:privacy.current?redactInbox(inbox):inbox});window.clearTimeout(expiry.current);expiry.current=window.setTimeout(()=>{if(alive.current&&generation===epoch.current&&!mutation.current)publish(empty('unavailable'));},120000);
   }catch{if(alive.current&&pending.current===c&&generation===epoch.current)publish(empty('unavailable'));}
   finally{window.clearTimeout(timer);if(pending.current===c)pending.current=null;}
  },[publish]);
@@ -35,7 +35,7 @@ export function useNotifications(){
   // only, throttled, plus on foreground and opening the inbox.
   const interact=()=>{if(current.current.status!=='disabled'&&Date.now()-last.current>60000&&!pending.current&&!mutation.current)void refresh();};
   document.addEventListener('visibilitychange',visible);window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);window.addEventListener('online',show);window.addEventListener('offline',offline);window.addEventListener('pointerdown',interact);window.addEventListener('keydown',interact);
-  return()=>{alive.current=false;epoch.current++;pending.current?.abort();mutation.current?.abort();pending.current=null;mutation.current=null;document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);window.removeEventListener('online',show);window.removeEventListener('offline',offline);window.removeEventListener('pointerdown',interact);window.removeEventListener('keydown',interact);};
+  return()=>{alive.current=false;epoch.current++;window.clearTimeout(expiry.current);pending.current?.abort();mutation.current?.abort();pending.current=null;mutation.current=null;document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);window.removeEventListener('online',show);window.removeEventListener('offline',offline);window.removeEventListener('pointerdown',interact);window.removeEventListener('keydown',interact);};
  },[refresh,clear]);
  useEffect(()=>{if(hidden&&current.current.inbox)publish({...current.current,inbox:redactInbox(current.current.inbox)});if(!hidden&&current.current.status==='ready')void refresh();},[hidden,publish,refresh]);
  async function write(method:'PATCH'|'POST',body:unknown){
@@ -49,9 +49,9 @@ export function useNotifications(){
    if(r.status===503&&raw.error==='notifications_not_enabled'){clear('disabled');return false;}
    if(r.status===409){setNotice('conflict');}
    else if(!r.ok||(method==='PATCH'?!parsePreferences(raw.preferences):raw.saved!==true))throw Error();
-   else{result=true;setNotice('saved');}
+   else{result=true;setNotice('saved');if(method==='PATCH'&&raw.preferences.showAmounts===false&&current.current.inbox)publish({...current.current,inbox:redactInbox(current.current.inbox)});}
   }catch{if(alive.current&&generation===epoch.current)setNotice('failed');}
-  finally{window.clearTimeout(timer);if(mutation.current===c){mutation.current=null;if(alive.current&&generation===epoch.current){setBusy(false);await refresh();}}}
+  finally{window.clearTimeout(timer);if(mutation.current===c){mutation.current=null;if(alive.current&&generation===epoch.current){publish(empty('loading'));await refresh();if(alive.current&&generation===epoch.current)setBusy(false);}}}
   return result;
  }
  return {view,hidden,busy,notice,refresh,clearNotice:()=>setNotice(null),save:(p:Preferences)=>write('PATCH',preferencePayload(p)),mark:(eventId:string,all=false)=>write('POST',{action:all?'read_through':'read',eventId})};
