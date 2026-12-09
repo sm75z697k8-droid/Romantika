@@ -3,15 +3,16 @@ import {createRoot} from 'react-dom/client';
 import {SavingsPage} from '../../../src/features/finance/SavingsPage';
 import {ContributionSession} from '../../../src/features/finance/ContributionSession';
 const key=n=>n.toString(16).padStart(64,'0'),accountId=key(1),archivedId=key(2),now=2000000000;
-let configured=false,request=null,createdLabel='Wedding Savings',target=null;
+let configured=false,request=null,createdLabel='Wedding Savings',target=null,revision=0,patches=0;
 const totals={youSen:0,partnerSen:0,combinedSen:0,unallocatedSen:0,partnerState:'connected'};
-const summary=()=>({currency:'MYR',balanceSen:configured?0:null,targetSen:target,revision:target?1:0,state:configured?(target?'zero':'no_target'):'unconfigured',progressTenths:configured&&target?'0':null,fillTenths:configured&&target?0:null,remainingSen:configured&&target?target:null,surplusSen:configured&&target?0:null,verifiedAt:now,contributions:totals});
+const summary=()=>({currency:'MYR',balanceSen:configured?0:null,targetSen:target,revision,state:configured?(target?'zero':'no_target'):'unconfigured',progressTenths:configured&&target?'0':null,fillTenths:configured&&target?0:null,remainingSen:configured&&target?target:null,surplusSen:configured&&target?0:null,verifiedAt:now,contributions:totals});
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
 window.fetch=async(url,opts)=>{
+ if(url==='/api/finance/summary'&&opts?.method==='PATCH'){const v=JSON.parse(opts.body);if(v.expectedRevision!==revision)throw Error('stale revision');target=v.targetSen;revision++;patches++;return response({revision});}
  if(url==='/api/finance/summary')return response({summary:summary()});
  if(url==='/api/finance/manage')return response({accounts:configured?[{id:accountId,label:createdLabel,archived:0,revision:0,balanceSen:0,openingOnly:1,createdAt:now},{id:archivedId,label:'Synthetic archived',archived:1,revision:1,balanceSen:0,openingOnly:1,createdAt:now}]:[],changes:[],openings:[],contributions:[]});
  if(url==='/api/finance/contributions')return response({accounts:configured?[{id:accountId,label:createdLabel,balanceSen:0}]:[],activity:[]});
- if(url==='/api/finance/setup'&&opts?.method==='POST'){request=JSON.parse(opts.body);createdLabel=request.label;target=request.targetSen;configured=true;return response({created:true},201);}
+ if(url==='/api/finance/setup'&&opts?.method==='POST'){request=JSON.parse(opts.body);createdLabel=request.label;target=request.targetSen;revision=target?1:0;configured=true;return response({created:true},201);}
  throw Error('unexpected request '+url);
 };
 localStorage.setItem('romantika.finance.hidden','false');
@@ -36,8 +37,11 @@ async function run(){
  check(request.label==='Wedding Savings'&&request.openingSen===0&&request.targetSen===3000000&&request.expectedRevision===0,'incorrect setup payload');
  check(!host.textContent.includes('Synthetic archived'),'archived account not collapsed');
  check(!host.querySelector('.finance-account-row'),'account row not collapsed');
- await click('Manage target');check(document.querySelector('.finance-goal-editor').open,'target action did not open editor');
- document.querySelector('.finance-goal-editor').open=false;await pause();
+ const goal=await wait(()=>document.querySelector('.finance-goal-row'),'target missing');const before=host.querySelector('.finance-history').offsetTop;goal.click();await wait(()=>document.querySelector('dialog[open] #finance-target'),'target sheet missing');
+ check(host.querySelector('.finance-history').offsetTop===before,'target sheet moved page');
+ await fill('finance-target','25000');await click('Cancel',document.querySelector('dialog[open]'));await click('Continue editing',document.querySelector('dialog[open]'));await click('Save target',document.querySelector('dialog[open]'));
+ await wait(()=>patches===1&&goal.textContent.includes('25,000.00'),'saved target missing');await click('Done',document.querySelector('dialog[open]'));await wait(()=>!document.querySelector('dialog[open]'),'target sheet did not close');
+ goal.click();await wait(()=>document.querySelector('dialog[open] #finance-target'),'target sheet missing on reopen');await click('Clear target',document.querySelector('dialog[open]'));await click('Clear target',document.querySelector('dialog[open]'));await wait(()=>patches===2&&goal.textContent.includes('Not set yet'),'clear target failed');await click('Done',document.querySelector('dialog[open]'));await wait(()=>!document.querySelector('dialog[open]'),'clear sheet did not close');
  await click('Manage savings');check(host.querySelector('.finance-account-row'),'account management inaccessible');
  await click('Archived accounts1');check(host.textContent.includes('Synthetic archived'),'archive inaccessible');
  await click('Record savings');const edit=await wait(()=>document.querySelector('dialog[open] #contribution-amount'),'record editor missing');check(!document.querySelector('#contribution-account'),'sole account picker shown');check(edit.value==='','contribution amount not empty');
