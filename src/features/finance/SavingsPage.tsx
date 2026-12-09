@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent,type RefObject} from 'react';
 import {Plus,LockKeyhole,Target,ChevronRight} from 'lucide-react';
 import {SavingsBalanceCard,GoalProgress,copy,type FinanceLocale} from './WeddingFundCard';
 import {useBalancePrivacy,useFinanceSummary} from './useFinance';
@@ -38,7 +38,7 @@ function useFinanceWrite(refresh:()=>Promise<void>){
  return {busy,notice,save,setNotice};
 }
 function Notice({notice,locale}:{notice:SaveResult|null;locale:FinanceLocale}){const c=words[locale];return notice?<p className="finance-form-notice" role="status">{c[notice]}</p>:null;}
-function TargetForm({summary,locale,ready,refresh,open,onClose,trigger}:{summary:FinanceSummary;locale:FinanceLocale;ready:boolean;refresh:()=>Promise<void>;open:boolean;onClose:()=>void;trigger:React.RefObject<HTMLElement|null>}){
+function TargetForm({summary,locale,ready,refresh,open,onClose,trigger}:{summary:FinanceSummary;locale:FinanceLocale;ready:boolean;refresh:()=>Promise<void>;open:boolean;onClose:()=>void;trigger:RefObject<HTMLElement|null>}){
  const c=words[locale],[draft,setDraft]=useState(()=>asInput(summary.targetSen)),[revision,setRevision]=useState(summary.revision);
  const {busy,notice,save,setNotice}=useFinanceWrite(refresh);
  const [requiresReview,setRequiresReview]=useState(false);
@@ -47,13 +47,13 @@ function TargetForm({summary,locale,ready,refresh,open,onClose,trigger}:{summary
  useEffect(()=>{if(open){setDraft(asInput(summary.targetSen));setRevision(summary.revision);setNotice(null);setRequiresReview(false);setConfirmClear(false);setDiscard(false);}},[open]);
  const parsed=parseAmount(draft),conflict=revision!==summary.revision,changed=parsed!==summary.targetSen,valid=parsed!==null&&parsed>0;
  useEffect(()=>{if(notice==='saved'&&revision!==summary.revision){setDraft(asInput(summary.targetSen));setRevision(summary.revision);}},[notice,revision,summary.revision,summary.targetSen]);
- function submit(e:FormEvent){e.preventDefault();if(ready&&!busy&&!conflict&&!requiresReview&&valid&&changed)void save('/api/finance/summary','PATCH',{targetSen:parsed,expectedRevision:revision});}
+ function submit(e:FormEvent){e.preventDefault();if(open&&!discard&&!confirmClear&&ready&&!busy&&!conflict&&!requiresReview&&valid&&changed)void save('/api/finance/summary','PATCH',{targetSen:parsed,expectedRevision:revision});}
  function loadLatest(){setDraft(asInput(summary.targetSen));setRevision(summary.revision);setNotice(null);setRequiresReview(false);}
- function close(){if(busy)return;if(discard||confirmClear){setDiscard(false);setConfirmClear(false);return;}if(draft!==asInput(summary.targetSen)&&notice!=='saved'){setDiscard(true);return;}onClose();}
+ function close(){if(busy)return;if(discard||confirmClear){setDiscard(false);setConfirmClear(false);return;}if(draft!==asInput(summary.targetSen)){setDiscard(true);return;}onClose();}
  const cancel=locale==='ms'?'Batal':'Cancel';
  return <SettingsSheet open={open} title={c.target} closeText={locale==='ms'?'Tutup':'Close'} onClose={close} trigger={trigger} id="finance-target-sheet"><form className="finance-form finance-target-form" onSubmit={submit}>
   {discard?<><p role="alert">{locale==='ms'?'Buang perubahan belum disimpan?':'Discard unsaved changes?'}</p><button type="button" className="finance-primary" onClick={()=>{setDiscard(false);onClose();}}>{locale==='ms'?'Buang perubahan':'Discard changes'}</button><button type="button" className="finance-secondary" onClick={()=>setDiscard(false)}>{locale==='ms'?'Teruskan mengedit':'Continue editing'}</button></>:confirmClear?<><p>{c.remove}? {c.targetNote}</p><button type="button" className="finance-primary" disabled={!ready||busy||conflict} onClick={()=>{setConfirmClear(false);void save('/api/finance/summary','PATCH',{targetSen:null,expectedRevision:revision});}}>{c.remove}</button><button type="button" className="finance-secondary" onClick={()=>setConfirmClear(false)}>{cancel}</button></>:<><p>{c.targetNote}</p>
-  <label htmlFor="finance-target">{c.targetLabel}</label><input id="finance-target" placeholder="0.00" inputMode="decimal" autoComplete="off" maxLength={14} value={draft} onChange={e=>setDraft(e.target.value)} disabled={busy||!ready||conflict}/>
+  <label htmlFor="finance-target">{c.targetLabel}</label><input id="finance-target" placeholder="0.00" inputMode="decimal" autoComplete="off" maxLength={14} value={draft} onChange={e=>{setDraft(e.target.value);if(notice==='saved')setNotice(null);}} disabled={busy||!ready||conflict}/>
   {draft!==''&&!valid&&<p role="status">{c.invalid}</p>}
   <div className="finance-form-actions"><button className="finance-primary" disabled={busy||!ready||!valid||!changed||conflict||requiresReview}>{busy?c.saving:c.save}</button>{summary.targetSen!==null&&!conflict&&<button type="button" className="finance-secondary" disabled={busy||!ready||requiresReview} onClick={()=>setConfirmClear(true)}>{c.remove}</button>}</div>
   {(conflict||requiresReview)&&<><p role="status">{notice==='saved'?c.saved:c.conflict}</p><button type="button" className="finance-secondary" disabled={!ready||busy} onClick={loadLatest}>{c.load}</button></>}
