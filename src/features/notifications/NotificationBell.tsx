@@ -30,12 +30,14 @@ function InboxList({inbox,locale,hidden,busy,mark}:{inbox:Inbox;locale:Locale;hi
  </div>;
 }
 export function NotificationBell({locale}:{locale:Locale}){
- const c=copy[locale],n=useNotifications(),[open,setOpen]=useState(false),[settings,setSettings]=useState(false),[draft,setDraft]=useState<Preferences|null>(null),[discard,setDiscard]=useState<'close'|'back'|null>(null);
+ const c=copy[locale],n=useNotifications(),[seen,setSeen]=useState(false),[open,setOpen]=useState(false),[settings,setSettings]=useState(false),[draft,setDraft]=useState<Preferences|null>(null),[discard,setDiscard]=useState<'close'|'back'|null>(null);
  const dialog=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null),trigger=useRef<HTMLButtonElement>(null);
- const inbox=n.view.inbox,visible=n.view.status!=='disabled';
+ const inbox=n.view.inbox,visible=n.view.status!=='disabled'&&n.view.status!=='denied'&&(!!inbox||seen);
+ useEffect(()=>{if(n.view.status==='ready')setSeen(true);if(n.view.status==='disabled'||n.view.status==='denied')setSeen(false);},[n.view.status]);
  const motion=useSheetMotion({open:open&&visible,dialog,initial:heading,trigger});
- const dirty=!!draft&&!!inbox&&fields.some(k=>draft[k]!==inbox.preferences[k]);
- useEffect(()=>{if(inbox&&settings)setDraft(inbox.preferences);},[inbox?.preferences.revision,settings]);
+ const baseline=useRef<Preferences|null>(null);
+ const dirty=!!draft&&!!baseline.current&&fields.some(k=>draft[k]!==baseline.current![k]);
+ useEffect(()=>{if(inbox&&settings){baseline.current=inbox.preferences;setDraft(inbox.preferences);}},[inbox?.preferences.revision,settings]);
  useEffect(()=>{if(n.view.status==='disabled'||n.view.status==='denied'){setOpen(false);setSettings(false);setDraft(null);setDiscard(null);}},[n.view.status]);
  useEffect(()=>{const hide=()=>{if(document.visibilityState!=='visible'){setOpen(false);setSettings(false);setDraft(null);setDiscard(null);}};const pagehide=()=>{setOpen(false);setSettings(false);setDraft(null);setDiscard(null);};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',pagehide);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',pagehide);};},[]);
  function finish(action:'close'|'back'){setDiscard(null);setDraft(null);setSettings(false);n.clearNotice();if(action==='close')setOpen(false);}
@@ -55,7 +57,7 @@ export function NotificationBell({locale}:{locale:Locale}){
  {fields.map(k=><label className="notification-preference" key={k}><span><strong>{c[k]}</strong><small>{c[k+'Note' as 'contributionsNote'|'correctionsNote'|'showAmountsNote'|'badgeNote']}</small></span><input type="checkbox" role="switch" checked={draft[k]} disabled={n.busy} onChange={e=>setDraft(old=>old?{...old,[k]:e.target.checked}:old)}/></label>)}
  <button type="button" className="milestone-save" disabled={!dirty||n.busy} onClick={()=>void n.save(draft)}>{n.busy?c.saving:c.save}</button>
  <DeviceSettings locale={locale} embedded/>
- </div>:<><div className="notification-intro"><p>{c.subtitle}</p><div><button type="button" className="notification-icon-action" aria-label={c.refresh} disabled={n.busy} onClick={()=>void n.refresh()}><RefreshCw size={18}/></button><button type="button" className="notification-icon-action" aria-label={c.settings} disabled={n.busy} onClick={()=>{setSettings(true);setDraft(inbox.preferences);n.clearNotice();}}><Settings2 size={19}/></button></div></div><InboxList inbox={inbox} locale={locale} hidden={n.hidden} busy={n.busy} mark={n.mark}/></>}
+ </div>:<><div className="notification-intro"><p>{c.subtitle}</p><div><button type="button" className="notification-icon-action" aria-label={c.refresh} disabled={n.busy} onClick={()=>void n.refresh()}><RefreshCw size={18}/></button><button type="button" className="notification-icon-action" aria-label={c.settings} disabled={n.busy} onClick={()=>{setSettings(true);baseline.current=inbox.preferences;setDraft(inbox.preferences);n.clearNotice();}}><Settings2 size={19}/></button></div></div><InboxList inbox={inbox} locale={locale} hidden={n.hidden} busy={n.busy} mark={n.mark}/></>}
  </>}
  </div>}
  </dialog></>;
