@@ -43,14 +43,13 @@ export function NotificationBell({locale}:{locale:Locale}){
  function finish(action:'close'|'back'){setDiscard(null);setDraft(null);setSettings(false);n.clearNotice();if(action==='close')setOpen(false);}
  function leave(action:'close'|'back'){if(n.busy)return;if(dirty){setDiscard(action);return;}finish(action);}
  function show(){setOpen(true);setSettings(false);setDraft(null);setDiscard(null);n.clearNotice();void n.refresh();}
- if(!visible)return null;
  const unread=inbox?.unread??0;
- return <><button type="button" ref={trigger} className="theme-button notification-bell" aria-label={c.title+(unread>0?' ('+unread+' '+c.unread+')':'')} aria-haspopup="dialog" aria-expanded={open} aria-controls="notification-centre" onClick={show}><span className="theme-button-face"><Bell size={19} strokeWidth={1.65} aria-hidden="true"/>{unread>0&&<span className="notification-badge" aria-hidden="true">{unread>99?'99+':unread}</span>}</span></button>
+ return <>{visible&&<button type="button" ref={trigger} className="theme-button notification-bell" aria-label={c.title+(unread>0?' ('+unread+' '+c.unread+')':'')} aria-haspopup="dialog" aria-expanded={open} aria-controls="notification-centre" onClick={show}><span className="theme-button-face"><Bell size={19} strokeWidth={1.65} aria-hidden="true"/>{unread>0&&<span className="notification-badge" aria-hidden="true">{unread>99?'99+':unread}</span>}</span></button>}
  <dialog id="notification-centre" ref={dialog} className="milestone-dialog romantika-sheet notification-sheet" aria-labelledby="notification-heading" onCancel={e=>{e.preventDefault();leave('close');}} onClick={e=>motion.backdrop(e,()=>leave('close'))} onKeyDownCapture={motion.blockClosing}>
  <span className="milestone-handle romantika-sheet-handle" aria-hidden="true" onPointerDown={motion.pointerDown} onPointerUp={e=>motion.pointerUp(e,()=>leave('close'))} onPointerCancel={motion.pointerCancel}/>
  <div className="notification-top"><div>{settings&&open&&<button type="button" className="notification-back" aria-label={c.back} onClick={()=>leave('back')} disabled={n.busy}><ChevronLeft size={18}/>{c.back}</button>}<h2 id="notification-heading" ref={heading} tabIndex={-1}>{settings&&open?c.settings:c.title}</h2></div><button type="button" className="romantika-sheet-close" aria-label={c.close} onClick={()=>leave('close')} disabled={n.busy}><X size={20}/></button></div>
  {/* No retained financial content during exit animation. */}
- {open&&<div className="notification-body">
+ {open&&visible&&<div className="notification-body">
  {discard?<div className="notification-confirm" role="alert"><p>{c.discard}</p><button type="button" className="milestone-save" onClick={()=>finish(discard)}>{c.discardChanges}</button><button type="button" className="notification-text-action" onClick={()=>setDiscard(null)}>{c.continueEditing}</button></div>:<>
  {n.notice&&<p className="notification-notice" role="status">{c[n.notice]}</p>}
  {n.view.status==='loading'?<Loading label={c.loading}/>:!inbox?<div className="notification-empty"><p>{n.view.status==='denied'?c.denied:c.unavailable}</p><button type="button" className="notification-text-action" onClick={()=>void n.refresh()}>{c.retry}</button></div>:settings&&draft?<div className="notification-preferences content-reveal">
