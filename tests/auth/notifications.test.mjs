@@ -15,7 +15,7 @@ const now=2000000000,origin='https://example.test',key=n=>n.toString(16).padStar
 const adapter=db=>({prepare(q){return {bind(...args){return {q,args,async first(){return db.prepare(q).get(...args)??null;},async all(){return {results:db.prepare(q).all(...args)};}};}};},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=stmts.map(({q,args})=>{const s=db.prepare(q);return {results:s.all(...args)};});db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}});
 async function fixture(connected=true){
  const db=createRehearsalDatabase({finance:true,contributions:true});
- db.exec(readFileSync(new URL('../../server/notifications/staged-notifications.sql',import.meta.url),'utf8'));
+ db.exec(readFileSync(new URL('../../server/migrations/011_notifications.sql',import.meta.url),'utf8'));
  db.exec("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1),('outsider',1); INSERT INTO profiles VALUES('owner','Synthetic Owner','en',1,100,101),('partner','Synthetic Partner','ms',1,100,101),('outsider','Synthetic Outsider','en',1,100,101); INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103); INSERT INTO workspace_invitations VALUES('space','invite','invite-hash','partner@example.test',104,86504,NULL,NULL,NULL); ");
  if(connected)db.exec("UPDATE workspace_invitations SET accepted_at=105,accepted_by='partner';");
  const ids={owner:key(100),partner:key(101),outsider:key(102)},hashes={};
