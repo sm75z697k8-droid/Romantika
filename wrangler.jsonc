@@ -26,7 +26,8 @@
     "FINANCE_ENABLED": "true",
     "CONTRIBUTIONS_ENABLED": "true",
     "NOTIFICATIONS_ENABLED": "false",
-    "PUSH_ENABLED": "false"
+    "PUSH_ENABLED": "false",
+    "PUSH_SCHEMA_READY": "false"
   },
   "preview_urls": false
 }
