@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {Plus,LockKeyhole,Target} from 'lucide-react';
+import {useEffect,useRef,useState,type FormEvent,type RefObject} from 'react';
+import {Plus,LockKeyhole,Target,ChevronRight} from 'lucide-react';
 import {SavingsBalanceCard,GoalProgress,copy,type FinanceLocale} from './WeddingFundCard';
 import {useBalancePrivacy,useFinanceSummary} from './useFinance';
 import {parseAmount,formatSen,type FinanceSummary} from './finance-state.mjs';
@@ -38,32 +38,35 @@ function useFinanceWrite(refresh:()=>Promise<void>){
  return {busy,notice,save,setNotice};
 }
 function Notice({notice,locale}:{notice:SaveResult|null;locale:FinanceLocale}){const c=words[locale];return notice?<p className="finance-form-notice" role="status">{c[notice]}</p>:null;}
-function TargetForm({summary,locale,ready,refresh}:{summary:FinanceSummary;locale:FinanceLocale;ready:boolean;refresh:()=>Promise<void>}){
+function TargetForm({summary,locale,ready,refresh,open,onClose,trigger}:{summary:FinanceSummary;locale:FinanceLocale;ready:boolean;refresh:()=>Promise<void>;open:boolean;onClose:()=>void;trigger:RefObject<HTMLElement|null>}){
  const c=words[locale],[draft,setDraft]=useState(()=>asInput(summary.targetSen)),[revision,setRevision]=useState(summary.revision);
  const {busy,notice,save,setNotice}=useFinanceWrite(refresh);
  const [requiresReview,setRequiresReview]=useState(false);
  useEffect(()=>{if(notice==='failed'||notice==='conflict')setRequiresReview(true);},[notice]);
- const [confirmClear,setConfirmClear]=useState(false),clearTrigger=useRef<HTMLElement|null>(null);
+ const [confirmClear,setConfirmClear]=useState(false),[discard,setDiscard]=useState(false);
+ useEffect(()=>{if(open){setDraft(asInput(summary.targetSen));setRevision(summary.revision);setNotice(null);setRequiresReview(false);setConfirmClear(false);setDiscard(false);}},[open]);
  const parsed=parseAmount(draft),conflict=revision!==summary.revision,changed=parsed!==summary.targetSen,valid=parsed!==null&&parsed>0;
  useEffect(()=>{if(notice==='saved'&&revision!==summary.revision){setDraft(asInput(summary.targetSen));setRevision(summary.revision);}},[notice,revision,summary.revision,summary.targetSen]);
- function submit(e:FormEvent){e.preventDefault();if(ready&&!busy&&!conflict&&!requiresReview&&valid&&changed)void save('/api/finance/summary','PATCH',{targetSen:parsed,expectedRevision:revision});}
+ function submit(e:FormEvent){e.preventDefault();if(open&&!discard&&!confirmClear&&ready&&!busy&&!conflict&&!requiresReview&&valid&&changed)void save('/api/finance/summary','PATCH',{targetSen:parsed,expectedRevision:revision});}
  function loadLatest(){setDraft(asInput(summary.targetSen));setRevision(summary.revision);setNotice(null);setRequiresReview(false);}
- return <form className="finance-form" onSubmit={submit}>
-  <h2><Target size={20} aria-hidden="true"/>{c.target}</h2><p>{c.targetNote}</p>
-  <label htmlFor="finance-target">{c.targetLabel}</label><input id="finance-target" inputMode="decimal" autoComplete="off" maxLength={14} value={draft} onChange={e=>setDraft(e.target.value)} disabled={busy||!ready||conflict}/>
+ function close(){if(busy)return;if(discard||confirmClear){setDiscard(false);setConfirmClear(false);return;}if(draft!==asInput(summary.targetSen)){setDiscard(true);return;}onClose();}
+ const cancel=locale==='ms'?'Batal':'Cancel';
+ return <SettingsSheet open={open} title={c.target} closeText={locale==='ms'?'Tutup':'Close'} onClose={close} trigger={trigger} id="finance-target-sheet"><form className="finance-form finance-target-form" onSubmit={submit}>
+  {discard?<><p role="alert">{locale==='ms'?'Buang perubahan belum disimpan?':'Discard unsaved changes?'}</p><button type="button" className="finance-primary" onClick={()=>{setDiscard(false);onClose();}}>{locale==='ms'?'Buang perubahan':'Discard changes'}</button><button type="button" className="finance-secondary" onClick={()=>setDiscard(false)}>{locale==='ms'?'Teruskan mengedit':'Continue editing'}</button></>:confirmClear?<><p>{c.remove}? {c.targetNote}</p><button type="button" className="finance-primary" disabled={!ready||busy||conflict} onClick={()=>{setConfirmClear(false);void save('/api/finance/summary','PATCH',{targetSen:null,expectedRevision:revision});}}>{c.remove}</button><button type="button" className="finance-secondary" onClick={()=>setConfirmClear(false)}>{cancel}</button></>:<><p>{c.targetNote}</p>
+  <label htmlFor="finance-target">{c.targetLabel}</label><input id="finance-target" placeholder="0.00" inputMode="decimal" autoComplete="off" maxLength={14} value={draft} onChange={e=>{setDraft(e.target.value);if(notice==='saved')setNotice(null);}} disabled={busy||!ready||conflict}/>
   {draft!==''&&!valid&&<p role="status">{c.invalid}</p>}
-  <div className="finance-form-actions"><button className="finance-primary" disabled={busy||!ready||!valid||!changed||conflict||requiresReview}>{busy?c.saving:c.save}</button>{summary.targetSen!==null&&!conflict&&<button type="button" className="finance-secondary" disabled={busy||!ready||requiresReview} onClick={e=>{clearTrigger.current=e.currentTarget;setConfirmClear(true);}}>{c.remove}</button>}</div>
+  <div className="finance-form-actions"><button className="finance-primary" disabled={busy||!ready||!valid||!changed||conflict||requiresReview}>{busy?c.saving:c.save}</button>{summary.targetSen!==null&&!conflict&&<button type="button" className="finance-secondary" disabled={busy||!ready||requiresReview} onClick={()=>setConfirmClear(true)}>{c.remove}</button>}</div>
   {(conflict||requiresReview)&&<><p role="status">{notice==='saved'?c.saved:c.conflict}</p><button type="button" className="finance-secondary" disabled={!ready||busy} onClick={loadLatest}>{c.load}</button></>}
   {!conflict&&<Notice notice={notice} locale={locale}/>}
-  <SettingsSheet open={confirmClear&&ready&&!conflict&&!busy} title={c.remove+'?'} closeText={locale==='ms'?'Tutup':'Close'} onClose={()=>setConfirmClear(false)} trigger={clearTrigger} id="finance-clear-confirm"><p>{c.targetNote}</p><button type="button" className="finance-primary" disabled={!ready||busy||conflict} onClick={()=>{setConfirmClear(false);void save('/api/finance/summary','PATCH',{targetSen:null,expectedRevision:revision});}}>{c.remove}</button><button type="button" className="finance-secondary" onClick={()=>setConfirmClear(false)}>{locale==='ms'?'Batal':'Cancel'}</button></SettingsSheet>
- </form>;
+  <button type="button" className="finance-secondary" disabled={busy} onClick={close}>{notice==='saved'?(locale==='ms'?'Selesai':'Done'):cancel}</button></>}
+ </form></SettingsSheet>;
 }
 export function SavingsPage({locale}:{locale:FinanceLocale}){
  const c=words[locale],{view,refresh}=useFinanceSummary(),{hidden,toggle}=useBalancePrivacy(),s=view.summary;
  const ready=view.status==='ready';
- const [started,setStarted]=useState(false),[completed,setCompleted]=useState(false),[detailOpen,setDetailOpen]=useState(false),[recordOpen,setRecordOpen]=useState(false);
- const recordTrigger=useRef<HTMLElement|null>(null),goalRef=useRef<HTMLDetailsElement|null>(null);
- useEffect(()=>{if(hidden||!s?.contributions||started||detailOpen)setRecordOpen(false);},[hidden,!!s?.contributions,started,detailOpen]);
+ const [started,setStarted]=useState(false),[completed,setCompleted]=useState(false),[detailOpen,setDetailOpen]=useState(false),[recordOpen,setRecordOpen]=useState(false),[targetOpen,setTargetOpen]=useState(false);
+ const recordTrigger=useRef<HTMLElement|null>(null),goalRef=useRef<HTMLElement|null>(null);
+ useEffect(()=>{if(hidden||!s?.contributions||started||detailOpen)setRecordOpen(false);if(hidden||!s||started||detailOpen)setTargetOpen(false);},[hidden,!!s,!!s?.contributions,started,detailOpen]);
  const detailVisible=detailOpen&&!hidden&&!!s&&!started;
  useEffect(()=>{document.documentElement.classList.toggle('finance-contextual',detailVisible||started&&!hidden);return()=>document.documentElement.classList.remove('finance-contextual');},[detailVisible,started,hidden]);
  useEffect(()=>{if(hidden||!s)setDetailOpen(false);},[hidden,!!s]);
@@ -72,12 +75,13 @@ export function SavingsPage({locale}:{locale:FinanceLocale}){
  useEffect(()=>{if(view.status==='denied'||view.status==='disabled'||hidden){setStarted(false);setCompleted(false);}},[view.status,hidden]);
  useEffect(()=>{const reset=()=>{setStarted(false);setCompleted(false);};const visible=()=>{if(document.visibilityState!=='visible')reset();};document.addEventListener('visibilitychange',visible);window.addEventListener('pagehide',reset);return()=>{document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',reset);};},[]);
  const initial=!!s&&s.balanceSen===null;
- const goal=s&&!hidden&&initial?<button className="finance-primary" disabled={!ready} onClick={()=>{setStarted(true);window.scrollTo(0,0);}}>{copy[locale].setup}</button>:s&&!hidden&&!initial?<section className="finance-goal-section"><details ref={goalRef} className="finance-goal-editor"><summary><Target size={20} aria-hidden="true"/><span>{c.target}<small>{s.targetSen===null?(locale==='ms'?'Belum ditetapkan':'Not set yet'):'RM '+formatSen(s.targetSen,locale)}</small></span></summary><TargetForm summary={s} locale={locale} ready={ready} refresh={refresh}/></details>{s.progressTenths!==null&&<div className="finance-simple-progress"><GoalProgress summary={s} locale={locale}/><small>{s.surplusSen?copy[locale].above:copy[locale].remaining}: RM {formatSen(s.surplusSen?s.surplusSen:s.remainingSen!,locale)}</small></div>}</section>:null;
+ const goal=s&&!hidden&&initial?<button className="finance-primary" disabled={!ready} onClick={()=>{setStarted(true);window.scrollTo(0,0);}}>{copy[locale].setup}</button>:s&&!hidden&&!initial?<section className="finance-goal-section finance-goal-panel"><button type="button" className="finance-goal-row" disabled={!ready} onClick={e=>{goalRef.current=e.currentTarget;setTargetOpen(true);}}><span className="finance-goal-emblem"><Target size={20} aria-hidden="true"/></span><span className="finance-goal-identity"><strong>{c.target}</strong><small>{s.targetSen===null?(locale==='ms'?'Belum ditetapkan':'Not set yet'):'RM '+formatSen(s.targetSen,locale)}</small></span><span className="finance-goal-edit">{s.targetSen===null?(locale==='ms'?'Tetapkan':'Set target'):(locale==='ms'?'Ubah':'Edit')}</span><ChevronRight size={16} aria-hidden="true"/></button>{s.progressTenths!==null&&<div className="finance-simple-progress"><GoalProgress summary={s} locale={locale}/><small>{s.surplusSen?copy[locale].above:copy[locale].remaining}: RM {formatSen(s.surplusSen?s.surplusSen:s.remainingSen!,locale)}</small></div>}</section>:null;
  return <div className="finance-page" lang={locale}>
   {!detailVisible&&<><header className="finance-page-header"><span className="finance-eyebrow">{locale==='ms'?'SIMPANAN KITA':'OUR SAVINGS'}</span><h1 id="section-title">{c.title}</h1><p>{c.intro}</p></header>
   <SavingsBalanceCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()}/></>}
-  {!hidden&&s&&!started&&!detailVisible&&!initial&&s.contributions&&<div className="contribution-actions finance-simple-actions"><button type="button" className="finance-primary" disabled={!ready} onClick={e=>{recordTrigger.current=e.currentTarget;setRecordOpen(true);}}><Plus size={18} aria-hidden="true"/>{locale==='ms'?'Rekod simpanan':'Record savings'}</button><button type="button" className="finance-secondary" disabled={!ready} onClick={()=>{const el=goalRef.current;if(el){el.open=true;el.scrollIntoView({block:'nearest'});el.querySelector('summary')?.focus({preventScroll:true});}}}><Target size={18} aria-hidden="true"/>{locale==='ms'?'Urus sasaran':'Manage target'}</button></div>}
+  {!hidden&&s&&!started&&!detailVisible&&!initial&&s.contributions&&<div className="finance-simple-actions"><button type="button" className="finance-primary finance-record-action" disabled={!ready} onClick={e=>{recordTrigger.current=e.currentTarget;setRecordOpen(true);}}><Plus size={19} aria-hidden="true"/>{locale==='ms'?'Rekod simpanan':'Record savings'}</button></div>}
   {!hidden&&s?.contributions&&!started&&!detailVisible&&!initial&&<ContributionEditor locale={locale} mode="record" open={recordOpen} ready={ready} refresh={refresh} onClose={()=>setRecordOpen(false)} trigger={recordTrigger}/>}
+  {!hidden&&s&&!started&&!detailVisible&&!initial&&<TargetForm summary={s} locale={locale} ready={ready} refresh={refresh} open={targetOpen} onClose={()=>setTargetOpen(false)} trigger={goalRef}/>}
   {!hidden&&s&&!started&&<AccountManager locale={locale} summary={s} ready={ready} refresh={refresh} onDetailChange={setDetailOpen} onHide={toggle} goal={goal}/>}
   {!detailVisible&&(view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<><p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p><button className="finance-secondary" onClick={()=>{toggle();}}>{copy[locale].show}</button></>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>{setCompleted(true);setStarted(false);}} onCancel={()=>setStarted(false)}/>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}</>:null)}
  </div>;
