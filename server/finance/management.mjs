@@ -1,5 +1,6 @@
 import {readCookie,digest,clearCookie,randomId} from '../auth/session.mjs';
 import {readBody} from '../profile/handler.mjs';
+import {contributionActivityStatement} from './contributions.mjs';
 import {MAX_SEN} from './ledger.mjs';
 const scope="SELECT m.workspace_id,m.user_id FROM workspace_members m JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1 JOIN auth_sessions s ON s.subject=m.user_id WHERE m.user_id=? AND s.session_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.idle_expires_at>?";
 const token=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -10,7 +11,7 @@ export function validateChange(v){
  return {...v,label:v.label.trim()};
 }
 const receipt="c.request_key AS requestKey,c.account_id AS accountId,c.action,c.revision,c.label,c.archived,c.before_sen AS beforeSen,c.after_sen AS afterSen,c.created_at AS createdAt,c.keep_target AS keepTarget,c.goal_revision AS goalRevision";
-export function createManagementStore(db){
+export function createManagementStore(db,{contributions=false}={}){
  return {
  async read(subject,hash,now){
   const args=[subject,hash,now,now];
@@ -18,9 +19,10 @@ export function createManagementStore(db){
    db.prepare(scope).bind(...args),
    db.prepare("SELECT a.id,a.current_label AS label,a.archived,a.revision,a.balance_sen AS balanceSen,a.opening_only AS openingOnly,a.created_at AS createdAt FROM ("+scope+") s JOIN finance_managed_accounts a ON a.workspace_id=s.workspace_id WHERE a.purpose='wedding' AND a.visibility='shared' ORDER BY a.archived,a.created_at,a.id").bind(...args),
    db.prepare("SELECT "+receipt+",CASE WHEN c.actor_id=s.user_id THEN 'you' ELSE 'partner' END AS actor FROM ("+scope+") s JOIN finance_account_changes c ON c.workspace_id=s.workspace_id ORDER BY c.change_seq DESC LIMIT 100").bind(...args),
-   db.prepare("SELECT e.id,e.destination_id AS accountId,e.amount_sen AS amountSen,e.created_at AS createdAt,CASE WHEN e.actor_id=s.user_id THEN 'you' ELSE 'partner' END AS actor FROM ("+scope+") s JOIN finance_events e ON e.workspace_id=s.workspace_id JOIN finance_accounts a ON a.id=e.destination_id WHERE a.visibility='shared' AND a.purpose='wedding' AND e.kind='opening' AND NOT EXISTS(SELECT 1 FROM finance_account_changes c WHERE c.opening_id=e.id) ORDER BY e.event_seq DESC LIMIT 100").bind(...args)
+   db.prepare("SELECT e.id,e.destination_id AS accountId,e.amount_sen AS amountSen,e.created_at AS createdAt,CASE WHEN e.actor_id=s.user_id THEN 'you' ELSE 'partner' END AS actor FROM ("+scope+") s JOIN finance_events e ON e.workspace_id=s.workspace_id JOIN finance_accounts a ON a.id=e.destination_id WHERE a.visibility='shared' AND a.purpose='wedding' AND e.kind='opening' AND NOT EXISTS(SELECT 1 FROM finance_account_changes c WHERE c.opening_id=e.id) ORDER BY e.event_seq DESC LIMIT 100").bind(...args),
+   ...(contributions?[contributionActivityStatement(db,subject,hash,now)]:[])
   ]);
-  return r[0].results.length===1?{accounts:r[1].results,changes:r[2].results,openings:r[3].results}:null;
+  return r[0].results.length===1?{accounts:r[1].results,changes:r[2].results,openings:r[3].results,...(contributions?{contributions:r[4].results}:{})}:null;
  },
  async change(subject,hash,input,now){
   const v=validateChange(input);if(!v)return {status:'invalid'};
