@@ -21,7 +21,7 @@ const FINANCE_COLUMNS={finance_accounts:['id','workspace_id','created_by','label
 const MANAGEMENT_COLUMNS={finance_account_changes:['change_seq','request_key','workspace_id','account_id','actor_id','revision','action','label','archived','before_sen','after_sen','keep_target','goal_revision','event_watermark','reverse_id','opening_id','created_at']};
 const CONTRIBUTION_COLUMNS={finance_contribution_attributions:['event_id','workspace_id','contributor_id']};
 const NOTIFICATION_COLUMNS={notification_preferences:['workspace_id','recipient_id','joined_at','revision','contributions','corrections','show_amounts','badge','contribution_after','correction_after'],notification_inbox:['workspace_id','recipient_id','joined_at','event_id','read_at']};
-const PUSH_COLUMNS={push_devices:['id','endpoint_hash','workspace_id','recipient_id','joined_at','session_hash','sealed_subscription','created_at','expires_at','after_seq','revoked_at'],push_deliveries:['workspace_id','recipient_id','joined_at','event_id','device_id','state','attempts','next_at','lease','lease_until']};
+const PUSH_COLUMNS={push_devices:['id','endpoint_hash','workspace_id','recipient_id','joined_at','session_hash','browser_hash','sealed_subscription','created_at','expires_at','after_seq','revoked_at'],push_deliveries:['workspace_id','recipient_id','joined_at','event_id','device_id','state','attempts','next_at','lease','lease_until']};
 const DURABLE=['auth_allowed_users','profiles','workspaces','workspace_members'];
 const EPHEMERAL=Object.keys(COLUMNS).filter(t=>!DURABLE.includes(t));
 const financeDatabases=new WeakSet(),managementDatabases=new WeakSet(),contributionDatabases=new WeakSet(),notificationDatabases=new WeakSet();
