@@ -5,8 +5,8 @@ export type FinanceView={status:'loading'|'ready'|'updating'|'offline'|'unavaila
 const empty=(status:FinanceView['status']):FinanceView=>({status,summary:null,receivedAt:0});
 export function useBalancePrivacy(){
  const [hidden,setHidden]=useState(()=>{try{return initialPrivacy(window.localStorage);}catch{return true;}});
- const toggle=()=>setHidden(old=>{const next=!old;try{window.localStorage.setItem('romantika.finance.hidden',String(next));}catch{/* default hidden next visit */}return next;});
- useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key==='romantika.finance.hidden'||e.key===null)setHidden(e.newValue!=='false');};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);},[]);
+ const toggle=()=>{const next=!hidden;setHidden(next);try{window.localStorage.setItem('romantika.finance.hidden',String(next));}catch{/* default hidden next visit */}window.dispatchEvent(new CustomEvent('romantika-finance-privacy',{detail:next}));};
+ useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key==='romantika.finance.hidden'||e.key===null)setHidden(e.newValue!=='false');};const local=(e:Event)=>setHidden((e as CustomEvent<boolean>).detail!==false);window.addEventListener('storage',sync);window.addEventListener('romantika-finance-privacy',local);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('romantika-finance-privacy',local);};},[]);
  return {hidden,toggle};
 }
 export function useFinanceSummary(){
