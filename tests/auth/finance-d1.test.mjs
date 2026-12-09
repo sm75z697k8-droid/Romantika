@@ -85,8 +85,8 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   const vault=await createVault('ab'.repeat(32)),devices=createDeviceStore(db,vault);
   const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
   const sub={endpoint:'https://web.push.apple.com/synthetic-only',expirationTime:null,keys:{p256dh:b64(await crypto.subtle.exportKey('raw',pair.publicKey)),auth:b64(crypto.getRandomValues(new Uint8Array(16)))}};
-  const device=await devices.register('partner','partner-hash',sub,now);assert.equal(device.status,'saved');
-  assert.equal((await devices.register('owner','owner-hash',sub,now)).status,'conflict');
+  const device=await devices.register('partner','partner-hash',sub,now,key(6001));assert.equal(device.status,'saved');
+  assert.equal((await devices.register('owner','owner-hash',sub,now,key(6002))).status,'conflict');
   await contributions.change('owner','owner-hash',{...entry,requestKey:key(905),amountSen:500},now);
   let sends=0;
   const deliver=createDeliveryRunner({db,vault,transport:{send:async()=>{sends++;return {status:201,retryAfter:null};}},reconcile:t=>inbox.reconcileRecent(t),clock:()=>now});
