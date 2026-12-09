@@ -17,8 +17,6 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   // D1 exec splits on newlines; preserve full trigger statements via prepared batches.
   const dir=new URL('../../server/migrations/',import.meta.url);
   const sql=readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(x=>readFileSync(new URL(x,dir),'utf8'));
-  sql.push(readFileSync(new URL('../../server/notifications/staged-notifications.sql',import.meta.url),'utf8'));
-  sql.push(readFileSync(new URL('../../server/notifications/staged-push.sql',import.meta.url),'utf8'));
   for(const source of sql){
    const statements=[];let buf='',trigger=false;
    for(const line of source.split('\n')){
