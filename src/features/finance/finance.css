@@ -160,7 +160,7 @@
 .finance-goal-emblem,.finance-activity-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;background:var(--surface-soft);color:var(--accent);border-radius:12px}
 .finance-goal-identity{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
 .finance-goal-identity strong{font-size:.875rem;font-weight:600}
-.finance-goal-identity small{font-size:.75rem;color:var(--text-muted)}
+.finance-goal-identity small{font:500 .8125rem/1.5 var(--font-ui);color:var(--text-muted);text-transform:none;letter-spacing:normal}
 .finance-goal-edit{color:var(--accent);font-size:.75rem;font-weight:600}
 .finance-goal-row>svg{flex:none;color:var(--text-muted)}
 .finance-goal-panel .finance-simple-progress{padding:0 14px 12px}
