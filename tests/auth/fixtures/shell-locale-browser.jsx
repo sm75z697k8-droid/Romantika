@@ -69,7 +69,7 @@ function measure(locale,width,theme){
  }
 }
 async function verifySizes(locale){
- await route('wedding');
+ if(window.location.hash!=='#wedding')await route('wedding');
  for(const width of [320,375,390,430,768,1024,1440]){
   frameElement.style.width=width+'px';await pause();
   check(window.innerWidth===width,'wrong iframe width '+window.innerWidth);
