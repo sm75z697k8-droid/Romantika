@@ -41,7 +41,7 @@ export function LoginScreen() {
   }
   return (
     <div className="login-page">
-      <Header/>
+      <Header locale="en" pageTitle="Sign in"/>
       <main className="login-layout" aria-labelledby="login-title">
         <div className="login-editorial">
           <div className="login-editorial-brand">

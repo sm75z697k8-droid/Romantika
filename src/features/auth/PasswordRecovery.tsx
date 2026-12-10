@@ -33,7 +33,7 @@ export function PasswordRecovery(){
   }catch{if(step==='reset'){setToken('');setStep('invalid');}setError(c.failed);}finally{setPassword('');setConfirm('');setVisible(false);setConfirmVisible(false);locked.current=false;setBusy(false);}
  }
  const again=()=>{setToken('');setError('');setStep('request');};
- return <div className="login-page password-recovery" lang={locale}><Header/><main className="login-layout" aria-labelledby="recovery-title">
+ return <div className="login-page password-recovery" lang={locale}><Header locale={locale} pageTitle={locale==='ms'?'Pemulihan kata laluan':'Password recovery'}/><main className="login-layout" aria-labelledby="recovery-title">
  <div className="login-editorial"><div className="login-editorial-brand"><div className="login-wordmark">Romantika</div><p>{c.tagline}</p></div><div className="login-editorial-quote"><Heart size={22}/><p>{c.privacy}</p></div></div>
  <section className="login-form-column recovery-column"><div className="login-mobile-brand"><div className="login-wordmark">Romantika</div><p>{c.tagline}</p></div>
  <div className="recovery-top"><a href="/login"><ArrowLeft size={16}/>{c.back}</a><button type="button" onClick={()=>setLocale(locale==='en'?'ms':'en')} disabled={busy} aria-label={locale==='en'?'Switch to Bahasa Melayu':'Switch to English'}>{locale==='en'?'BM':'EN'}</button></div>

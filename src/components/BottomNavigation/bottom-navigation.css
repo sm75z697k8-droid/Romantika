@@ -92,7 +92,7 @@
 }
 .bottom-nav-link:active .bottom-nav-icon { transform: scale(.91); }
 .bottom-nav-label {
-  font-size: 11px; line-height: 16px; font-weight: 500; white-space: nowrap;
+  font-size: 11px; line-height: 16px; font-weight: 500; max-width:100%; text-align:center; white-space:normal; overflow-wrap:anywhere;
 }
 .bottom-nav-link[aria-current='page'] .bottom-nav-label { font-weight: 600; }
 .bottom-nav-link:focus-visible { outline-offset: -3px; }

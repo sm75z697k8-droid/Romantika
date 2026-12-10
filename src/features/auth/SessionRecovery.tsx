@@ -8,7 +8,7 @@ export function SessionRecovery({checking,locale,onRetry}:{checking:boolean;loca
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{if(!checking)heading.current?.focus({preventScroll:true});},[checking]);
  const ms=locale==='ms';
- return <div className="login-page secure-recovery" lang={locale}><Header/><main className="secure-recovery-main" aria-labelledby="secure-recovery-title" aria-busy={checking}>
+ return <div className="login-page secure-recovery" lang={locale}><Header locale={locale} pageTitle={ms?'Sambungan selamat':'Secure connection'}/><main className="secure-recovery-main" aria-labelledby="secure-recovery-title" aria-busy={checking}>
  <div className="login-wordmark">Romantika</div>
  <div className="secure-recovery-emblem" aria-hidden="true">{checking?<ShieldCheck size={32}/>:<WifiOff size={32}/>}</div>
  <p className="login-eyebrow">{ms?'PRIVASI DIUTAMAKAN':'PRIVATE BY DESIGN'}</p>
