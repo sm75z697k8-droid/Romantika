@@ -38,7 +38,7 @@ export function PartnerActivation(){
   }catch{setProof('');setMasked('');setStage('invalid');setError(c.failure);}
   finally{setPassword('');setConfirm('');setVisible(false);setConfirmVisible(false);setBusy(false);locked.current=false;}
  }
- return <div className="login-page password-recovery partner-activation" lang={locale}><Header/><main className="login-layout" aria-labelledby="activation-title">
+ return <div className="login-page password-recovery partner-activation" lang={locale}><Header locale={locale} pageTitle={locale==='ms'?'Pengaktifan akaun':'Account activation'}/><main className="login-layout" aria-labelledby="activation-title">
  <div className="login-editorial"><div className="login-editorial-brand"><div className="login-wordmark">Romantika</div><p>{c.tag}</p></div><div className="login-editorial-quote"><Heart size={22}/><p>{c.privacy}</p></div></div>
  <section className="login-form-column recovery-column"><div className="login-mobile-brand"><div className="login-wordmark">Romantika</div><p>{c.tag}</p></div>
  <div className="recovery-top"><a href="/login"><ArrowLeft size={16}/>{c.back}</a><button type="button" disabled={busy} onClick={()=>setLocale(locale==='en'?'ms':'en')} aria-label={locale==='en'?'Switch to Bahasa Melayu':'Switch to English'}>{locale==='en'?'BM':'EN'}</button></div>

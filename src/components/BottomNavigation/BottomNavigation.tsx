@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import { sections, type SectionId } from '../../app/routes';
+import { sections, localizedSection, type SectionId } from '../../app/routes';
+import {shellCopy,type ShellLocale} from '../../app/shell-locale';
 import './bottom-navigation.css';
 
-type Props = { active: SectionId };
+type Props = { active: SectionId; locale?:ShellLocale };
 
-export function BottomNavigation({ active }: Props) {
+export function BottomNavigation({ active,locale='en' }: Props) {
   const activeIndex = sections.findIndex(section => section.id === active);
   const previousIndex = useRef(activeIndex);
   const bubbleRef = useRef<HTMLSpanElement>(null);
@@ -36,14 +37,14 @@ export function BottomNavigation({ active }: Props) {
   }, [activeIndex]);
 
   return (
-    <nav className="bottom-nav" aria-label="Main navigation">
+    <nav className="bottom-nav" aria-label={shellCopy[locale].navigation}>
       <div className="bottom-nav-track" style={{ '--active-index': activeIndex } as CSSProperties}>
         <div className="bottom-nav-indicator" aria-hidden="true"><span ref={bubbleRef}/></div>
-        {sections.map(({ id, label, Icon }) => (
+        {sections.map(({ id, Icon }) => (
           <a key={id} href={'#' + id} className="bottom-nav-link"
             aria-current={active === id ? 'page' : undefined}>
             <span className="bottom-nav-icon"><Icon size={21} strokeWidth={active === id ? 1.9 : 1.55} aria-hidden="true"/></span>
-            <span className="bottom-nav-label">{label}</span>
+            <span className="bottom-nav-label">{localizedSection(id,locale).label}</span>
           </a>
         ))}
       </div>

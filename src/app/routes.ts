@@ -1,4 +1,5 @@
 import { House, Wallet, Gem, Heart, Ellipsis } from 'lucide-react';
+import type {ShellLocale} from './shell-locale';
 
 export const sections = [
   { id: 'home', label: 'Home', Icon: House, title: 'Our next chapter.', description: 'Your shared overview will bring together savings, wedding milestones and upcoming tasks.', phase: 'Phase 4' },
@@ -13,4 +14,16 @@ export type SectionId = typeof sections[number]['id'];
 export function readSection(): SectionId {
   const id = window.location.hash.slice(1);
   return sections.find(section => section.id === id)?.id ?? 'home';
+}
+
+const malaySections = {
+ home:{label:'Utama',title:'Bab seterusnya kita.',description:'Ringkasan bersama menghimpunkan simpanan, detik perkahwinan dan tugasan akan datang.',phase:'Fasa 4'},
+ savings:{label:'Simpanan',title:'Setiap langkah kecil.',description:'Sasaran simpanan, sumbangan dan rekod transaksi kita di sini.',phase:'Fasa 5'},
+ wedding:{label:'Kahwin',title:'Hari yang kita impikan.',description:'Bajet perkahwinan, hantaran, tugasan, vendor dan tetamu akan disusun di sini.',phase:'Fasa 6–7'},
+ journey:{label:'Kisah Kita',title:'Kisah kita, bersama.',description:'Ruang peribadi untuk kenangan, ulang tahun dan impian bersama.',phase:'Fasa 8'},
+ more:{label:'Lagi',title:'Sedikit lagi tentang kita.',description:'Profil pasangan, tetapan dan rancangan masa depan akan tersedia di sini.',phase:'Fasa 3 & 8'}
+} satisfies Record<SectionId,{label:string;title:string;description:string;phase:string}>;
+export function localizedSection(id:SectionId,locale:ShellLocale){
+ const section=sections.find(item=>item.id===id)!;
+ return locale==='ms'?{...section,...malaySections[id]}:section;
 }

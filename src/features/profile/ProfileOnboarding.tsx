@@ -60,7 +60,7 @@ export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,si
    finally{locked.current=false;if(alive.current)setSaving(false);}
  }
  return <div className="chapter-page" lang={locale}>
-   <Header/>
+   <Header locale={locale} pageTitle={locale==='ms'?'Persediaan profil':'Profile setup'}/>
    <main className="chapter-main" aria-labelledby="chapter-title">
      {settingsMode?<button className="chapter-secondary settings-return" type="button" onClick={onFinish} disabled={saving||workspaceSaving||signingOut}><ArrowLeft size={17} aria-hidden="true"/>{locale==='ms'?'Kembali ke tetapan':'Back to settings'}</button>:<div className="chapter-progress" aria-label={lang.progress+': '+completed+' / 3'}>
        <div className="chapter-counter"><span>{lang.chapter}</span><span>{String(currentChapter).padStart(2,'0')} — 03</span></div>
