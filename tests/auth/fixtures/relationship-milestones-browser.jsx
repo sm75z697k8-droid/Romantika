@@ -83,7 +83,7 @@ async function run(){
   if(name==='unconnected today')check(duration().textContent===(locale==='ms'?'0 hari bersama':'0 days together'),'zero is valid');
   if(name==='past partner')check(row('wedding').textContent.includes(locale==='ms'?'Tarikh sasaran telah berlalu':'Planned date has passed'),'past is not a confirmed marriage');
   check(document.querySelectorAll('.home-page a[href="#more"]').length===1,'duplicate milestone action');
-  if(name==='unset owner'||name==='unset partner')check(action()?.textContent.trim()===(locale==='ms'?(fields.role==='owner'?'Urus tarikh kita':'Lihat tarikh kita'):(fields.role==='owner'?'Manage our dates':'View our dates')),'role action');
+  if(name==='unset owner'||name==='unset partner')check(action()?.textContent.trim()===(locale==='ms'?(fields.role==='owner'?'Tetapkan tarikh perkahwinan':'Lihat tarikh kita'):(fields.role==='owner'?'Set our wedding date':'View our dates')),'role action');
   for(const width of [320,375,390,430,768,1024,1440]){
    frameElement.style.width=width+'px';await pause();check(window.innerWidth===width,'wrong viewport');
    for(const theme of ['light','dark'])for(const scale of [1,2]){
