@@ -22,3 +22,12 @@ test('C4.1 unset and malformed values stay distinct and never manufacture a date
  for(const x of ['',undefined,'2027-02-29','2026-02-31','1899-12-31','10000-01-01','2026-12-11T00:00:00Z'])assert.deepEqual(model(x,'2026-12-11'),{kind:'unavailable'});
  assert.deepEqual(model(null,'invalid'),{kind:'unavailable'});
 });
+
+test('C4.4 both Home wedding views share chronology validation',async()=>{
+ const {relationshipMilestones}=await import('../../src/features/home/relationship-milestones.mjs');
+ for(const [a,w,kind] of [['2026-12-10','2026-12-09','unavailable'],['2026-12-12','2026-12-11','unavailable'],['2026-12-11','2026-12-11','today'],[null,'2026-12-12','future'],['bad','2026-12-10','past'],['2026-12-10',null,'unset'],['2026-12-10','2027-02-29','unavailable']]){
+  const countdown=model(w,'2026-12-11',a),timeline=relationshipMilestones(a,w,'2026-12-11',null).wedding;
+  assert.equal(countdown.kind,kind);assert.equal(timeline.kind,kind);
+  assert.equal(countdown.date,timeline.date);
+ }
+});
