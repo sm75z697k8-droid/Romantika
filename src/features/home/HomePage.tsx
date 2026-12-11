@@ -3,6 +3,7 @@ import {Sunrise,Sun,Sunset,MoonStar} from 'lucide-react';
 import type {Profile} from '../profile/ProfileOnboarding';
 import {homeGreeting} from './greeting.mjs';
 import {WeddingCountdown} from './WeddingCountdown';
+import {RelationshipMilestones} from './RelationshipMilestones';
 import './home.css';
 import {ContributionSection} from '../finance/ContributionSection';
 import {WeddingFundCard} from '../finance/WeddingFundCard';
@@ -41,5 +42,6 @@ export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspac
   <WeddingCountdown weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} role={workspace.role}/>
   <WeddingFundCard view={view} locale={profile.locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()} home/>
   <ContributionSection view={view} locale={profile.locale} hidden={hidden} refresh={refresh} name={profile.displayName} partnerName={workspace.partnerName} role={workspace.role}/>
+  <RelationshipMilestones anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} role={workspace.role} partnerName={workspace.partnerName}/>
  </div>;
 }
