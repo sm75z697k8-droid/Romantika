@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type FormEvent,type MouseEvent,type RefObject}
 import {Plus,LockKeyhole,Target,ChevronRight,Eye,CheckCircle2} from 'lucide-react';
 import {SavingsBalanceCard,GoalProgress,MoneyAmount,copy,type FinanceLocale} from './WeddingFundCard';
 import {useBalancePrivacy,useFinanceSummary} from './useFinance';
-import {parseAmount,type FinanceSummary} from './finance-state.mjs';
+import {parseAmount,formatSen,type FinanceSummary} from './finance-state.mjs';
 import {ContributionEditor} from './ContributionEditor';
 import './contributions.css';
 import {SavingsOverviewSkeleton} from './FinanceSkeletons';
@@ -94,9 +94,9 @@ export function SavingsGoal({summary:s,locale,ready,onOpen}:{summary:FinanceSumm
  const c=words[locale],set=s.targetSen!==null,achieved=s.state==='achieved',Icon=achieved?CheckCircle2:Target;
  const action=set?(locale==='ms'?'Ubah sasaran':'Edit target'):(locale==='ms'?'Tetapkan sasaran pertama':'Set our first target');
  return <section className="finance-goal-section finance-goal-panel savings-goal-panel" aria-label={c.target}>
-  <button type="button" className="finance-goal-row" disabled={!ready} onClick={onOpen}>
+  <button type="button" className="finance-goal-row" aria-label={set?c.target+': RM '+formatSen(s.targetSen!,locale)+'. '+action:undefined} disabled={!ready} onClick={onOpen}>
    <span className="finance-goal-emblem"><Icon size={20} aria-hidden="true"/></span>
-   <span className="finance-goal-identity"><strong>{c.target}</strong>{set?<><small><MoneyAmount sen={s.targetSen!} locale={locale}/></small><span className="savings-goal-action-hint">{action}</span></>:<small>{action}</small>}</span>
+   <span className="finance-goal-identity"><strong>{c.target}</strong>{set?<small><MoneyAmount sen={s.targetSen!} locale={locale}/></small>:<small>{action}</small>}</span>
    <ChevronRight size={16} aria-hidden="true"/>
   </button>
   {s.progressTenths!==null&&s.remainingSen!==null&&<div className="finance-simple-progress"><GoalProgress summary={s} locale={locale}/><div className="savings-goal-remainder"><span>{s.surplusSen?copy[locale].above:copy[locale].remaining}</span><MoneyAmount sen={s.surplusSen||s.remainingSen} locale={locale}/></div>{achieved&&<p className="savings-goal-achieved">{copy[locale].achieved}</p>}</div>}

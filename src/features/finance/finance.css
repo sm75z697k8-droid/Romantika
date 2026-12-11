@@ -284,7 +284,6 @@
 }
 .savings-goal-panel .finance-goal-row>svg{color:var(--accent)}
 .savings-goal-panel .finance-goal-identity small .finance-money{font-size:inherit;line-height:inherit;font-weight:600;color:var(--text);letter-spacing:normal}
-.savings-goal-action-hint{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .savings-goal-panel .finance-simple-progress{border-top:1px solid var(--border);margin:0 12px;padding:10px 0 12px;gap:8px}
 .savings-goal-remainder{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;min-width:0;color:var(--text-muted);font-size:.75rem;overflow-wrap:anywhere}
 .savings-goal-remainder .finance-money{font-size:.875rem;color:var(--text)}
