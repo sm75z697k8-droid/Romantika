@@ -8,7 +8,7 @@ export function FundSkeleton({locale,compact=false,home=false}:{locale:FinanceLo
   <div className="finance-stable-amount"><S width="64%" height="32px"/></div>
   {home&&!compact?<div className="finance-stable-details finance-stable-empty"><div className="finance-goal-empty"><S width="54%" height="14px"/><S width="86%" height="11px"/></div></div>:!compact&&<div className="finance-stable-details"><div className="finance-stable-progress skeleton-stack"><div className="skeleton-row"><S width="40%"/><S width="15%"/></div><S height="6px" round/></div><div className="finance-stats finance-stable-stats">{[0,1].map(i=><div key={i} className="finance-stat"><S width="55%" height="11px"/><S width="78%" height="16px"/></div>)}</div><div className="finance-explanation finance-stable-note"><S width="75%" height="11px"/></div></div>}
   {compact&&<div className="finance-explanation savings-stable-note"><S width="45%" height="11px"/></div>}
-  <div className="skeleton-row" style={{minHeight:compact?44:17}}><S width="55%" height="11px"/>{compact&&<><S width="18px" height="18px" round/><S width="18px" height="18px" round/></>}</div>
+  {compact?<div className="savings-balance-bottom"><div className="finance-freshness"><S width="80%" height="11px"/></div><div className="savings-balance-tools">{[0,1].map(i=><div key={i} className="finance-icon finance-static"><S width="18px" height="18px" round/></div>)}</div></div>:<div className="skeleton-row" style={{minHeight:17}}><S width="55%" height="11px"/></div>}
  </div>{home&&!compact&&<div className="finance-footer"><S width="52%" height="14px"/><S width="20px" height="20px" round/></div>}</Region>;
 }
 export function ContributionsSkeleton({locale}:{locale:FinanceLocale}){

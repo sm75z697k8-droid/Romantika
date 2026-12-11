@@ -41,7 +41,7 @@ async function run(){
  check(host.querySelector('.finance-history').offsetTop===before,'target sheet moved page');
  await fill('finance-target','25000');await click('Cancel',document.querySelector('dialog[open]'));await click('Continue editing',document.querySelector('dialog[open]'));await click('Save target',document.querySelector('dialog[open]'));
  await wait(()=>patches===1&&goal.textContent.includes('25,000.00'),'saved target missing');await click('Done',document.querySelector('dialog[open]'));await wait(()=>!document.querySelector('dialog[open]'),'target sheet did not close');
- goal.click();await wait(()=>document.querySelector('dialog[open] #finance-target'),'target sheet missing on reopen');await click('Clear target',document.querySelector('dialog[open]'));await click('Clear target',document.querySelector('dialog[open]'));await wait(()=>patches===2&&goal.textContent.includes('Not set yet'),'clear target failed');const status=getComputedStyle(goal.querySelector('.finance-goal-identity small'));check(status.textTransform==='none'&&status.letterSpacing==='normal'&&status.fontWeight==='500','target status typography regressed');await click('Done',document.querySelector('dialog[open]'));await wait(()=>!document.querySelector('dialog[open]'),'clear sheet did not close');
+ goal.click();await wait(()=>document.querySelector('dialog[open] #finance-target'),'target sheet missing on reopen');await click('Clear target',document.querySelector('dialog[open]'));await click('Clear target',document.querySelector('dialog[open]'));await wait(()=>patches===2&&goal.textContent.includes('Set our first target'),'clear target failed');const status=getComputedStyle(goal.querySelector('.finance-goal-identity small'));check(status.textTransform==='none'&&status.letterSpacing==='normal'&&status.fontWeight==='500','target status typography regressed');await click('Done',document.querySelector('dialog[open]'));await wait(()=>!document.querySelector('dialog[open]'),'clear sheet did not close');
  await click('Manage savings');check(host.querySelector('.finance-account-row'),'account management inaccessible');
  await click('Archived accounts1');check(host.textContent.includes('Synthetic archived'),'archive inaccessible');
  await click('Record savings');const edit=await wait(()=>document.querySelector('dialog[open] #contribution-amount'),'record editor missing');check(!document.querySelector('#contribution-account'),'sole account picker shown');check(edit.value==='','contribution amount not empty');
@@ -50,6 +50,10 @@ async function run(){
  const eye=await wait(()=>document.querySelector('[aria-label="Hide financial information"]'),'privacy control missing');eye.click();await pause();
  check(!host.textContent.includes('30,000.00'),'target leaked');check(!host.textContent.includes('Synthetic archived'),'archive leaked');
  check(!host.querySelector('.finance-account-row'),'private account DOM retained');
+ check(!host.querySelector('.savings-goal-panel,.finance-history,.finance-management'),'private management DOM retained');
+ check(host.querySelector('.savings-privacy-panel h2')?.textContent==='Your savings, kept private.','private panel missing');
+ await click('Show financial information');await wait(()=>host.querySelector('.savings-goal-panel'),'reveal failed');
+ check(!host.querySelector('.savings-privacy-panel'),'privacy panel retained');
  result.textContent='INTERACTION_PASS';
 }
 run().catch(e=>{result.textContent='FAIL: '+e.message;});
