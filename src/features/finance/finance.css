@@ -254,3 +254,10 @@
  .finance-goal-empty{block-size:7.5rem}
  .finance-fund[data-skeleton] .finance-stable-empty .finance-goal-empty{block-size:calc(7.5rem + 8px)}
 }
+
+/* R2: identical action reserve for every goal state and privacy mode at
+   narrow text-relative widths. Long localized labels can wrap without jumping. */
+.finance-fund:has(.finance-stable-details) .finance-footer{overflow-wrap:anywhere;min-width:0}
+@container fund-card (max-width:17rem){
+ .finance-fund:has(.finance-stable-details) .finance-footer{min-block-size:5rem}
+}

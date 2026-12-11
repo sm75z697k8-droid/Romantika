@@ -73,10 +73,13 @@
 .contributions-skeleton .contribution-person>.contribution-label-placeholder{min-block-size:1.4em;font-size:.75rem;display:flex;align-items:center}
 .contributions-skeleton .contribution-status{justify-content:flex-start}
 @container contribution-card (min-width:20rem){
- .contribution-value,.contributions-skeleton .contribution-value{block-size:2.7em}
  .contribution-status{block-size:2.8em}
 }
 @container contribution-card (max-width:17rem){
  .contributions-skeleton .contribution-value{block-size:5em}
  .contribution-actions>*{min-height:44px}
+}
+
+@container contribution-card (min-width:24rem){
+ .contribution-value,.contributions-skeleton .contribution-value{block-size:2.7em}
 }
