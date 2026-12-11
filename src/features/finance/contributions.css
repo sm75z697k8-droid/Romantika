@@ -87,3 +87,18 @@
 /* R3 — use the same sentence-case label style in Home and component
    contexts, not just within the generic preview-stage wrapper. */
 .home-contributions .contribution-person small{font-size:var(--text-xs,.75rem);line-height:1.4;letter-spacing:normal;text-transform:none;font-weight:400;min-block-size:1.4em}
+
+/* In Perfect Harmony — explicit inline currency spacing, fixed privacy-safe
+   reserves, and compact alignment. Keep a single text flow for long amounts. */
+.contribution-currency{letter-spacing:normal;margin-inline-end:.12em}
+.contribution-value{display:block;padding-block-start:2px}
+.contributions-skeleton .contribution-value{display:flex;align-items:flex-start;padding-block-start:2px}
+.contribution-totals .contribution-currency,.contribution-totals .contribution-number{color:inherit}
+@container contribution-card (min-width:20rem){
+ .contribution-value,.contributions-skeleton .contribution-value{block-size:3.75em}
+ .contribution-totals>div{min-height:2.4em}
+ .contribution-status{block-size:2.5em}
+}
+@container contribution-card (min-width:24rem){
+ .contribution-value,.contributions-skeleton .contribution-value{block-size:2.7em}
+}

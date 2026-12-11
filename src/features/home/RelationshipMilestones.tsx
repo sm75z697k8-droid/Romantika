@@ -16,7 +16,7 @@ export function RelationshipMilestones({anniversary,weddingDate,today,locale,par
   <ol className="home-milestone-list">
    <li className="home-milestone" data-milestone="anniversary" data-state={start.kind}>
     <span className="home-milestone-icon" aria-hidden="true"><Heart size={21} strokeWidth={1.7}/></span>
-    <div className="home-milestone-copy"><h3>{c.begin}</h3>{start.kind==='saved'?<><time dateTime={start.date}>{formatMilestone(start.date,locale)}</time><p className="home-milestone-duration"><strong>{number.format(start.days)}</strong> {start.days===1?c.day:c.days}</p></>:<p>{c[start.kind]}</p>}</div>
+    <div className="home-milestone-copy"><h3>{c.begin}</h3>{start.kind==='saved'?<><time dateTime={start.date}>{formatMilestone(start.date,locale)}</time><p className="home-milestone-duration"><strong>{number.format(start.days)}</strong> <span>{start.days===1?c.day:c.days}</span></p></>:<p>{c[start.kind]}</p>}</div>
    </li>
    <li className="home-milestone" data-milestone="wedding" data-state={wedding.kind}>
     <span className="home-milestone-icon" aria-hidden="true"><Gem size={21} strokeWidth={1.7}/></span>

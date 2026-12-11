@@ -29,7 +29,7 @@ export function Freshness({view,locale}:{view:FinanceView;locale:FinanceLocale})
 // numbers, percentage or achievement in invisible DOM to preserve dimensions.
 export function StableFundAmount({summary,hidden,locale}:{summary:FinanceSummary;hidden:boolean;locale:FinanceLocale}){
  const display=hidden?'••••••':summary.balanceSen===null?'—':formatSen(summary.balanceSen,locale);
- return <div className="finance-stable-amount"><span className="finance-money finance-money-large"><span className="finance-currency">RM{' '}</span><span className="finance-stable-number" style={{'--amount-chars':hidden?10:display.length+4} as import('react').CSSProperties} aria-hidden={hidden||undefined}>{display}</span></span></div>;
+ return <div className="finance-stable-amount"><span className="finance-money finance-money-large"><span className="finance-currency">RM{' '}</span><span className="finance-stable-number" data-masked={hidden||undefined} style={{'--amount-chars':hidden?10:display.length+4} as import('react').CSSProperties} aria-hidden={hidden||undefined}>{display}</span></span></div>;
 }
 function StableFundDetails({summary:s,hidden,locale,home=false}:{summary:FinanceSummary;hidden:boolean;locale:FinanceLocale;home?:boolean}){
  const c=copy[locale],hasProgress=!hidden&&s.progressTenths!==null&&s.fillTenths!==null;

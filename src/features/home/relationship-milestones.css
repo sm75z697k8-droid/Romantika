@@ -20,3 +20,6 @@
 .home-milestone:first-child::after{bottom:calc(-1 * var(--space-3))}
 .home-milestone-duration strong{font-size:var(--text-lg);line-height:1.2}
 .home-milestone-footer{padding-top:var(--space-2)}
+
+/* Keep the original inline reading order and natural wrapping. */
+.home-milestone-duration strong{margin-inline-end:.18em;vertical-align:baseline}

@@ -70,7 +70,7 @@ async function run(){
     if((!!d)!==(sample.days!==null))fail('duration state',context,d?.textContent);
     if(d){
      const expected=new Intl.NumberFormat(locale==='ms'?'ms-MY':'en-MY').format(sample.days)+' '+(locale==='ms'?'hari bersama':sample.days===1?'day together':'days together');
-     if(d.textContent!==expected||m.querySelectorAll('.home-milestone-duration').length!==1)fail('duration copy',context,d.textContent);
+     if(d.textContent!==expected||m.querySelectorAll('.home-milestone-duration').length!==1||parseFloat(getComputedStyle(n).marginInlineEnd)<1)fail('duration copy',context,d.textContent);
      if(parseFloat(getComputedStyle(n).fontSize)<=parseFloat(getComputedStyle(d).fontSize))fail('duration emphasis',context,getComputedStyle(n).fontSize);
     }
     if(m.querySelectorAll('[data-milestone="anniversary"] time').length!==(sample.days===null?0:1))fail('duplicate anniversary',context,null);

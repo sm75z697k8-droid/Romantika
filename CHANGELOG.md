@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2.10 — In Perfect Harmony (release candidate)
+- Refine contribution alignment and width-based spacing reserves, with explicit visual currency separation.
+- Refine Home privacy mask proportions, milestone baseline spacing and mobile section rhythm.
+- Preserve dock, safe areas, exact calculations, privacy, localization, and production data. Deployment requires separate approval.
+
 ## 0.10.2.9 — The Finer Details (release candidate)
 - R1: precompose the Liquid Bubble Dock brand tints for reliable contrast; retain frosted glass, geometry, motion and accessible focus. Use theme-hued bottom fade and mask colours.
 - R2: compact the unset wedding countdown and unconfigured goal state; refine contribution spacing and loading skeletons while keeping monetary precision and masked/revealed geometry.

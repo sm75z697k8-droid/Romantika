@@ -261,3 +261,7 @@
 @container fund-card (max-width:17rem){
  .finance-fund:has(.finance-stable-details) .finance-footer{min-block-size:5rem}
 }
+
+/* Home only: retain the six real mask glyphs, but reduce their visual weight.
+   The amount slot is independent of visibility; no real value remains in DOM. */
+.home-page .finance-stable-number[data-masked=true]{font-size:1.35rem;letter-spacing:.13em;line-height:1.25}
