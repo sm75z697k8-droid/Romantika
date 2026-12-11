@@ -1,0 +1,16 @@
+/* C4.2: one quiet timeline, two verified dates; no decorative completion state. */
+.home-milestones{width:100%;max-width:560px;min-width:0;display:grid;gap:var(--space-4);padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-xl);background:var(--surface);color:var(--text)}
+.home-milestones h2{font:italic 500 var(--text-title)/1.15 var(--font-display);margin:0;overflow-wrap:anywhere}
+.home-milestone-list{list-style:none;display:grid;gap:var(--space-4);padding:0;margin:0;min-width:0}
+.home-milestone{display:grid;grid-template-columns:44px minmax(0,1fr);gap:var(--space-3);align-items:start;position:relative;min-width:0}
+.home-milestone:first-child::after{content:'';position:absolute;top:44px;bottom:calc(-1 * var(--space-4));left:21px;width:1px;background:var(--border)}
+.home-milestone-icon{width:44px;height:44px;display:grid;place-items:center;background:var(--surface-soft);color:var(--accent);border-radius:var(--radius-lg)}
+.home-milestone-copy{min-width:0;display:grid;gap:var(--space-1);overflow-wrap:anywhere}
+.home-milestone-copy h3{margin:0;font:600 var(--text-sm)/1.5 var(--font-ui);color:var(--text)}
+.home-milestone-copy time{font-size:var(--text-sm);color:var(--text-muted)}
+.home-milestones .home-milestone-copy p{margin:0;font-size:var(--text-xs);line-height:1.5;max-width:none;color:var(--text-muted)}
+.home-milestone-duration strong{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+.home-milestone-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-1) var(--space-2);border-top:1px solid var(--border);padding-top:var(--space-3);min-width:0}
+.home-milestone-footer>span{min-width:0;font-size:var(--text-xs);color:var(--text-muted);overflow-wrap:anywhere}
+.home-milestone-footer a{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-min);min-width:44px;max-width:100%;font-size:var(--text-sm);font-weight:600;color:var(--accent);text-decoration:none;overflow-wrap:anywhere;margin-inline-start:auto}
+.home-milestone-footer a svg{flex:none}

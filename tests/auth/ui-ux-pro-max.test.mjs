@@ -73,6 +73,11 @@ test('UI/UX Pro Max pinned skill: isolated read-only runtime smoke checks', () =
       assert.ok(hit.results?.length,'C4.1 query returned no results: '+q);
       console.log('C4.1 UX search:',q,JSON.stringify(hit.results[0]).slice(0,380));
     }
+    for(const q of ['long token wrapping','color contrast','empty states']){
+      const hit=query(q,'--domain','ux');
+      assert.ok(hit.results?.length,'C4.2 query returned no results: '+q);
+      console.log('C4.2 UX search:',q,JSON.stringify(hit.results[0]).slice(0,380));
+    }
     const design = query('fintech dashboard', '--design-system', '-p', 'Romantika');
     assert.ok(design.design_system && Object.keys(design.design_system).length > 3);
     assert.equal(design.persistence, null, 'No design persistence expected');
