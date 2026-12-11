@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2.8 — The First Look (release candidate)
+- Integrate the approved bilingual shell, accessibility, text reflow and interaction refinements.
+- Add verified wedding countdown and relationship milestones, responsive Home composition and contextual actions.
+- Unify wedding-date validation and keep keyboard focus clear of the floating dock.
+- Preserve existing finance logic, security, production records and notification hold; no migrations. Physical iPhone acceptance and controlled deployment remain separate release gates.
+
 ## 0.10.2.7 — Silken Loading
 - Replace initial Home and Savings financial loading indicators with theme-aware, layout-shaped skeletons and a soft left-to-right shimmer. Include contribution history and editor reads. Ready content retains the existing reveal animation; refreshes keep verified data visible.
 - Skeletons are decorative, inaccessible as controls, contain no financial values and respect Reduce Motion. Preserve errors, empty states, action confirmation and privacy.
