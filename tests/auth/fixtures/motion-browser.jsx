@@ -110,6 +110,7 @@ async function run(){
   const input=el('wizard-target');input.focus();height=window.innerHeight-280;viewport.dispatchEvent(new Event('resize'));check(document.documentElement.classList.contains('finance-keyboard'),'keyboard not detected');
   const events=[];const trace=e=>events.push(e.type+':'+(e.target.id||e.target.tagName)+':'+(document.activeElement?.id||document.activeElement?.tagName));
   document.addEventListener('blur',trace,true);document.addEventListener('focusout',trace,true);
+  check(document.hasFocus(),'test browser document is not focused');
   check(document.activeElement===input,'input never acquired focus');
   input.blur();
   await wait(()=>document.activeElement!==input,'input never lost focus');

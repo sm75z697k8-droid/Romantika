@@ -28,6 +28,8 @@ async function browserRun(path,dir,reduced){
   let id=0;const pending=new Map();
   ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [resolve,reject]=pending.get(m.id);pending.delete(m.id);m.error?reject(Error(m.error.message)):resolve(m.result);}});
   const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,[resolve,reject]);ws.send(JSON.stringify({id:n,method,params}));});
+  await send('Page.bringToFront');
+  await send('Emulation.setFocusEmulationEnabled',{enabled:true});
   await send('Page.navigate',{url:pathToFileURL(path).href});
   for(let i=0;i<300;i++){
    const value=await send('Runtime.evaluate',{expression:"document.getElementById('result')?.textContent",returnByValue:true});

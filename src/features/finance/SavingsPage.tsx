@@ -72,16 +72,7 @@ export function SavingsPage({locale}:{locale:FinanceLocale}){
  useEffect(()=>{document.documentElement.classList.toggle('finance-contextual',detailVisible||started&&!hidden);return()=>document.documentElement.classList.remove('finance-contextual');},[detailVisible,started,hidden]);
  useEffect(()=>{if(hidden||!s)setDetailOpen(false);},[hidden,!!s]);
  // Avoid a floating navigation overlay while the software keyboard is active.
- useEffect(()=>{
-  const viewport=window.visualViewport;let pending=0;
-  const clear=()=>{if(pending){window.clearTimeout(pending);pending=0;}};
-  const update=()=>{clear();const focused=document.activeElement;const editing=focused instanceof HTMLInputElement&&focused.type!=='checkbox';document.documentElement.classList.toggle('finance-keyboard',!!editing&&!!viewport&&window.innerHeight-viewport.height>120);};
-  // focusout fires before the browser has committed the next active element.
-  // Wait one task, while a subsequent focusin/resize can update immediately.
-  const afterBlur=()=>{clear();pending=window.setTimeout(update,0);};
-  viewport?.addEventListener('resize',update);document.addEventListener('focusin',update);document.addEventListener('focusout',afterBlur);update();
-  return()=>{clear();viewport?.removeEventListener('resize',update);document.removeEventListener('focusin',update);document.removeEventListener('focusout',afterBlur);document.documentElement.classList.remove('finance-keyboard');};
- },[]);
+ useEffect(()=>{const viewport=window.visualViewport;const update=()=>{const focused=document.activeElement;const editing=focused instanceof HTMLInputElement&&focused.type!=='checkbox';document.documentElement.classList.toggle('finance-keyboard',!!editing&&!!viewport&&window.innerHeight-viewport.height>120);};viewport?.addEventListener('resize',update);document.addEventListener('focusin',update);document.addEventListener('focusout',update);return()=>{viewport?.removeEventListener('resize',update);document.removeEventListener('focusin',update);document.removeEventListener('focusout',update);document.documentElement.classList.remove('finance-keyboard');};},[]);
  useEffect(()=>{if(view.status==='denied'||view.status==='disabled'||hidden){setStarted(false);setCompleted(false);}},[view.status,hidden]);
  useEffect(()=>{const reset=()=>{setStarted(false);setCompleted(false);};const visible=()=>{if(document.visibilityState!=='visible')reset();};document.addEventListener('visibilitychange',visible);window.addEventListener('pagehide',reset);return()=>{document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',reset);};},[]);
  const initial=!!s&&s.balanceSen===null;
