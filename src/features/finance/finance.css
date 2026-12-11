@@ -219,7 +219,7 @@
 .finance-stable-progress .finance-progress-label>span{min-width:0;overflow-wrap:anywhere}
 .finance-stable-stats .finance-money>span{overflow-wrap:anywhere}
 /* Home only: reclaim vertical gaps so ordinary cards remain within the approved compact height. */
-.finance-fund:has(.finance-stable-details) .finance-fund-body{gap:6px}
+.finance-fund:has(.finance-stable-details) .finance-fund-body{gap:5px}
 .finance-stable-details{gap:4px}
 .finance-stable-progress{block-size:2.5rem}
 .finance-stable-stats{block-size:3.5rem}
