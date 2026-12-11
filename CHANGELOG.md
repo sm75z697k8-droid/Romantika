@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2.9 — The Finer Details (release candidate)
+- R1: precompose the Liquid Bubble Dock brand tints for reliable contrast; retain frosted glass, geometry, motion and accessible focus. Use theme-hued bottom fade and mask colours.
+- R2: compact the unset wedding countdown and unconfigured goal state; refine contribution spacing and loading skeletons while keeping monetary precision and masked/revealed geometry.
+- R3: tighten the personalized greeting, emphasize the existing relationship duration and standardize currency separation. Preserve Malaysia civil dates and localization.
+- R4: integrated release verification and rollback/physical iPhone acceptance plan. No backend, database migration, credential, notification or dependency change. Deployment requires separate approval.
+
 ## 0.10.2.8 — The First Look (release candidate)
 - Integrate the approved bilingual shell, accessibility, text reflow and interaction refinements.
 - Add verified wedding countdown and relationship milestones, responsive Home composition and contextual actions.
