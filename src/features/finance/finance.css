@@ -296,3 +296,27 @@
 .finance-page .savings-private-intro p{margin:0;font-size:.8125rem;line-height:1.5;color:var(--text-muted)}
 .savings-privacy-panel .finance-secondary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;overflow-wrap:anywhere}
 .savings-privacy-panel .finance-secondary svg{flex:none}
+
+/* S2 — Every Penny Matters. Activity-only grouping and responsive ledger rows.
+   Text and sign carry meaning; icons and accent colours are supplementary. */
+.savings-activity{container:activity-history / inline-size;gap:4px}
+.savings-activity-groups{display:grid;gap:8px;min-width:0}
+.savings-activity-groups:empty{display:none}
+.savings-activity .finance-activity-day{margin:4px 0 0;font:600 .75rem/1.5 var(--font-ui);color:var(--text-muted);overflow-wrap:anywhere}
+.savings-activity-list{list-style:none;padding:0;margin:0;min-width:0}
+.finance-management .savings-activity .finance-activity{grid-template-columns:36px minmax(0,1fr) minmax(0,auto);gap:8px;padding:8px 0;align-items:center;min-width:0;border-bottom:0}
+.finance-management .savings-activity .finance-activity+.finance-activity{border-top:1px solid var(--border)}
+.savings-activity .finance-activity-icon{width:36px;height:36px}
+.savings-activity .finance-activity-identity{gap:2px}
+.savings-activity .finance-activity-identity strong{font-size:.875rem;line-height:1.4}
+.finance-management .savings-activity .finance-activity small{font-size:.75rem;line-height:1.4;overflow-wrap:anywhere}
+.finance-management .savings-activity .finance-delta,.savings-activity-no-delta{min-width:0;max-width:8.5rem;text-align:end;overflow-wrap:anywhere;white-space:normal}
+.finance-management .savings-activity .finance-delta{font:600 .875rem/1.4 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--text)}
+.savings-activity-currency{letter-spacing:normal;margin-inline-end:.12em}
+.savings-activity [data-activity-kind=contribution] .finance-delta{color:var(--accent)}
+.savings-activity .finance-history-toggle{min-height:44px;gap:8px}
+.savings-activity .finance-history-toggle svg{flex:none}
+@container activity-history (max-width:19rem){
+ .finance-management .savings-activity .finance-activity{grid-template-columns:36px minmax(0,1fr);align-items:start;column-gap:8px;row-gap:4px}
+ .finance-management .savings-activity .finance-delta,.savings-activity .savings-activity-no-delta{grid-column:2;max-width:none;text-align:start}
+}

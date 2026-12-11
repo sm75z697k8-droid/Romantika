@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {ArrowLeft,Archive,Plus,ChevronRight,CheckCircle2,History,Pencil,RotateCcw,Wallet,Landmark,LockKeyhole,Eye,ChevronDown,FileClock,Banknote,ChartNoAxesCombined} from 'lucide-react';
+import {ArrowLeft,Archive,ArrowDownLeft,ChevronRight,CheckCircle2,History,Pencil,RotateCcw,Wallet,Landmark,LockKeyhole,Eye,ChevronDown,FileClock,Banknote,ChartNoAxesCombined,SlidersHorizontal,ArchiveRestore} from 'lucide-react';
 import {ActivitySkeleton} from './FinanceSkeletons';
 import {SavingsDisclosure} from './SavingsDisclosure';
-import {accountActivity,actionEligibility,activityDay,activityTime,accountIconKind,archivedAt} from './account-presentation.mjs';
+import {accountActivity,actionEligibility,activityDay,activityTime,accountIconKind,archivedAt,type ActivityRow} from './account-presentation.mjs';
 import {SettingsSheet} from '../../components/SettingsEditor/SettingsEditor';
 import {MoneyAmount,type FinanceLocale} from './WeddingFundCard';
 import {parseAmount,formatSen,type FinanceSummary} from './finance-state.mjs';
@@ -58,7 +58,7 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
  const rows=a?accountActivity(data??{changes:[],openings:[]},a.id):accountActivity(data??{changes:[],openings:[]});
  const visibleRows=a||activityExpanded?rows:rows.slice(0,3);
 
- const activity=<div className={"finance-form finance-history"+(!a?" finance-history-flat":"")}><h2><History size={18} aria-hidden="true"/>{a?(locale==='ms'?'Sejarah akaun':'Account history'):c.history}</h2>{visibleRows.map((x,i)=>{const day=activityDay(x.when,locale),name=x.kind==='contribution'?(locale==='ms'?'Sumbangan':'Contribution'):x.kind==='contribution_reversal'?(locale==='ms'?'Sumbangan disongsangkan':'Contribution reversed'):x.kind==='opening'?c.openingEvent:x.kind==='reset'?(locale==='ms'?'Persediaan disongsangkan':'Setup reversed'):c[x.kind as Action];const account=data?.accounts.find(v=>v.id===x.accountId);return <div key={x.key} className="finance-activity-group">{(i===0||activityDay(rows[i-1].when,locale)!==day)&&<p className="finance-activity-day">{day}</p>}<div className="finance-activity"><span className="finance-activity-icon" aria-hidden="true">{x.kind==='contribution'?<Plus size={17}/>:x.kind==='contribution_reversal'||x.kind==='reset'?<RotateCcw size={17}/>:x.kind==='opening'?<Wallet size={17}/>:<History size={17}/>}</span><span className="finance-activity-identity"><strong>{name}</strong><small>{!a&&account&&(account.label!=='Wedding Savings'||account.archived||active.length>1)?(account.archived?(locale==='ms'?'Arkib: ':'Archived: '):'')+account.label+' · ':''}{activityTime(x.when,locale)} · {x.actor==='you'?c.you:x.actor==='unallocated'?(locale==='ms'?'Belum diperuntukkan':'Unallocated'):c.partner}</small></span>{x.delta!==null?<span className="finance-delta">{x.delta<0?'−':x.delta>0?'+':''}RM {formatSen(Math.abs(x.delta),locale)}</span>:<small>{locale==='ms'?'Tiada perubahan baki':'No balance change'}</small>}</div></div>})}{!rows.length&&<p>{c.none}</p>}{!a&&rows.length>3&&<button type="button" className="finance-history-toggle" aria-expanded={activityExpanded} onClick={()=>setActivityExpanded(v=>!v)}>{activityExpanded?(locale==='ms'?'Tunjuk ringkas':'Show less'):(locale==='ms'?'Lihat aktiviti':'View activity')}<ChevronDown size={16} className={activityExpanded?'finance-chevron-open':''}/></button>}{(a||activityExpanded)&&rows.length===20&&<p>{locale==='ms'?'20 rekod terkini':'Latest 20 records'}</p>}</div>;
+ const activity=<ActivityHistory rows={visibleRows} total={rows.length} accounts={data?.accounts??[]} detail={!!a} expanded={activityExpanded} onToggle={()=>setActivityExpanded(v=>!v)} locale={locale}/>;
  const actionRow=(x:Action,Icon:typeof Pencil)=> <button key={x} className={'finance-action-row'+(x==='reset'?' finance-danger-row':'')} disabled={!ready||loading||!eligibility?.[x]} onClick={()=>begin(x)}><Icon size={19} aria-hidden="true"/><span>{c[x]}{!eligibility?.[x]&&<small>{reason(x)}</small>}</span>{eligibility?.[x]?<ChevronRight size={17} aria-hidden="true"/>:<LockKeyhole size={15} aria-hidden="true"/>}</button>;
  if(!data&&!selected&&loading&&!error)return <section className="finance-management-loading">{goal}<ActivitySkeleton locale={locale}/></section>;
  if(!data||selected&&!a)return <section className="finance-form">{selected&&<><h1 id="section-title" tabIndex={-1} className="finance-section-title">{c.manage}</h1><button className="finance-back" onClick={back}><ArrowLeft size={17} aria-hidden="true"/>{c.back}</button><button className="finance-secondary" onClick={onHide}>{locale==='ms'?'Sembunyikan maklumat kewangan':'Hide financial information'}</button></>}<p role="status">{error||selected&&!a&&data?c.failed:c.loading}</p>{(error||selected&&!a&&data)&&<button className="finance-secondary" onClick={()=>{void load();void refresh();}}>{c.refresh}</button>}{!selected&&goal}</section>;
@@ -74,4 +74,40 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
  <SettingsSheet open={confirm&&allowed} title={action?c[action]:c.review} closeText={c.close} trigger={trigger} id="finance-account-confirm" onClose={()=>setConfirm(false)}>{a&&action&&<div className="finance-review"><strong>{label}</strong><span>{c.before}</span><MoneyAmount sen={a.balanceSen} locale={locale}/><span>{action==='reset'?c.notConfigured:c.after}</span>{action!=='reset'&&value!==null&&<MoneyAmount sen={value} locale={locale}/>}<p>{action==='reset'?c.resetNote:action==='correct'?c.resetWarning:action==='archive'?c.archiveNote:action==='restore'?c.restoreNote:''}</p></div>}<button className="finance-primary" disabled={!allowed} onClick={()=>void save()}>{busy?c.saving:c.confirm}</button><button className="finance-secondary" onClick={()=>setConfirm(false)}>{c.stay}</button></SettingsSheet>
  <SettingsSheet open={discard} title={c.discard} closeText={c.close} trigger={trigger} id="finance-account-discard" onClose={()=>setDiscard(false)}><button className="finance-primary" onClick={()=>{setDiscard(false);setAction(null);}}>{c.cancel}</button><button className="finance-secondary" onClick={()=>setDiscard(false)}>{c.stay}</button></SettingsSheet>
  </section>;
+}
+
+/** Display-only activity presentation. The ledger projection, order, limits,
+ * and eligibility stay in accountActivity / existing server handlers. */
+export function ActivityHistory({rows,total,accounts,detail=false,expanded=false,onToggle,locale}:{rows:ActivityRow[];total:number;accounts:Pick<Account,'id'|'label'|'archived'>[];detail?:boolean;expanded?:boolean;onToggle:()=>void;locale:FinanceLocale}){
+ const c=words[locale],ms=locale==='ms';
+ const activeCount=accounts.filter(x=>!x.archived).length;
+ const icons={contribution:ArrowDownLeft,contribution_reversal:RotateCcw,opening:Wallet,correct:SlidersHorizontal,reset:RotateCcw,rename:Pencil,archive:Archive,restore:ArchiveRestore};
+ const names:Record<string,string>={contribution:ms?'Sumbangan':'Contribution',contribution_reversal:ms?'Sumbangan disongsangkan':'Contribution reversed',opening:c.openingEvent,reset:ms?'Persediaan disongsangkan':'Setup reversed',correct:c.correct,rename:c.rename,archive:c.archive,restore:c.restore};
+ const groups:{day:string;rows:ActivityRow[]}[]=[];
+ for(const x of rows){const day=activityDay(x.when,locale),last=groups[groups.length-1];if(last?.day===day)last.rows.push(x);else groups.push({day,rows:[x]});}
+ return <div className={"finance-form finance-history savings-activity"+(!detail?" finance-history-flat":"")}>
+  <h2><History size={18} aria-hidden="true"/>{detail?(ms?'Sejarah akaun':'Account history'):c.history}</h2>
+  <div className="savings-activity-groups">
+   {groups.map(group=><section key={group.day} className="finance-activity-group" aria-label={group.day}>
+    <h3 className="finance-activity-day">{group.day}</h3>
+    <ul className="savings-activity-list">{group.rows.map(x=>{
+     const Icon=icons[x.kind as keyof typeof icons]??History;
+     const account=accounts.find(v=>v.id===x.accountId);
+     const showAccount=!detail&&account&&(account.label!=='Wedding Savings'||account.archived||activeCount>1);
+     const actor=x.actor==='you'?c.you:x.actor==='partner'?c.partner:x.actor==='unallocated'?(ms?'Belum diperuntukkan':'Unallocated'):(ms?'Tidak diketahui':'Unknown actor');
+     return <li key={x.key} className="finance-activity" data-activity-kind={x.kind}>
+      <span className="finance-activity-icon" aria-hidden="true"><Icon size={18}/></span>
+      <div className="finance-activity-identity"><strong>{names[x.kind]??(ms?'Aktiviti rekod':'Recorded activity')}</strong>
+       {showAccount&&<small className="savings-activity-account">{account.archived?(ms?'Arkib: ':'Archived: '):''}{account.label}</small>}
+       <small><time dateTime={new Date(x.when*1000).toISOString()}>{activityTime(x.when,locale)}</time> · {actor}</small>
+      </div>
+      {x.delta!==null?<span className="finance-delta"><span className="savings-activity-currency">{x.delta<0?'−':x.delta>0?'+':''}RM{' '}</span><span>{formatSen(Math.abs(x.delta),locale)}</span></span>:<small className="savings-activity-no-delta">{ms?'Tiada perubahan baki':'No balance change'}</small>}
+     </li>;
+    })}</ul>
+   </section>)}
+  </div>
+  {!total&&<p>{c.none}</p>}
+  {!detail&&total>3&&<button type="button" className="finance-history-toggle" aria-expanded={expanded} onClick={onToggle}>{expanded?(ms?'Tunjuk ringkas':'Show less'):(ms?'Lihat aktiviti':'View activity')}<ChevronDown size={16} aria-hidden="true" className={expanded?'finance-chevron-open':''}/></button>}
+  {(detail||expanded)&&total===20&&<p>{ms?'20 rekod terkini':'Latest 20 records'}</p>}
+ </div>;
 }

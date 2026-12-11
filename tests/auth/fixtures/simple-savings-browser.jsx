@@ -10,7 +10,7 @@ const response=(data,status=200)=>new Response(JSON.stringify(data),{status,head
 window.fetch=async(url,opts)=>{
  if(url==='/api/finance/summary'&&opts?.method==='PATCH'){const v=JSON.parse(opts.body);if(v.expectedRevision!==revision)throw Error('stale revision');target=v.targetSen;revision++;patches++;return response({revision});}
  if(url==='/api/finance/summary')return response({summary:summary()});
- if(url==='/api/finance/manage')return response({accounts:configured?[{id:accountId,label:createdLabel,archived:0,revision:0,balanceSen:0,openingOnly:1,createdAt:now},{id:archivedId,label:'Synthetic archived',archived:1,revision:1,balanceSen:0,openingOnly:1,createdAt:now}]:[],changes:[],openings:[],contributions:[]});
+ if(url==='/api/finance/manage')return response({accounts:configured?[{id:accountId,label:createdLabel,archived:0,revision:0,balanceSen:0,openingOnly:1,createdAt:now},{id:archivedId,label:'Synthetic archived',archived:1,revision:1,balanceSen:0,openingOnly:1,createdAt:now}]:[],changes:[],openings:[{id:'synthetic-opening',accountId:accountId,amountSen:0,createdAt:now-86400,actor:'you'}],contributions:[]});
  if(url==='/api/finance/contributions')return response({accounts:configured?[{id:accountId,label:createdLabel,balanceSen:0}]:[],activity:[]});
  if(url==='/api/finance/setup'&&opts?.method==='POST'){request=JSON.parse(opts.body);createdLabel=request.label;target=request.targetSen;revision=target?1:0;configured=true;return response({created:true},201);}
  throw Error('unexpected request '+url);
@@ -37,6 +37,7 @@ async function run(){
  check(request.label==='Wedding Savings'&&request.openingSen===0&&request.targetSen===3000000&&request.expectedRevision===0,'incorrect setup payload');
  check(!host.textContent.includes('Synthetic archived'),'archived account not collapsed');
  check(!host.querySelector('.finance-account-row'),'account row not collapsed');
+ check(host.querySelector('.savings-activity [data-activity-kind="opening"]')?.textContent.includes('RM 0.00'),'opening activity missing');
  const goal=await wait(()=>document.querySelector('.finance-goal-row'),'target missing');const before=host.querySelector('.finance-history').offsetTop;goal.click();await wait(()=>document.querySelector('dialog[open] #finance-target'),'target sheet missing');
  check(host.querySelector('.finance-history').offsetTop===before,'target sheet moved page');
  await fill('finance-target','25000');await click('Cancel',document.querySelector('dialog[open]'));await click('Continue editing',document.querySelector('dialog[open]'));await click('Save target',document.querySelector('dialog[open]'));
@@ -51,6 +52,7 @@ async function run(){
  check(!host.textContent.includes('30,000.00'),'target leaked');check(!host.textContent.includes('Synthetic archived'),'archive leaked');
  check(!host.querySelector('.finance-account-row'),'private account DOM retained');
  check(!host.querySelector('.savings-goal-panel,.finance-history,.finance-management'),'private management DOM retained');
+ check(!host.textContent.includes('Opening balance'),'private activity retained');
  check(host.querySelector('.savings-privacy-panel h2')?.textContent==='Your savings, kept private.','private panel missing');
  await click('Show financial information');await wait(()=>host.querySelector('.savings-goal-panel'),'reveal failed');
  check(!host.querySelector('.savings-privacy-panel'),'privacy panel retained');
