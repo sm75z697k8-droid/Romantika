@@ -23,7 +23,7 @@ export function ContributionSection({view,locale,hidden,refresh,name,partnerName
  if(!s&&view.status==='loading')return <ContributionsSkeleton locale={locale}/>;
  if(!totals&&!known)return null;
  if(!totals&&(view.status==='disabled'||view.status==='denied'||view.status==='ready'))return null;
- const amount=(sen:number|null|undefined)=>hidden?'RM ••••••':sen===null||sen===undefined?'—':'RM '+formatSen(sen,locale);
+ const amount=(sen:number|null|undefined)=>hidden||sen!==null&&sen!==undefined?<><span className="contribution-currency">RM{' '}</span><span className="contribution-number" aria-hidden={hidden||undefined}>{hidden?'••••••':formatSen(sen!,locale)}</span></>:'—';
  const connected=totals?.partnerState==='connected';
  const initial=(v:string)=>Array.from(v.trim())[0]?.toLocaleUpperCase(locale)||'';
  const pending=!!session.current.pending;
