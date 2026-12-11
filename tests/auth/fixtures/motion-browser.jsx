@@ -108,7 +108,13 @@ async function run(){
   [...host.querySelectorAll('button')].find(x=>x.textContent==='Begin our savings plan').click();
   await wait(()=>el('wizard-target'),'target input');
   const input=el('wizard-target');input.focus();height=window.innerHeight-280;viewport.dispatchEvent(new Event('resize'));check(document.documentElement.classList.contains('finance-keyboard'),'keyboard not detected');
-  input.blur();await pause();check(!document.documentElement.classList.contains('finance-keyboard'),'keyboard flag stuck after blur');
+  const events=[];const trace=e=>events.push(e.type+':'+(e.target.id||e.target.tagName)+':'+(document.activeElement?.id||document.activeElement?.tagName));
+  document.addEventListener('blur',trace,true);document.addEventListener('focusout',trace,true);
+  check(document.activeElement===input,'input never acquired focus');
+  input.blur();
+  await wait(()=>document.activeElement!==input,'input never lost focus');
+  try{await wait(()=>!document.documentElement.classList.contains('finance-keyboard'),'keyboard flag stuck after blur');}catch(e){throw Error(e.message+'; focus='+document.activeElement?.tagName+'; events='+events.join(',')+'; document focused='+document.hasFocus());}
+  document.removeEventListener('blur',trace,true);document.removeEventListener('focusout',trace,true);
   input.focus();viewport.dispatchEvent(new Event('resize'));check(document.documentElement.classList.contains('finance-keyboard'),'keyboard reentry');
   height=window.innerHeight;viewport.dispatchEvent(new Event('resize'));check(!document.documentElement.classList.contains('finance-keyboard'),'resize recovery');
   flushSync(()=>root.render(null));check(!document.documentElement.classList.contains('finance-keyboard'),'unmount cleanup');
