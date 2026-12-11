@@ -20,7 +20,8 @@ test('C2 browser audit: long names, extreme balances, touch targets and text-sca
   const max=Number.MAX_SAFE_INTEGER,partner='SyntheticPartnerWithAnExceptionallyLongDisplayNameForTheTest';
   const samples=[];
   for(const locale of ['en','ms'])for(const balance of [167000,max]){
-   const summary=summarize([{id:'fixture',balanceSen:balance,targetSen:balance===max?1:3000000,revision:1}],2000000000);
+   const rows=[];let left=balance;while(left>0){const n=Math.min(left,1000000000000);rows.push({id:'fixture-'+rows.length,balanceSen:n,targetSen:balance===max?1:3000000,revision:1});left-=n;}
+   const summary=summarize(rows,2000000000);
    assert.ok(summary);
    summary.contributions={youSen:balance,partnerSen:0,combinedSen:balance,unallocatedSen:0,partnerState:'connected'};
    const view={status:'ready',summary,receivedAt:1000};
@@ -29,7 +30,7 @@ test('C2 browser audit: long names, extreme balances, touch targets and text-sca
     return [WeddingFundCard,SavingsBalanceCard].map(C=>renderToStaticMarkup(createElement(C,props))).join('')+
      renderToStaticMarkup(createElement(ContributionSection,{view,locale,hidden,refresh:async()=>{},name:'Synthetic',partnerName:partner,role:'owner'}));
    };
-   const money=renderToStaticMarkup(createElement(MoneyAmount,{sen:balance,locale}));
+   const money=renderToStaticMarkup(createElement(MoneyAmount,{sen:Math.min(balance,1000000000000),locale}));
    // Mirrors AccountManager row and native label contract; actual MoneyAmount.
    const row='<section class="finance-management"><button class="finance-account-row"><span class="finance-row-emblem"><svg width="20" height="20"></svg></span><span class="finance-account-name"><strong>'+partner+'</strong><small>'+(locale==='ms'?'Akaun perkahwinan bersama':'Shared wedding account')+'</small></span>'+money+'<svg width="18" height="18"></svg></button><form class="finance-form"><label class="finance-check"><input type="checkbox" checked>'+(locale==='ms'?'Kekalkan sasaran simpanan':'Keep our existing savings target')+'</label></form></section>';
    const nav=renderToStaticMarkup(createElement(BottomNavigation,{active:'savings',locale}));
