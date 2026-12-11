@@ -15,13 +15,13 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause=(ms=25)=>new Promise(r=>setTimeout(r,ms));
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 async function wait(fn,msg){for(let i=0;i<100;i++){if(fn())return;await pause();}throw Error(msg);}
-let control,actions=0;
+let control,actions=0,dismissals=0;
 function Fixture(){
  const [a,A]=useState(false),[b,B]=useState(false),[mount,M]=useState(true),[disclose,D]=useState(false),[tab,T]=useState('home');
  const t1=useRef(null),t2=useRef(null);
  control={A,B,M,D,T};
  return <><button id="launch" ref={t1} onClick={()=>A(true)}>Launch</button>
- {mount&&<SettingsSheet open={a} title="Parent sheet" closeText="Close parent" onClose={()=>A(false)} trigger={t1} id="parent-heading"><button id="child-launch" ref={t2} onClick={()=>B(true)}>Nested</button><button id="danger" onClick={()=>actions++}>Action</button><input id="inside" aria-label="Synthetic input"/></SettingsSheet>}
+ {mount&&<SettingsSheet open={a} title="Parent sheet" closeText="Close parent" onClose={()=>{dismissals++;A(false);}} trigger={t1} id="parent-heading"><button id="child-launch" ref={t2} onClick={()=>B(true)}>Nested</button><button id="danger" onClick={()=>actions++}>Action</button><input id="inside" aria-label="Synthetic input"/></SettingsSheet>}
  {mount&&<SettingsSheet open={b} title="Child sheet" closeText="Close child" onClose={()=>B(false)} trigger={t2} id="child-heading"><button id="child-action">Child action</button></SettingsSheet>}
  <button id="disclose" onClick={()=>D(v=>!v)}>Disclosure</button><SavingsDisclosure open={disclose} id="panel"><button id="panel-action">Panel action</button></SavingsDisclosure>
  <BottomNavigation active={tab}/></>;
@@ -31,7 +31,7 @@ const dialog=id=>el(id)?.closest('dialog');
 const set=(key,value)=>flushSync(()=>control[key](value));
 const errors=[];
 async function scenario(name,fn){try{await fn();}catch(e){errors.push(name+': '+e.message);}}
-async function reset(){set('B',false);set('A',false);await pause(320);set('M',false);set('M',true);actions=0;}
+async function reset(){set('B',false);set('A',false);await pause(320);set('M',false);set('M',true);actions=0;dismissals=0;}
 async function run(){
  flushSync(()=>root.render(<Fixture/>));document.body.style.overflow='auto';
  await scenario('normal close and focus',async()=>{
@@ -58,8 +58,19 @@ async function run(){
  });
  await reset();
  await scenario('closing escape cannot dismiss again',async()=>{
-  set('A',true);set('A',false);if(!reduce){const d=dialog('parent-heading');const e=new Event('cancel',{cancelable:true,bubbles:false});d.dispatchEvent(e);check(e.defaultPrevented,'native cancel not prevented');}
+  set('A',true);set('A',false);if(!reduce){const d=dialog('parent-heading');const e=new Event('cancel',{cancelable:true,bubbles:false});d.dispatchEvent(e);check(e.defaultPrevented,'native cancel not prevented');check(dismissals===0,'dismiss callback repeated during exit');}
   await wait(()=>!dialog('parent-heading').open,'cancel close');
+ });
+ await reset();
+ await scenario('gesture does not survive closed sheet',async()=>{
+  set('A',true);const handle=dialog('parent-heading').querySelector('.romantika-sheet-handle');
+  handle.setPointerCapture=()=>{};
+  const pointer=(type,y)=>handle.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:7,clientX:10,clientY:y}));
+  pointer('pointerdown',10);set('A',false);set('A',true);
+  pointer('pointerup',100);await pause();
+  check(dialog('parent-heading').open&&!dialog('parent-heading').hasAttribute('data-closing'),'stale gesture dismissed reopened sheet');
+  pointer('pointerdown',10);pointer('pointercancel',30);pointer('pointerup',100);await pause();check(dismissals===0,'cancelled gesture dismissed sheet');
+  pointer('pointerdown',10);pointer('pointerup',100);await wait(()=>!dialog('parent-heading').open,'valid downward gesture did not dismiss');
  });
  await reset();
  await scenario('unmount cancels exit and restores lock',async()=>{
