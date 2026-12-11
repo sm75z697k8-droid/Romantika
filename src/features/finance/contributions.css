@@ -92,10 +92,11 @@
    reserves, and compact alignment. Keep a single text flow for long amounts. */
 .contribution-currency{letter-spacing:normal;margin-inline-end:.12em}
 .contribution-value{display:block;padding-block-start:2px}
+.contribution-value .contribution-number{word-break:break-all}
 .contributions-skeleton .contribution-value{display:flex;align-items:flex-start;padding-block-start:2px}
 .contribution-totals .contribution-currency,.contribution-totals .contribution-number{color:inherit}
 @container contribution-card (min-width:20rem){
- .contribution-value,.contributions-skeleton .contribution-value{block-size:3.75em}
+ .contribution-value,.contributions-skeleton .contribution-value{block-size:2.8em}
  .contribution-totals>div{min-height:2.4em}
  .contribution-status{block-size:2.5em}
 }
