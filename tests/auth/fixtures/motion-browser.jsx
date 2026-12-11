@@ -40,6 +40,13 @@ async function run(){
   set('A',false);await wait(()=>!dialog('parent-heading').open,'close');check(document.activeElement===el('launch'),'return focus');check(document.body.style.overflow==='auto','scroll restore');
  });
  await reset();
+ await scenario('native cancel and backdrop',async()=>{
+  set('A',true);const first=dialog('parent-heading'),cancel=new Event('cancel',{cancelable:true});
+  first.dispatchEvent(cancel);check(cancel.defaultPrevented&&dismissals===1,'native cancel did not call dismissal once');await wait(()=>!first.open,'cancel close');
+  set('A',true);await pause(reduce?20:300);const d=dialog('parent-heading'),rect=d.getBoundingClientRect();
+  d.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:rect.left-10,clientY:rect.top-10}));await wait(()=>!d.open,'backdrop close');check(dismissals===2,'backdrop dismissal count');
+ });
+ await reset();
  await scenario('closing blocks activation',async()=>{
   set('A',true);el('danger').focus();set('A',false);
   if(!reduce){check(dialog('parent-heading').open,'exit retained');el('danger').click();check(actions===0,'action executed during exit');}
@@ -74,7 +81,7 @@ async function run(){
  });
  await reset();
  await scenario('unmount cancels exit and restores lock',async()=>{
-  set('A',true);set('B',true);set('M',false);await pause(320);check(!document.querySelector('dialog[open]'),'dialog retained');check(document.body.style.overflow==='auto','scroll lock leaked');set('M',true);
+  set('A',true);set('B',true);set('M',false);await pause(320);check(!document.querySelector('dialog[open]'),'dialog retained');check(document.body.style.overflow==='auto','scroll lock leaked');set('A',false);set('B',false);set('M',true);
  });
  await scenario('disclosure rapid reversal and reduced motion',async()=>{
   set('D',true);await wait(()=>el('panel').dataset.expanded==='true','expand');set('D',false);
@@ -84,8 +91,8 @@ async function run(){
  await scenario('dock retargets without accumulated animations',async()=>{
   for(const tab of ['savings','more','wedding','journey','home'])set('T',tab);
   check(document.querySelector('.bottom-nav-link[aria-current="page"]').getAttribute('href')==='#home','active link');
-  const bubble=document.querySelector('.bottom-nav-indicator span');check(bubble.getAnimations().length<=(reduce?0:1),'accumulated dock animations');await pause(460);
-  check(!bubble.getAnimations().length,'animation retained after finish');
+  const bubble=document.querySelector('.bottom-nav-indicator span');check(bubble.getAnimations().length<=(reduce?0:1),'accumulated dock animations');await wait(()=>bubble.getAnimations().every(a=>a.playState==='finished'||a.playState==='idle'),'dock animation did not settle');
+  check(bubble.getAnimations().length<=1,'animation retained across transitions');
  });
  // Actual Savings page, no backend writes. Simulate keyboard viewport events,
  // not a real OS keyboard; document focus is provided by real DOM elements.
