@@ -88,3 +88,35 @@
 @media(prefers-reduced-motion:reduce){.more-identity,.more-spin,.more-dialog[open]{animation:none}.more-row{transition:none!important}}
 
 .more-page .more-milestone-notice{display:flex;align-items:center;gap:7px;color:var(--success);font-size:.8125rem;margin:0;max-width:none}
+
+
+/* M1 — A Space for Us. Only the introduction, identity and milestones.
+   Preserve card surfaces, navigation clearance and shared settings styles. */
+.more-intro{margin-block-end:-4px}
+.more-intro h1{margin-block:4px}
+@media(max-width:1023px){
+ .app-shell>.more-stage{padding-top:20px}
+}
+.more-identity{padding:14px}
+.more-identity-top{flex-wrap:wrap;gap:6px 10px}
+.more-private{min-width:0;overflow-wrap:anywhere}
+.more-private svg,.more-manage svg,.more-text-button svg{flex:none}
+.more-pair{--more-avatar-size:60px;gap:28px;margin:12px 0 10px}
+.more-person{gap:4px}
+.more-avatar{width:var(--more-avatar-size);height:var(--more-avatar-size);margin-bottom:2px;font-size:min(2.1rem,34px)}
+.more-pair-heart{top:calc((var(--more-avatar-size) - 20px)/2)}
+.more-pair-heart span{width:8px}
+.more-identity-foot{padding-top:10px;gap:8px 10px}
+.more-identity-copy h2{margin-bottom:4px}
+.more-identity-copy p{font-weight:500;overflow-wrap:anywhere}
+.more-manage{min-width:44px;overflow-wrap:anywhere}
+.more-milestones .more-group-heading{flex-wrap:wrap}
+.more-milestones .more-readonly{min-width:0;overflow-wrap:anywhere}
+.more-dates{padding-block:12px}
+.more-date{gap:4px;padding-inline:14px}
+.more-date svg{flex:none}
+@media(max-width:350px){
+ .more-identity{padding:12px}
+ .more-pair{--more-avatar-size:54px;gap:24px}
+ .more-date{padding-inline:12px}
+}
