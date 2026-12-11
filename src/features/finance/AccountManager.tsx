@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode,type Ref,type MouseEvent} from 'react';
 import {ArrowLeft,Archive,ArrowDownLeft,ChevronRight,CheckCircle2,History,Pencil,RotateCcw,Wallet,Landmark,LockKeyhole,Eye,ChevronDown,FileClock,Banknote,ChartNoAxesCombined,SlidersHorizontal,ArchiveRestore} from 'lucide-react';
-import {ActivitySkeleton} from './FinanceSkeletons';
+import {ActivitySkeleton,AccountsSkeleton} from './FinanceSkeletons';
 import {SavingsDisclosure} from './SavingsDisclosure';
 import {accountActivity,actionEligibility,activityDay,activityTime,accountIconKind,archivedAt,type ActivityRow} from './account-presentation.mjs';
 import {SettingsSheet} from '../../components/SettingsEditor/SettingsEditor';
@@ -63,7 +63,7 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
 
  const activity=<ActivityHistory rows={visibleRows} total={rows.length} accounts={data?.accounts??[]} detail={!!a} expanded={activityExpanded} onToggle={()=>setActivityExpanded(v=>!v)} locale={locale}/>;
  const actionRow=(x:Action,Icon:typeof Pencil)=> <button key={x} className={'finance-action-row'+(x==='reset'?' finance-danger-row':'')} disabled={!ready||loading||!eligibility?.[x]} onClick={()=>begin(x)}><Icon size={19} aria-hidden="true"/><span>{c[x]}{!eligibility?.[x]&&<small>{reason(x)}</small>}</span>{eligibility?.[x]?<ChevronRight size={17} aria-hidden="true"/>:<LockKeyhole size={15} aria-hidden="true"/>}</button>;
- if(!data&&!selected&&loading&&!error)return <section className="finance-management-loading">{goal}<ActivitySkeleton locale={locale}/></section>;
+ if(!data&&!selected&&loading&&!error)return <section className="finance-management-loading">{goal}<ActivitySkeleton locale={locale} savings rows={2}/><AccountsSkeleton locale={locale}/></section>;
  if(!data||selected&&!a)return <section className="finance-form">{selected&&<><h1 id="section-title" tabIndex={-1} className="finance-section-title">{c.manage}</h1><button className="finance-back" onClick={back}><ArrowLeft size={17} aria-hidden="true"/>{c.back}</button><button className="finance-secondary" onClick={onHide}>{locale==='ms'?'Sembunyikan maklumat kewangan':'Hide financial information'}</button></>}<p role="status">{error||selected&&!a&&data?c.failed:c.loading}</p>{(error||selected&&!a&&data)&&<button className="finance-secondary" onClick={()=>{void load();void refresh();}}>{c.refresh}</button>}{!selected&&goal}</section>;
  return <section className="finance-management content-reveal content-reveal-secondary">
  {receipt&&<div className="finance-form finance-complete" role="status"><CheckCircle2 size={32}/><h2>{c.done}</h2><p>{c[receipt.action]} · {date(receipt.createdAt,locale)}</p><span>{c.before}</span><MoneyAmount sen={receipt.beforeSen} locale={locale}/><span>{c.after}</span><MoneyAmount sen={receipt.afterSen} locale={locale} large/><button className="finance-secondary" onClick={()=>setReceipt(null)}>{c.close}</button></div>}

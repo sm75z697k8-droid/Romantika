@@ -353,3 +353,23 @@
  .finance-management .treasury-account-row>.finance-money{grid-column:2;grid-row:2;max-width:none;justify-content:flex-start;text-align:start}
  .finance-management .treasury-account-row>svg:last-child{grid-column:3;grid-row:1/3}
 }
+
+/* S4 — match the finished Savings geometry with neutral, noninteractive shapes.
+   Counts, goal configuration and activity length are unknown before verification. */
+.savings-activity-placeholder{padding:2px 0;min-width:0}
+.savings-activity-placeholder>.skeleton-layout{gap:4px}
+.savings-activity-heading-placeholder{justify-content:flex-start;min-height:26px}
+.savings-activity-placeholder .finance-activity-day{padding-block:3px}
+.savings-activity-placeholder .finance-activity{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,25%);gap:8px;align-items:center;padding:8px 0;min-width:0;border:0}
+.savings-activity-placeholder .finance-activity+.finance-activity{border-top:1px solid var(--border)}
+.savings-activity-placeholder .finance-activity-identity{display:grid;gap:4px;min-width:0}
+.savings-activity-placeholder .finance-delta{min-width:0;width:100%;max-width:none}
+@container activity-history (max-width:19rem){
+ .savings-activity-placeholder .finance-activity{grid-template-columns:36px minmax(0,1fr);row-gap:4px;align-items:start}
+ .savings-activity-placeholder .finance-delta{grid-column:2;width:42%}
+}
+.treasury-placeholder .treasury-toggle{min-height:56px}
+.treasury-placeholder .treasury-identity{flex:1}
+.treasury-placeholder .treasury-identity>.skeleton-block{min-width:0}
+.savings-overview-skeleton .finance-goal-row{cursor:default}
+.savings-overview-skeleton .finance-goal-identity{flex:1;min-width:0}

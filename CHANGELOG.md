@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2.11 — Every Penny, Together (release candidate)
+- S1: compact Savings balance and six-dot privacy mask; adaptive verified target and private state.
+- S2: localized Malaysia date-grouped activity, semantic ledger event icons, explicit MYR spacing and unknown actor attribution.
+- S3: unified accounts disclosure, adaptive exact balances, archived history and return-focus restoration.
+- S4: neutral activity/account loading placeholders and integrated release verification. Preserve ledger, authorization, existing Home and dock, production data and disabled notifications. Separate deployment approval required.
+
 ## 0.10.2.10 — In Perfect Harmony (release candidate)
 - Refine contribution alignment and width-based spacing reserves, with explicit visual currency separation.
 - Refine Home privacy mask proportions, milestone baseline spacing and mobile section rhythm.
