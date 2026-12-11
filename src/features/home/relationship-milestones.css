@@ -12,3 +12,14 @@
 .home-milestone-duration strong{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
 .home-milestone-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-1) var(--space-2);border-top:1px solid var(--border);padding-top:var(--space-3);min-width:0}
 .home-milestone-footer>span{min-width:0;font-size:var(--text-xs);color:var(--text-muted);overflow-wrap:anywhere}
+
+/* R3 — emphasize the existing elapsed-days number; no extra row or date.
+   Recover the space from internal gaps, with natural wrapping at large text. */
+.home-milestones{gap:var(--space-3)}
+.home-milestone-list{gap:var(--space-3)}
+.home-milestone:first-child::after{bottom:calc(-1 * var(--space-3))}
+.home-milestone-duration strong{font-size:var(--text-lg);line-height:1.2}
+.home-milestone-footer{padding-top:var(--space-2)}
+
+/* Keep the original inline reading order and natural wrapping. */
+.home-milestone-duration strong{margin-inline-end:.18em;vertical-align:baseline}

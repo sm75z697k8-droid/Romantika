@@ -84,7 +84,7 @@ function measure(width,scale,theme,locale,mode){
   if(co){const rr=rect(co);check(near(rr.left,fr.left)&&near(rr.width,fr.width)&&near(rr.top,mr.top),'desktop second row '+context);check(rr.top>=Math.max(fr.bottom,cr.bottom)+23,'desktop row overlap '+context);}
   else check(near(mr.top,cr.bottom+24),'empty contribution row reserved space '+context);
  }else{
-  for(let i=1;i<expected.length;i++){const a=rect(expected[i-1]),b=rect(expected[i]);check(near(a.left,b.left)&&near(b.top,a.bottom+24),'single column gap/order '+context+' '+expected[i].className);}
+  for(let i=1;i<expected.length;i++){const a=rect(expected[i-1]),b=rect(expected[i]);check(near(a.left,b.left)&&near(b.top,a.bottom+20),'single column gap/order '+context+' '+expected[i].className);}
  }
  const links=all('.home-page a[href="#more"]');check(links.length===1&&links[0]===action(),'duplicate date action '+context);
  for(const el of all('.home-page a,.home-page button').filter(el=>shown(el)&&!el.closest('dialog'))){const r=rect(el);check(r.width>=44&&r.height>=44,'touch target '+el.textContent+' '+context);}

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.10.2.11 — Every Penny, Together (release candidate)
+- S1: compact Savings balance and six-dot privacy mask; adaptive verified target and private state.
+- S2: localized Malaysia date-grouped activity, semantic ledger event icons, explicit MYR spacing and unknown actor attribution.
+- S3: unified accounts disclosure, adaptive exact balances, archived history and return-focus restoration.
+- S4: neutral activity/account loading placeholders and integrated release verification. Preserve ledger, authorization, existing Home and dock, production data and disabled notifications. Separate deployment approval required.
+
+## 0.10.2.10 — In Perfect Harmony (release candidate)
+- Refine contribution alignment and width-based spacing reserves, with explicit visual currency separation.
+- Refine Home privacy mask proportions, milestone baseline spacing and mobile section rhythm.
+- Preserve dock, safe areas, exact calculations, privacy, localization, and production data. Deployment requires separate approval.
+
+## 0.10.2.9 — The Finer Details (release candidate)
+- R1: precompose the Liquid Bubble Dock brand tints for reliable contrast; retain frosted glass, geometry, motion and accessible focus. Use theme-hued bottom fade and mask colours.
+- R2: compact the unset wedding countdown and unconfigured goal state; refine contribution spacing and loading skeletons while keeping monetary precision and masked/revealed geometry.
+- R3: tighten the personalized greeting, emphasize the existing relationship duration and standardize currency separation. Preserve Malaysia civil dates and localization.
+- R4: integrated release verification and rollback/physical iPhone acceptance plan. No backend, database migration, credential, notification or dependency change. Deployment requires separate approval.
+
+## 0.10.2.8 — The First Look (release candidate)
+- Integrate the approved bilingual shell, accessibility, text reflow and interaction refinements.
+- Add verified wedding countdown and relationship milestones, responsive Home composition and contextual actions.
+- Unify wedding-date validation and keep keyboard focus clear of the floating dock.
+- Preserve existing finance logic, security, production records and notification hold; no migrations. Physical iPhone acceptance and controlled deployment remain separate release gates.
+
 ## 0.10.2.7 — Silken Loading
 - Replace initial Home and Savings financial loading indicators with theme-aware, layout-shaped skeletons and a soft left-to-right shimmer. Include contribution history and editor reads. Ready content retains the existing reveal animation; refreshes keep verified data visible.
 - Skeletons are decorative, inaccessible as controls, contain no financial values and respect Reduce Motion. Preserve errors, empty states, action confirmation and privacy.
