@@ -84,7 +84,7 @@ async function run(){
  // Measure all five states, languages, themes and selected root text scales.
  for(const locale of ['en','ms'])for(const [kind,date] of [['future','9999-12-31'],['today','2026-12-12'],['past','2026-12-11'],['unset',null],['unavailable','2027-02-29']]){
   await update(kind,{weddingDate:date},locale);
-  check(action().textContent.trim()===(locale==='ms'?'Urus tarikh kita':'Manage our dates'),'localized action');
+  check(action().textContent.trim()===(kind==='unset'?(locale==='ms'?'Tetapkan tarikh perkahwinan':'Set our wedding date'):(locale==='ms'?'Urus tarikh kita':'Manage our dates')),'localized action');
   for(const width of [320,375,390,430,768,1024,1440]){
    frameElement.style.width=width+'px';await pause();
    check(window.innerWidth===width,'wrong viewport');

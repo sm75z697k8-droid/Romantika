@@ -59,3 +59,31 @@
  .contribution-actions{grid-template-columns:1fr}
  .contribution-actions>*{min-height:44px}
 }
+
+/* R2 — compact daily view, with prior conservative reserves at small
+   container widths and large text. Never size by financial value or mask. */
+.home-contributions,.contributions-skeleton>.skeleton-layout{gap:8px}
+.contributions-skeleton{container:contribution-card / inline-size}
+.contribution-person{gap:4px}
+.preview-stage .contribution-person small{font-size:.75rem;line-height:1.4;letter-spacing:normal;text-transform:none;font-weight:400;min-block-size:1.4em}
+.contribution-totals{padding-top:8px;gap:4px}
+.contribution-actions>*{min-height:48px}
+.contributions-skeleton .contribution-value{block-size:3.75em}
+.contributions-skeleton .contribution-heading{min-height:44px}
+.contributions-skeleton .contribution-person>.contribution-label-placeholder{min-block-size:1.4em;font-size:.75rem;display:flex;align-items:center}
+.contributions-skeleton .contribution-status{justify-content:flex-start}
+@container contribution-card (min-width:20rem){
+ .contribution-status{block-size:2.8em}
+}
+@container contribution-card (max-width:17rem){
+ .contributions-skeleton .contribution-value{block-size:5em}
+ .contribution-actions>*{min-height:44px}
+}
+
+@container contribution-card (min-width:24rem){
+ .contribution-value,.contributions-skeleton .contribution-value{block-size:2.7em}
+}
+
+/* R3 — use the same sentence-case label style in Home and component
+   contexts, not just within the generic preview-stage wrapper. */
+.home-contributions .contribution-person small{font-size:var(--text-xs,.75rem);line-height:1.4;letter-spacing:normal;text-transform:none;font-weight:400;min-block-size:1.4em}

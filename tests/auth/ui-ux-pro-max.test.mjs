@@ -88,6 +88,21 @@ test('UI/UX Pro Max pinned skill: isolated read-only runtime smoke checks', () =
       assert.ok(hit.results?.length,'C4.4 query returned no results: '+q);
       console.log('C4.4 UX search:',q,JSON.stringify(hit.results[0]).slice(0,380));
     }
+    for(const q of ['color contrast','focus states','safe area awareness']){
+      const hit=query(q,'--domain','ux');
+      assert.ok(hit.results?.length,'R1 query returned no results: '+q);
+      console.log('R1 UX search:',q,JSON.stringify(hit.results[0]).slice(0,380));
+    }
+    for(const q of ['empty states','progressive disclosure','readable font size']){
+      const hit=query(q,'--domain','ux');
+      assert.ok(hit.results?.length,'R2 query returned no results: '+q);
+      console.log('R2 UX search:',q,JSON.stringify(hit.results[0]).slice(0,380));
+    }
+    for(const q of ['spacing scale','weight hierarchy','number tabular']){
+      const hit=query(q,'--domain','ux');
+      assert.ok(hit.results?.length,'R3 query returned no results: '+q);
+      console.log('R3 UX search:',q,JSON.stringify(hit.results[0]).slice(0,380));
+    }
     const design = query('fintech dashboard', '--design-system', '-p', 'Romantika');
     assert.ok(design.design_system && Object.keys(design.design_system).length > 3);
     assert.equal(design.persistence, null, 'No design persistence expected');
