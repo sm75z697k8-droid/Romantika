@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2.12 — Closer Together (release candidate)
+- Clarify net contributions once in the bilingual heading; preserve disconnected-partner status, equal prominence and exact amounts.
+- Compact the contribution pair and loading placeholders, distinguish the currency prefix, retain privacy-safe responsive reserves and all existing contribution interactions.
+- No backend, database, dependency or notification changes. Separate deployment approval required.
+
 ## 0.10.2.11 — Every Penny, Together (release candidate)
 - S1: compact Savings balance and six-dot privacy mask; adaptive verified target and private state.
 - S2: localized Malaysia date-grouped activity, semantic ledger event icons, explicit MYR spacing and unknown actor attribution.

@@ -38,10 +38,11 @@ test('actual contribution section masks all amounts, hides editor, handles disco
  const render=(summary,hidden,locale='en',status='ready')=>renderToStaticMarkup(createElement(ContributionSection,{view:{status,summary,receivedAt:1000},locale,hidden,refresh:async()=>{},name:'Synthetic Owner',partnerName:'Synthetic Partner',role:'owner'}));
  const shown=render(connected,false),hidden=render(connected,true);
  for(const value of ['835.00','400.00','1,235.00','20.00']){assert.ok(shown.includes(value),value);assert.ok(!hidden.includes(value),value);}
+ assert.ok(shown.includes('Our individual net contributions'));assert.ok(!shown.includes('<small>Net contributions</small>'));assert.ok(!shown.includes('contribution-connection-status'));
  assert.ok(shown.includes('Synthetic Partner'));assert.ok(!hidden.includes('contribution-editor-title'));
  assert.ok(render(disconnected,false).includes('Not connected'));assert.ok(!render(disconnected,false).includes('Synthetic Partner'));
  assert.equal(render(base,false),'');assert.equal(render(null,true,'en','disabled'),'');
- assert.ok(render(connected,false,'ms').includes('Dibina bersama'));
+ assert.ok(render(connected,false,'ms').includes('Dibina bersama'));assert.ok(render(connected,false,'ms').includes('Sumbangan bersih individu kita'));assert.ok(render(disconnected,false,'ms').includes('Belum dihubungkan'));
  assert.ok(render(connected,false,'en','offline').includes('not current'));
  }finally{await vite.close();}
 });

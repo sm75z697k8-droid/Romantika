@@ -103,3 +103,16 @@
 @container contribution-card (min-width:24rem){
  .contribution-value,.contributions-skeleton .contribution-value{block-size:2.7em}
 }
+
+/* Closer Together — communicate net contributions once. Keep value-independent
+   reserves for privacy and exact large numbers; use the third row only for
+   the meaningful disconnected-partner state. */
+.contribution-pair{grid-template-rows:auto auto}
+.contribution-person{grid-row:span 2}
+.contribution-pair-disconnected{grid-template-rows:auto auto auto}
+.contribution-pair-disconnected>.contribution-person{grid-row:span 3}
+.contribution-value .contribution-currency{font-size:.8em;font-weight:500}
+.home-contributions .contribution-connection-status{align-self:start;min-block-size:1.4em}
+@container contribution-card (min-width:20rem){
+ .contribution-value,.contributions-skeleton .contribution-value{block-size:2.7em}
+}
