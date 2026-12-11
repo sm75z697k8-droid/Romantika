@@ -52,6 +52,14 @@ test('UI/UX Pro Max pinned skill: isolated read-only runtime smoke checks', () =
     const react = query('form validation', '--stack', 'react');
     assert.ok(react.results?.length, 'React search returned no results');
     console.log('React search:', react.results.length, 'matches');
+    for(const [q,domain] of [['long token wrapping','ux'],['touch target size','ux'],['text scaling responsive layout','ux']]){
+      const hit=query(q,'--domain',domain);
+      assert.ok(hit.results?.length,'C2 query returned no results: '+q);
+      console.log('C2 UX search:',q,JSON.stringify(hit.results[0]).slice(0,380));
+    }
+    const stack=query('flex grid min width text overflow','--stack','react');
+    assert.ok(stack.results?.length,'C2 React query returned no results');
+    console.log('C2 React search:',JSON.stringify(stack.results[0]).slice(0,380));
     const design = query('fintech dashboard', '--design-system', '-p', 'Romantika');
     assert.ok(design.design_system && Object.keys(design.design_system).length > 3);
     assert.equal(design.persistence, null, 'No design persistence expected');

@@ -42,3 +42,19 @@
 .contribution-delta{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .contribution-reverse{min-height:44px;border:0;background:transparent;color:var(--accent);text-align:left;display:flex;align-items:center;gap:8px;font:600 .8rem/1.3 var(--font-ui);cursor:pointer}
 @media(max-width:340px){.contribution-pair{gap:8px}.contribution-person+.contribution-person{padding-left:8px}.contribution-identity{gap:5px}.contribution-avatar{width:30px;height:30px;flex-basis:30px}.contribution-actions{grid-template-columns:1fr}.contribution-actions>*{min-height:44px}.contribution-totals>div{min-height:3.4em}}
+
+/* C2: names reflow, numeric slots reserve sufficient space independent of
+   privacy, and the two identities/values remain aligned by shared row sizes. */
+.home-contributions{container:contribution-card / inline-size}
+.contribution-identity>span:last-child{min-width:0;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.contribution-pair{grid-template-rows:auto auto auto}
+.contribution-person{grid-row:span 3;grid-template-rows:subgrid}
+.contribution-value{font-size:clamp(.875rem,4.2vw,1.12rem);block-size:3.75em;overflow-wrap:anywhere}
+.contribution-person small{block-size:auto;min-block-size:2.8em;font-size:.75rem}
+.contribution-status{block-size:4.2em;overflow-wrap:anywhere}
+@container contribution-card (max-width:17rem){
+ .contribution-value{block-size:5em}
+ .contribution-status{block-size:5.6em}
+ .contribution-actions{grid-template-columns:1fr}
+ .contribution-actions>*{min-height:44px}
+}
