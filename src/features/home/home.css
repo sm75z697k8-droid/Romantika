@@ -36,3 +36,7 @@
   .app-shell>.home-stage .home-page:not(:has(>.home-contributions,>.contributions-skeleton)){grid-template-areas:"greeting greeting" "fund countdown" "fund milestones"}
  }
 }
+
+/* R3 — tighten the greeting rhythm without changing the approved type scale,
+   responsive name treatment or shared clock. Scope to Home. */
+.home-page .home-greeting h1{margin:var(--space-2) 0 var(--space-1)}

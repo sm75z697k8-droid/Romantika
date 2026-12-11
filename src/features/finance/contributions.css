@@ -83,3 +83,7 @@
 @container contribution-card (min-width:24rem){
  .contribution-value,.contributions-skeleton .contribution-value{block-size:2.7em}
 }
+
+/* R3 — use the same sentence-case label style in Home and component
+   contexts, not just within the generic preview-stage wrapper. */
+.home-contributions .contribution-person small{font-size:var(--text-xs,.75rem);line-height:1.4;letter-spacing:normal;text-transform:none;font-weight:400;min-block-size:1.4em}
