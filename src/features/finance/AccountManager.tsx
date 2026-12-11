@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode,type Ref,type MouseEvent} from 'react';
 import {ArrowLeft,Archive,ArrowDownLeft,ChevronRight,CheckCircle2,History,Pencil,RotateCcw,Wallet,Landmark,LockKeyhole,Eye,ChevronDown,FileClock,Banknote,ChartNoAxesCombined,SlidersHorizontal,ArchiveRestore} from 'lucide-react';
 import {ActivitySkeleton} from './FinanceSkeletons';
 import {SavingsDisclosure} from './SavingsDisclosure';
@@ -23,7 +23,7 @@ const AccountIcon=({label,size=22}:{label:string;size?:number})=>{const Icon={in
 export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHide,goal}:{locale:FinanceLocale;summary:FinanceSummary;ready:boolean;refresh:()=>Promise<void>;onDetailChange:(open:boolean)=>void;onHide:()=>void;goal?:ReactNode}){
  const c=words[locale],[data,setData]=useState<Data|null>(null),[error,setError]=useState(false),[selected,setSelected]=useState<string|null>(null),[action,setAction]=useState<Action|null>(null),[draft,setDraft]=useState(''),[keep,setKeep]=useState(true),[confirm,setConfirm]=useState(false),[discard,setDiscard]=useState(false),[busy,setBusy]=useState(false),[receipt,setReceipt]=useState<Receipt|null>(null),[notice,setNotice]=useState(false),[revision,setRevision]=useState(0),[goalRevision,setGoalRevision]=useState(0);
  const [historyOpen,setHistoryOpen]=useState(false),[archiveOpen,setArchiveOpen]=useState(false),[manageOpen,setManageOpen]=useState(false),[loading,setLoading]=useState(true),[activityExpanded,setActivityExpanded]=useState(false);
- const heading=useRef<HTMLHeadingElement>(null),returnButton=useRef<string|null>(null),returnY=useRef(0);
+ const accountsRoot=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null),returnButton=useRef<string|null>(null),returnY=useRef(0);
  const alive=useRef(true),pending=useRef<AbortController|null>(null),loadRef=useRef<AbortController|null>(null),trigger=useRef<HTMLElement|null>(null);
  async function load(){
   loadRef.current?.abort();const ac=new AbortController();loadRef.current=ac;setError(false);setLoading(true);const timer=window.setTimeout(()=>ac.abort(),15000);
@@ -41,7 +41,7 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
  const allowed=ready&&!loading&&!!a&&a.revision===revision&&(!(!keep&&goalRevision!==summary.revision))&&!busy&&!notice&&valid&&!!action&&!!eligibility?.[action];
  function begin(x:Action){if(!a||!ready||loading||!eligibility?.[x])return;setAction(x);setDraft(x==='rename'?a.label:input(a.balanceSen));setKeep(true);setRevision(a.revision);setGoalRevision(summary.revision);setNotice(false);setReceipt(null);}
  function close(){if(busy)return;if(dirty){trigger.current=document.activeElement as HTMLElement;setDiscard(true);}else setAction(null);}
- function back(){setSelected(null);setHistoryOpen(false);onDetailChange(false);requestAnimationFrame(()=>{window.scrollTo(0,returnY.current);document.querySelector<HTMLButtonElement>('[data-account-focus="'+returnButton.current+'"]')?.focus({preventScroll:true});});}
+ function back(){setSelected(null);setHistoryOpen(false);onDetailChange(false);requestAnimationFrame(()=>{if(!alive.current||!accountsRoot.current)return;window.scrollTo(0,returnY.current);const root=accountsRoot.current;const row=Array.from(root.querySelectorAll<HTMLButtonElement>('[data-account-focus]')).find(el=>el.dataset.accountFocus===returnButton.current&&!el.closest('[inert]'));(row??root.querySelector<HTMLButtonElement>('[aria-controls="finance-manage-panel"]'))?.focus({preventScroll:true});});}
  useEffect(()=>{if(selected){window.scrollTo(0,0);heading.current?.focus({preventScroll:true});}},[selected]);
  async function save(){
   if(!allowed||!a||!action||value===null||pending.current)return;
@@ -53,7 +53,7 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
   }catch{if(alive.current){setNotice(true);await Promise.all([refresh(),load()]);}}
   finally{clearTimeout(timer);pending.current=null;if(alive.current)setBusy(false);}
  }
- const detail=(x:Account)=><button key={x.id} className="finance-account-row" data-account-focus={x.id} onClick={()=>{returnY.current=window.scrollY;returnButton.current=x.id;setSelected(x.id);setReceipt(null);setNotice(false);setHistoryOpen(false);onDetailChange(true);}}><span className="finance-row-emblem"><AccountIcon label={x.label}/></span><span className="finance-account-name"><strong>{x.label}</strong><small>{x.archived?(locale==='ms'?'Diarkibkan':'Archived')+(data&&archivedAt(data,x.id)!==null?' · '+activityDay(archivedAt(data,x.id)!,locale):''):c.shared}</small></span><MoneyAmount sen={x.balanceSen} locale={locale}/><ChevronRight size={18} aria-hidden="true"/></button>;
+ const detail=(x:Account)=>{returnY.current=window.scrollY;returnButton.current=x.id;setSelected(x.id);setReceipt(null);setNotice(false);setHistoryOpen(false);onDetailChange(true);};
  const reason=(x:Action)=>x==='archive'?(locale==='ms'?'Memerlukan baki sifar.':'Requires a zero balance.'):x==='restore'?(locale==='ms'?'Tutup akaun aktif sebelum memulihkan.':'Requires no active wedding account.'):x==='reset'?(locale==='ms'?'Hanya satu akaun aktif dengan sejarah baki permulaan.':'Requires one active account with opening-only history.'):(locale==='ms'?'Sejarah transaksi menghalang pembetulan ini.':'Later financial activity prevents this correction.');
  const rows=a?accountActivity(data??{changes:[],openings:[]},a.id):accountActivity(data??{changes:[],openings:[]});
  const visibleRows=a||activityExpanded?rows:rows.slice(0,3);
@@ -69,7 +69,7 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
  {action==='reset'&&<label className="finance-check"><input type="checkbox" checked={keep} disabled={busy} onChange={e=>setKeep(e.target.checked)}/>{c.keep}</label>}
  {notice||a.revision!==revision?<><p role="status">{c.failed}</p><button className="finance-secondary" disabled={busy||!ready} onClick={()=>{setAction(null);setNotice(false);void load();void refresh();}}>{c.refresh}</button></>:null}
  <button className="finance-primary" disabled={!allowed} onClick={e=>{trigger.current=e.currentTarget;setConfirm(true);}}>{c.review}</button><button className="finance-secondary" disabled={busy} onClick={close}>{c.cancel}</button>
- </div>:<><h2 className="finance-section-title">{c.manage}</h2><div className="finance-settings-list">{!a.archived&&<>{actionRow('rename',Pencil)}{actionRow('correct',History)}</>}<button className="finance-action-row" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(v=>!v)}><FileClock size={19} aria-hidden="true"/><span>{locale==='ms'?'Sejarah akaun':'Account history'}</span><ChevronDown className={historyOpen?'finance-chevron-open':''} size={17} aria-hidden="true"/></button></div>{historyOpen&&activity}<h2 className="finance-section-title">{locale==='ms'?'Tetapan akaun':'Account settings'}</h2><div className="finance-settings-list">{a.archived?actionRow('restore',RotateCcw):<>{actionRow('archive',Archive)}{actionRow('reset',RotateCcw)}</>}</div></>}</>:<>{goal}{activity}<div className="finance-archive"><button type="button" className="finance-archive-toggle" aria-expanded={manageOpen} aria-controls="finance-manage-panel" onClick={()=>setManageOpen(v=>!v)}><Wallet size={18} aria-hidden="true"/><span>{locale==='ms'?'Urus simpanan':'Manage savings'}</span><ChevronDown className={manageOpen?'finance-chevron-open':''} size={17} aria-hidden="true"/></button><SavingsDisclosure open={manageOpen} id="finance-manage-panel"><div className="finance-archive-items"><div className="finance-section-heading"><h2>{c.accounts}</h2><small>{active.length} {locale==='ms'?'aktif':'active'}</small></div>{active.length?active.map(detail):<p className="finance-page-note">{c.empty}</p>}{archived.length>0&&<div className="finance-archive"><button type="button" className="finance-archive-toggle" aria-expanded={archiveOpen} aria-controls="finance-archive-panel" onClick={()=>setArchiveOpen(v=>!v)}><Archive size={18} aria-hidden="true"/><span>{c.archived}</span><small>{archived.length}</small><ChevronDown className={archiveOpen?'finance-chevron-open':''} size={17} aria-hidden="true"/></button><SavingsDisclosure open={archiveOpen} id="finance-archive-panel"><div className="finance-archive-items">{archived.map(detail)}</div></SavingsDisclosure></div>}</div></SavingsDisclosure></div></>}
+ </div>:<><h2 className="finance-section-title">{c.manage}</h2><div className="finance-settings-list">{!a.archived&&<>{actionRow('rename',Pencil)}{actionRow('correct',History)}</>}<button className="finance-action-row" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(v=>!v)}><FileClock size={19} aria-hidden="true"/><span>{locale==='ms'?'Sejarah akaun':'Account history'}</span><ChevronDown className={historyOpen?'finance-chevron-open':''} size={17} aria-hidden="true"/></button></div>{historyOpen&&activity}<h2 className="finance-section-title">{locale==='ms'?'Tetapan akaun':'Account settings'}</h2><div className="finance-settings-list">{a.archived?actionRow('restore',RotateCcw):<>{actionRow('archive',Archive)}{actionRow('reset',RotateCcw)}</>}</div></>}</>:<>{goal}{activity}<AccountsPanel rootRef={accountsRoot} active={active} archived={archived} changes={data.changes} locale={locale} open={manageOpen} archiveOpen={archiveOpen} onToggle={()=>setManageOpen(v=>!v)} onArchiveToggle={()=>setArchiveOpen(v=>!v)} onSelect={detail}/></>}
 
  <SettingsSheet open={confirm&&allowed} title={action?c[action]:c.review} closeText={c.close} trigger={trigger} id="finance-account-confirm" onClose={()=>setConfirm(false)}>{a&&action&&<div className="finance-review"><strong>{label}</strong><span>{c.before}</span><MoneyAmount sen={a.balanceSen} locale={locale}/><span>{action==='reset'?c.notConfigured:c.after}</span>{action!=='reset'&&value!==null&&<MoneyAmount sen={value} locale={locale}/>}<p>{action==='reset'?c.resetNote:action==='correct'?c.resetWarning:action==='archive'?c.archiveNote:action==='restore'?c.restoreNote:''}</p></div>}<button className="finance-primary" disabled={!allowed} onClick={()=>void save()}>{busy?c.saving:c.confirm}</button><button className="finance-secondary" onClick={()=>setConfirm(false)}>{c.stay}</button></SettingsSheet>
  <SettingsSheet open={discard} title={c.discard} closeText={c.close} trigger={trigger} id="finance-account-discard" onClose={()=>setDiscard(false)}><button className="finance-primary" onClick={()=>{setDiscard(false);setAction(null);}}>{c.cancel}</button><button className="finance-secondary" onClick={()=>setDiscard(false)}>{c.stay}</button></SettingsSheet>
@@ -110,4 +110,32 @@ export function ActivityHistory({rows,total,accounts,detail=false,expanded=false
   {!detail&&total>3&&<button type="button" className="finance-history-toggle" aria-expanded={expanded} onClick={onToggle}>{expanded?(ms?'Tunjuk ringkas':'Show less'):(ms?'Lihat aktiviti':'View activity')}<ChevronDown size={16} aria-hidden="true" className={expanded?'finance-chevron-open':''}/></button>}
   {(detail||expanded)&&total===20&&<p>{ms?'20 rekod terkini':'Latest 20 records'}</p>}
  </div>;
+}
+
+/** Account overview only. All account eligibility and mutations remain owned
+ * by AccountManager and the existing authorized server endpoints. */
+export function AccountsPanel({rootRef,active,archived,changes,locale,open,archiveOpen,onToggle,onArchiveToggle,onSelect}:{rootRef?:Ref<HTMLElement>;active:Account[];archived:Account[];changes:Receipt[];locale:FinanceLocale;open:boolean;archiveOpen:boolean;onToggle:()=>void;onArchiveToggle:()=>void;onSelect:(x:Account)=>void}){
+ const c=words[locale],ms=locale==='ms';
+ const count=ms?active.length+' akaun aktif':active.length+(active.length===1?' active account':' active accounts');
+ const row=(x:Account)=>{
+  const archivedDate=x.archived?archivedAt({changes,openings:[]},x.id):null;
+  return <button key={x.id} type="button" className="finance-account-row treasury-account-row" data-account-focus={x.id} data-archived={!!x.archived} onClick={()=>onSelect(x)}>
+   <span className="finance-row-emblem"><AccountIcon label={x.label} size={20}/></span>
+   <span className="finance-account-name"><strong>{x.label}</strong><small>{x.archived?(ms?'Diarkibkan':'Archived')+(archivedDate!==null?' · '+activityDay(archivedDate,locale):''):c.shared}</small></span>
+   <MoneyAmount sen={x.balanceSen} locale={locale}/><ChevronRight size={16} aria-hidden="true"/>
+  </button>;
+ };
+ // Safari can activate a button without focusing it. Do not leave focus in an
+ // about-to-be inert panel; ordinary pointer interactions remain unchanged.
+ const toggle=(id:string,callback:()=>void,e:MouseEvent<HTMLButtonElement>)=>{if(document.getElementById(id)?.contains(document.activeElement))e.currentTarget.focus({preventScroll:true});callback();};
+ return <section ref={rootRef} className="treasury-panel">
+  <h2 className="treasury-heading"><button type="button" className="finance-archive-toggle treasury-toggle" aria-expanded={open} aria-controls="finance-manage-panel" onClick={e=>toggle('finance-manage-panel',onToggle,e)}>
+   <Wallet size={20} aria-hidden="true"/><span className="treasury-identity"><strong>{c.accounts}</strong><small>{count}</small></span><ChevronDown className={open?'finance-chevron-open':''} size={18} aria-hidden="true"/>
+  </button></h2>
+  <SavingsDisclosure open={open} id="finance-manage-panel"><div className="finance-archive-items treasury-items">
+   {active.length?active.map(row):<p className="finance-page-note">{c.empty}</p>}
+   {archived.length>0&&<div className="finance-archive treasury-archive"><button type="button" className="finance-archive-toggle treasury-archive-toggle" aria-expanded={archiveOpen} aria-controls="finance-archive-panel" onClick={e=>toggle('finance-archive-panel',onArchiveToggle,e)}><Archive size={18} aria-hidden="true"/><span>{c.archived}</span><small>{archived.length}</small><ChevronDown className={archiveOpen?'finance-chevron-open':''} size={16} aria-hidden="true"/></button>
+   <SavingsDisclosure open={archiveOpen} id="finance-archive-panel"><div className="finance-archive-items treasury-archived-items">{archived.map(row)}</div></SavingsDisclosure></div>}
+  </div></SavingsDisclosure>
+ </section>;
 }
