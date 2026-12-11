@@ -42,6 +42,6 @@ export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspac
   <WeddingCountdown weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} role={workspace.role}/>
   <WeddingFundCard view={view} locale={profile.locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()} home/>
   <ContributionSection view={view} locale={profile.locale} hidden={hidden} refresh={refresh} name={profile.displayName} partnerName={workspace.partnerName} role={workspace.role}/>
-  <RelationshipMilestones anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} role={workspace.role} partnerName={workspace.partnerName}/>
+  <RelationshipMilestones anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} partnerName={workspace.partnerName}/>
  </div>;
 }
