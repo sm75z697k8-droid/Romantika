@@ -205,3 +205,34 @@
 .activity-skeleton>.skeleton-layout{gap:12px}
 .contributions-skeleton{max-width:560px;min-width:0;padding:0 2px}
 .contributions-skeleton .contribution-value{block-size:2.8em}
+
+/* C2 — Every Detail Matters. Reflow without changing financial semantics.
+   Reserves are based only on available width and text size, not hidden values. */
+.finance-fund{container:fund-card / inline-size}
+.finance-info{flex:0 0 44px}
+.finance-balance-label>span,.finance-fund-header>div,.savings-balance-top h2,.finance-freshness>span{min-width:0;overflow-wrap:anywhere}
+.finance-form .finance-check{min-height:var(--tap-min,44px);cursor:pointer}
+.finance-form .finance-check input{flex:0 0 20px}
+.finance-stable-amount>.finance-money-large{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;max-width:100%}
+.finance-stable-amount .finance-stable-number{font-size:max(.875rem,min(clamp(1.75rem,8vw,2.15rem),calc(100cqi / var(--amount-chars) * 1.35)));white-space:normal;overflow-wrap:anywhere}
+.finance-stable-progress .finance-progress-label{gap:4px}
+.finance-stable-progress .finance-progress-label>span{min-width:0;overflow-wrap:anywhere}
+.finance-stable-stats .finance-money>span{overflow-wrap:anywhere}
+/* Home only: reclaim vertical gaps so ordinary cards remain within the approved compact height. */
+.finance-fund:has(.finance-stable-details) .finance-fund-body{gap:5px}
+.finance-stable-details{gap:4px}
+.finance-stable-progress{block-size:2.5rem}
+.finance-stable-stats{block-size:3.5rem}
+@container fund-card (max-width:22rem){
+ .finance-stable-progress{block-size:3.25rem}
+ .finance-stable-stats{block-size:4.5rem}
+}
+@container fund-card (max-width:17rem){
+ .finance-stable-progress{block-size:4rem}
+ .finance-stable-stats{block-size:9rem;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:4px}
+ .finance-stable-stats>.finance-stat+ .finance-stat{border-left:0;border-top:1px solid #FFFFFF26;padding:4px 0 0}
+ .finance-fund .finance-stable-note,.finance-fund .savings-stable-note,.finance-page .savings-balance-card .savings-stable-note{block-size:5.4em}
+ .finance-fund:has(.finance-stable-amount) .finance-stable-amount{block-size:3.5rem}
+ .finance-stable-progress .finance-progress-label{flex-wrap:wrap}
+ .finance-stable-progress .finance-progress-label strong{text-align:left}
+}
