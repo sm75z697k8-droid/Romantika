@@ -55,6 +55,7 @@
 @container contribution-card (max-width:17rem){
  .contribution-value{block-size:5em}
  .contribution-status{block-size:5.6em}
+ .contribution-totals>div{min-height:5.4em}
  .contribution-actions{grid-template-columns:1fr}
  .contribution-actions>*{min-height:44px}
 }
