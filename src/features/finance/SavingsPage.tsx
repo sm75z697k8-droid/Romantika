@@ -1,6 +1,6 @@
-import {useEffect,useRef,useState,type FormEvent,type RefObject} from 'react';
-import {Plus,LockKeyhole,Target,ChevronRight} from 'lucide-react';
-import {SavingsBalanceCard,GoalProgress,copy,type FinanceLocale} from './WeddingFundCard';
+import {useEffect,useRef,useState,type FormEvent,type MouseEvent,type RefObject} from 'react';
+import {Plus,LockKeyhole,Target,ChevronRight,Eye,CheckCircle2} from 'lucide-react';
+import {SavingsBalanceCard,GoalProgress,MoneyAmount,copy,type FinanceLocale} from './WeddingFundCard';
 import {useBalancePrivacy,useFinanceSummary} from './useFinance';
 import {parseAmount,formatSen,type FinanceSummary} from './finance-state.mjs';
 import {ContributionEditor} from './ContributionEditor';
@@ -76,7 +76,7 @@ export function SavingsPage({locale}:{locale:FinanceLocale}){
  useEffect(()=>{if(view.status==='denied'||view.status==='disabled'||hidden){setStarted(false);setCompleted(false);}},[view.status,hidden]);
  useEffect(()=>{const reset=()=>{setStarted(false);setCompleted(false);};const visible=()=>{if(document.visibilityState!=='visible')reset();};document.addEventListener('visibilitychange',visible);window.addEventListener('pagehide',reset);return()=>{document.removeEventListener('visibilitychange',visible);window.removeEventListener('pagehide',reset);};},[]);
  const initial=!!s&&s.balanceSen===null;
- const goal=s&&!hidden&&initial?<button className="finance-primary" disabled={!ready} onClick={()=>{setStarted(true);window.scrollTo(0,0);}}>{copy[locale].setup}</button>:s&&!hidden&&!initial?<section className="finance-goal-section finance-goal-panel"><button type="button" className="finance-goal-row" disabled={!ready} onClick={e=>{goalRef.current=e.currentTarget;setTargetOpen(true);}}><span className="finance-goal-emblem"><Target size={20} aria-hidden="true"/></span><span className="finance-goal-identity"><strong>{c.target}</strong><small>{s.targetSen===null?(locale==='ms'?'Belum ditetapkan':'Not set yet'):'RM '+formatSen(s.targetSen,locale)}</small></span><span className="finance-goal-edit">{s.targetSen===null?(locale==='ms'?'Tetapkan':'Set target'):(locale==='ms'?'Ubah':'Edit')}</span><ChevronRight size={16} aria-hidden="true"/></button>{s.progressTenths!==null&&<div className="finance-simple-progress"><GoalProgress summary={s} locale={locale}/><small>{s.surplusSen?copy[locale].above:copy[locale].remaining}: RM {formatSen(s.surplusSen?s.surplusSen:s.remainingSen!,locale)}</small></div>}</section>:null;
+ const goal=s&&!hidden&&initial?<button className="finance-primary" disabled={!ready} onClick={()=>{setStarted(true);window.scrollTo(0,0);}}>{copy[locale].setup}</button>:s&&!hidden&&!initial?<SavingsGoal summary={s} locale={locale} ready={ready} onOpen={e=>{goalRef.current=e.currentTarget;setTargetOpen(true);}}/>:null;
  return <div className="finance-page" lang={locale}>
   {!detailVisible&&<><header className="finance-page-header"><span className="finance-eyebrow">{locale==='ms'?'SIMPANAN KITA':'OUR SAVINGS'}</span><h1 id="section-title" tabIndex={-1}>{c.title}</h1><p>{c.intro}</p></header>
   <SavingsBalanceCard view={view} locale={locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()}/></>}
@@ -85,6 +85,26 @@ export function SavingsPage({locale}:{locale:FinanceLocale}){
   {!hidden&&s?.contributions&&!started&&!detailVisible&&!initial&&<ContributionEditor locale={locale} mode="record" open={recordOpen} ready={ready} refresh={refresh} onClose={()=>setRecordOpen(false)} trigger={recordTrigger}/>}
   {!hidden&&s&&!started&&!detailVisible&&!initial&&<TargetForm summary={s} locale={locale} ready={ready} refresh={refresh} open={targetOpen} onClose={()=>setTargetOpen(false)} trigger={goalRef}/>}
   {!hidden&&s&&!started&&<AccountManager locale={locale} summary={s} ready={ready} refresh={refresh} onDetailChange={setDetailOpen} onHide={toggle} goal={goal}/>}
-  {!detailVisible&&(view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<><p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.protected}</p><button className="finance-secondary" onClick={()=>{toggle();}}>{copy[locale].show}</button></>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>{setCompleted(true);setStarted(false);}} onCancel={()=>setStarted(false)}/>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}</>:null)}
+  {!detailVisible&&(view.status==='disabled'?<p className="finance-page-note"><LockKeyhole size={17} aria-hidden="true"/>{c.coming}</p>:completed&&s&&s.balanceSen!==null&&ready?<SetupComplete locale={locale}/>:hidden&&s?<SavingsPrivacyPanel locale={locale} onReveal={toggle}/>:!hidden&&started&&(initial||!s)&&view.status!=='denied'?<GuidedSetup summary={s} locale={locale} ready={ready} refresh={refresh} onComplete={()=>{setCompleted(true);setStarted(false);}} onCancel={()=>setStarted(false)}/>:s&&!hidden?<>{!ready&&<p className="finance-page-note" role="status">{c.readOnly}</p>}</>:null)}
  </div>;
+}
+
+/** Display-only: the existing editor and server revision checks own all writes. */
+export function SavingsGoal({summary:s,locale,ready,onOpen}:{summary:FinanceSummary;locale:FinanceLocale;ready:boolean;onOpen:(e:MouseEvent<HTMLButtonElement>)=>void}){
+ const c=words[locale],set=s.targetSen!==null,achieved=s.state==='achieved',Icon=achieved?CheckCircle2:Target;
+ const action=set?(locale==='ms'?'Ubah sasaran':'Edit target'):(locale==='ms'?'Tetapkan sasaran pertama':'Set our first target');
+ return <section className="finance-goal-section finance-goal-panel savings-goal-panel" aria-label={c.target}>
+  <button type="button" className="finance-goal-row" aria-label={set?c.target+': RM '+formatSen(s.targetSen!,locale)+'. '+action:undefined} disabled={!ready} onClick={onOpen}>
+   <span className="finance-goal-emblem"><Icon size={20} aria-hidden="true"/></span>
+   <span className="finance-goal-identity"><strong>{c.target}</strong>{set?<small><MoneyAmount sen={s.targetSen!} locale={locale}/></small>:<small>{action}</small>}</span>
+   <ChevronRight size={16} aria-hidden="true"/>
+  </button>
+  {s.progressTenths!==null&&s.remainingSen!==null&&<div className="finance-simple-progress"><GoalProgress summary={s} locale={locale}/><div className="savings-goal-remainder"><span>{s.surplusSen?copy[locale].above:copy[locale].remaining}</span><MoneyAmount sen={s.surplusSen||s.remainingSen} locale={locale}/></div>{achieved&&<p className="savings-goal-achieved">{copy[locale].achieved}</p>}</div>}
+ </section>;
+}
+export function SavingsPrivacyPanel({locale,onReveal}:{locale:FinanceLocale;onReveal:()=>void}){
+ return <section className="savings-privacy-panel" aria-labelledby="savings-private-title">
+  <div className="savings-private-intro"><span className="savings-private-emblem"><LockKeyhole size={20} aria-hidden="true"/></span><div><h2 id="savings-private-title">{locale==='ms'?'Simpanan anda kekal peribadi.':'Your savings, kept private.'}</h2><p>{words[locale].protected}</p></div></div>
+  <button type="button" className="finance-secondary" onClick={onReveal}><Eye size={18} aria-hidden="true"/>{copy[locale].show}</button>
+ </section>;
 }

@@ -20,3 +20,8 @@ jobs:
           bun-version: '1.4.4'
       - run: bun install --frozen-lockfile
       - run: npm run build
+
+      - name: Verify Worker packaging (dry run only)
+        run: bunx --no-install wrangler deploy --dry-run --outdir "$RUNNER_TEMP/romantika-worker"
+        env:
+          WRANGLER_SEND_METRICS: "false"

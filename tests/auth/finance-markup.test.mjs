@@ -55,3 +55,22 @@ test('both card privacy states use identical layout slots, across configured and
   }
  }finally{await vite.close();}
 });
+
+
+test('R3 currency presentation keeps explicit RM separation and exact integer-sen precision',async()=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'silent'});
+ try{
+  const {MoneyAmount,StableFundAmount}=await vite.ssrLoadModule('/src/features/finance/WeddingFundCard.tsx');
+  const {formatSen}=await import('../../src/features/finance/finance-state.mjs');
+  for(const locale of ['en','ms'])for(const [sen,expected] of [[0,'0.00'],[1,'0.01'],[100,'1.00'],[167005,'1,670.05'],[1000000000000,'10,000,000,000.00'],[Number.MAX_SAFE_INTEGER,'90,071,992,547,409.91']]){
+   assert.equal(formatSen(sen,locale),expected);
+   const text=html=>html.replace(/<[^>]+>/g,'').replace(/<!--.*?-->/g,'');
+   assert.equal(text(renderToStaticMarkup(createElement(MoneyAmount,{sen,locale}))),'RM '+expected);
+   const summary={balanceSen:sen};
+   assert.equal(text(renderToStaticMarkup(createElement(StableFundAmount,{summary,locale,hidden:false}))),'RM '+expected);
+   const masked=renderToStaticMarkup(createElement(StableFundAmount,{summary,locale,hidden:true}));
+   assert.equal(text(masked),'RM ••••••');
+   assert.ok(!masked.includes(expected),'masked value retained');
+  }
+ }finally{await vite.close();}
+});
