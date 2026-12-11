@@ -68,6 +68,11 @@ test('UI/UX Pro Max pinned skill: isolated read-only runtime smoke checks', () =
     const focus=query('manage focus properly','--stack','react');
     assert.ok(focus.results?.length,'C3 focus query returned no results');
     console.log('C3 React search:',JSON.stringify(focus.results[0]).slice(0,380));
+    for(const q of ['empty states','heading hierarchy','breakpoint testing']){
+      const hit=query(q,'--domain','ux');
+      assert.ok(hit.results?.length,'C4.1 query returned no results: '+q);
+      console.log('C4.1 UX search:',q,JSON.stringify(hit.results[0]).slice(0,380));
+    }
     const design = query('fintech dashboard', '--design-system', '-p', 'Romantika');
     assert.ok(design.design_system && Object.keys(design.design_system).length > 3);
     assert.equal(design.persistence, null, 'No design persistence expected');

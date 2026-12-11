@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {Sunrise,Sun,Sunset,MoonStar} from 'lucide-react';
 import type {Profile} from '../profile/ProfileOnboarding';
 import {homeGreeting} from './greeting.mjs';
+import {WeddingCountdown} from './WeddingCountdown';
 import './home.css';
 import {ContributionSection} from '../finance/ContributionSection';
 import {WeddingFundCard} from '../finance/WeddingFundCard';
@@ -37,6 +38,7 @@ export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspac
    <h1 id="section-title" tabIndex={-1}><span className="home-salutation">{greeting.greeting}{greeting.name?',':'.'}</span>{greeting.name&&<> <span className="home-name">{greeting.name}.</span></>}</h1>
    <p>{greeting.note}</p>
   </header>
+  <WeddingCountdown weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} role={workspace.role}/>
   <WeddingFundCard view={view} locale={profile.locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()} home/>
   <ContributionSection view={view} locale={profile.locale} hidden={hidden} refresh={refresh} name={profile.displayName} partnerName={workspace.partnerName} role={workspace.role}/>
  </div>;

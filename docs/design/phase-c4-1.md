@@ -1,0 +1,10 @@
+# C4.1 — Until We Say I Do
+
+Approved scope: new Home countdown only. Source baseline 4140db4a19fd440e4b44749aa294156dd52386cd. Home order greeting → quiet countdown → existing wedding fund → existing contributions. C4.2 milestones and C4.3 desktop composition remain separately gated.
+
+- Use the authorized workspace weddingDate and Home greeting's Malaysia civil date. Reuse isCalendarDate/dateDistance. UTC civil-day ordinals avoid local DST/UTC offset and fractional-day errors. Strict valid dates 1900–9999; null is not set; malformed values are unavailable. Never infer a marriage from a passed target.
+- No new timer, endpoint, schema, storage, financial calculation, or permission. Existing Home clock updates each minute, pauses while hidden and refreshes on visibility/pageshow. Existing App session/profile gate owns stale/unavailable handling.
+- Localized singular/plural, today/past/unset/invalid states, formatted semantic time element, owner Manage our dates / partner View our dates. Use ordinary #more link (C1 route focus). Owner uses the existing More milestone Edit action, save/conflict contract and return focus. Partner sees read-only milestones; no direct edit shortcut or second editor.
+- Existing semantic tokens, 24px corner, tabular number, 44px touch target, quiet surface, reduced-motion content-reveal. No changes to existing finance, dock, greeting copy or C3 lifecycle.
+- Unit tests cover Malaysia midnight, leap years/centuries, range, malformed dates, unset and target states. Actual App synthetic browser fixture covers date state refresh, owner editor save/return, partner read-only access, session failure, locale and themes, seven viewport widths and 100%/200% root font size. Existing regression suite covers privacy geometry and motion. Pinned UI/UX Pro Max read-only query checks extend empty-state, hierarchy and breakpoint guidance.
+- No production records, notification flags, dependencies or deployment changed. Physical iPhone Safari/PWA, real font rendering, VoiceOver, native keyboard and date picker acceptance still pending. Notification Phase D/D.1 remains separately disabled.
