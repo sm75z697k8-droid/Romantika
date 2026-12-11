@@ -48,8 +48,10 @@ window.r1={
   const actual=backdrops.flatMap(base=>stops.map(stop=>mix(stop,base)));
   const loss=stops.map(stop=>stop.slice(0,3));
   const edge=colors(getComputedStyle(q('.bottom-page-scrim')).backgroundImage);
+  const mask=colors(getComputedStyle(q('.bottom-page-scrim'),'::before').maskImage);
   const expected=rgb(getComputedStyle(document.body).backgroundColor);
-  return {normal:Math.min(...actual.map(x=>contrast(fg,x))),icon:Math.min(...actual.map(x=>contrast(icon,x))),inactive:Math.min(...backdrops.map(x=>contrast(muted,x))),export:Math.min(...loss.map(x=>contrast(fg,x))),exportIcon:Math.min(...loss.map(x=>contrast(icon,x))),edge,edgeHueSafe:edge.length>=2&&edge.every(x=>x.slice(0,3).every((c,i)=>Math.abs(c-expected[i])<1)),glass:style.backdropFilter};
+  const sameHue=x=>x.length>=2&&x.every(stop=>stop.slice(0,3).every((c,i)=>Math.abs(c-expected[i])<1));
+  return {normal:Math.min(...actual.map(x=>contrast(fg,x))),icon:Math.min(...actual.map(x=>contrast(icon,x))),inactive:Math.min(...backdrops.map(x=>contrast(muted,x))),export:Math.min(...loss.map(x=>contrast(fg,x))),exportIcon:Math.min(...loss.map(x=>contrast(icon,x))),moving:Math.min(...actual.map(x=>contrast(muted,x))),edge,mask,edgeHueSafe:sameHue(edge),maskHueSafe:sameHue(mask),glass:style.backdropFilter};
  },
  async edge(){
   window.scrollTo(0,document.documentElement.scrollHeight);await pause(60);

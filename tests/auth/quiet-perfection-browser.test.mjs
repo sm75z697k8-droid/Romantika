@@ -41,7 +41,7 @@ test('R1 integrated Home: dock export-safe contrast, edge clearance and native t
    await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:pos.x,y:pos.y}]});
    await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   };
-  const key=async(k,code,vk)=>{await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:k,code,windowsVirtualKeyCode:vk});await send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code,windowsVirtualKeyCode:vk});};
+  const key=async(k,code,vk)=>{const printable=k===' '?{text:' ',unmodifiedText:' '}:{};await send('Input.dispatchKeyEvent',{type:k===' '?'keyDown':'rawKeyDown',key:k,code,windowsVirtualKeyCode:vk,...printable});await send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code,windowsVirtualKeyCode:vk});};
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
   for(const locale of ['en','ms']){
@@ -52,7 +52,9 @@ test('R1 integrated Home: dock export-safe contrast, edge clearance and native t
     console.log('R1 contrast',locale,theme,JSON.stringify(color));
     check(color.normal>=4.5&&color.icon>=3&&color.inactive>=4.5,theme+' normal contrast '+JSON.stringify(color));
     check(color.export>=4.5&&color.exportIcon>=3,theme+' export-alpha-loss contrast '+JSON.stringify(color));
-    check(color.edgeHueSafe,theme+' edge gradient contains black/incorrect hue when alpha removed '+JSON.stringify(color.edge));
+    check(color.edgeHueSafe&&color.maskHueSafe,theme+' edge/mask gradient contains incorrect hue when alpha removed '+JSON.stringify([color.edge,color.mask]));
+    check(color.moving>=4.5,theme+' moving bubble contrast '+color.moving);
+    check(color.glass.includes('blur(12px)'),theme+' frosted container changed');
     for(const [width,height] of [[320,568],[390,844],[844,390]]){
      await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
      const edge=await evaluate('r1.edge()');
@@ -69,7 +71,7 @@ test('R1 integrated Home: dock export-safe contrast, edge clearance and native t
     }
     await evaluate('r1.keyboardStart()');await key('Tab','Tab',9);
     await wait('document.activeElement===document.querySelector(".contribution-actions .finance-primary")');
-    await key('Enter','Enter',13);await wait('r1.open()');await key('Escape','Escape',27);await wait('!r1.open()');await delay(80);
+    await key(' ','Space',32);await wait('r1.open()');await key('Escape','Escape',27);await wait('!r1.open()');await delay(80);
     const state=await evaluate('r1.focus(".contribution-actions .finance-primary")');
     console.log('R1 keyboard',locale,theme,JSON.stringify(state));
     check(state.restored&&state.ring,locale+'/'+theme+' keyboard restore '+JSON.stringify(state));

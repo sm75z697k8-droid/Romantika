@@ -1,4 +1,8 @@
-/* Phase 2.2 — Liquid Bubble Dock */
+/* Phase 2.2 — Liquid Bubble Dock
+   R1: indicator stops are the original translucent brand tints precomposed
+   against each theme's solid dock surface. Safari PDF export dropped stop
+   alpha; explicit opaque tints retain contrast without changing the glass
+   container, moving bubble, highlight, geometry or motion. */
 .bottom-nav {
   --dock-surface: #FCF9FB;
   --dock-glass: rgba(252,249,251,.86);
@@ -6,7 +10,7 @@
   --dock-muted: #695563;
   --dock-active: #650000;
   --dock-icon-active: #650000;
-  --dock-indicator: linear-gradient(135deg,#6500001C,#4A0D3A16,#5B2A8623);
+  --dock-indicator: linear-gradient(135deg,#EBDEDF,#EDE5EA,#E6DDEB);
   --bubble-highlight: rgba(255,255,255,.34);
   --bubble-glow: #5B2A860D;
   --dock-shadow: 0 5px 24px rgba(31,11,22,.055);
@@ -27,7 +31,7 @@
   --dock-muted: #C0A7B5;
   --dock-active: #F8F3F7;
   --dock-icon-active: #D8C7E8;
-  --dock-indicator: linear-gradient(135deg,#A4476A40,#7E427F38,#9861D14D);
+  --dock-indicator: linear-gradient(135deg,#492436,#3D2139,#4C2E59);
   --bubble-highlight: rgba(255,255,255,.055);
   --bubble-glow: #9861D110;
   --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
@@ -40,7 +44,7 @@
     --dock-muted: #C0A7B5;
     --dock-active: #F8F3F7;
     --dock-icon-active: #D8C7E8;
-    --dock-indicator: linear-gradient(135deg,#A4476A40,#7E427F38,#9861D14D);
+    --dock-indicator: linear-gradient(135deg,#492436,#3D2139,#4C2E59);
     --bubble-highlight: rgba(255,255,255,.055);
     --bubble-glow: #9861D110;
     --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
