@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode,type Ref,type MouseEvent} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode,type Ref,type MouseEvent} from 'react';
 import {ArrowLeft,Archive,ArrowDownLeft,ChevronRight,CheckCircle2,History,Pencil,RotateCcw,Wallet,Landmark,LockKeyhole,Eye,ChevronDown,FileClock,Banknote,ChartNoAxesCombined,SlidersHorizontal,ArchiveRestore} from 'lucide-react';
 import {ActivitySkeleton} from './FinanceSkeletons';
 import {SavingsDisclosure} from './SavingsDisclosure';
@@ -23,7 +23,7 @@ const AccountIcon=({label,size=22}:{label:string;size?:number})=>{const Icon={in
 export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHide,goal}:{locale:FinanceLocale;summary:FinanceSummary;ready:boolean;refresh:()=>Promise<void>;onDetailChange:(open:boolean)=>void;onHide:()=>void;goal?:ReactNode}){
  const c=words[locale],[data,setData]=useState<Data|null>(null),[error,setError]=useState(false),[selected,setSelected]=useState<string|null>(null),[action,setAction]=useState<Action|null>(null),[draft,setDraft]=useState(''),[keep,setKeep]=useState(true),[confirm,setConfirm]=useState(false),[discard,setDiscard]=useState(false),[busy,setBusy]=useState(false),[receipt,setReceipt]=useState<Receipt|null>(null),[notice,setNotice]=useState(false),[revision,setRevision]=useState(0),[goalRevision,setGoalRevision]=useState(0);
  const [historyOpen,setHistoryOpen]=useState(false),[archiveOpen,setArchiveOpen]=useState(false),[manageOpen,setManageOpen]=useState(false),[loading,setLoading]=useState(true),[activityExpanded,setActivityExpanded]=useState(false);
- const accountsRoot=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null),returnButton=useRef<string|null>(null),returnY=useRef(0);
+ const restoreAccountFocus=useRef(false),accountsRoot=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null),returnButton=useRef<string|null>(null),returnY=useRef(0);
  const alive=useRef(true),pending=useRef<AbortController|null>(null),loadRef=useRef<AbortController|null>(null),trigger=useRef<HTMLElement|null>(null);
  async function load(){
   loadRef.current?.abort();const ac=new AbortController();loadRef.current=ac;setError(false);setLoading(true);const timer=window.setTimeout(()=>ac.abort(),15000);
@@ -41,7 +41,10 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
  const allowed=ready&&!loading&&!!a&&a.revision===revision&&(!(!keep&&goalRevision!==summary.revision))&&!busy&&!notice&&valid&&!!action&&!!eligibility?.[action];
  function begin(x:Action){if(!a||!ready||loading||!eligibility?.[x])return;setAction(x);setDraft(x==='rename'?a.label:input(a.balanceSen));setKeep(true);setRevision(a.revision);setGoalRevision(summary.revision);setNotice(false);setReceipt(null);}
  function close(){if(busy)return;if(dirty){trigger.current=document.activeElement as HTMLElement;setDiscard(true);}else setAction(null);}
- function back(){setSelected(null);setHistoryOpen(false);onDetailChange(false);requestAnimationFrame(()=>{if(!alive.current||!accountsRoot.current)return;window.scrollTo(0,returnY.current);const root=accountsRoot.current;const row=Array.from(root.querySelectorAll<HTMLButtonElement>('[data-account-focus]')).find(el=>el.dataset.accountFocus===returnButton.current&&!el.closest('[inert]'));(row??root.querySelector<HTMLButtonElement>('[aria-controls="finance-manage-panel"]'))?.focus({preventScroll:true});});}
+ function back(){restoreAccountFocus.current=true;setSelected(null);setHistoryOpen(false);onDetailChange(false);}
+ // Restore after React commits the newly mounted overview and nested panels,
+ // rather than racing concurrent rendering in a single animation frame.
+ useLayoutEffect(()=>{if(selected||!restoreAccountFocus.current||!accountsRoot.current)return;restoreAccountFocus.current=false;const root=accountsRoot.current;const row=Array.from(root.querySelectorAll<HTMLButtonElement>('[data-account-focus]')).find(el=>el.dataset.accountFocus===returnButton.current&&!el.closest('[inert]'));window.scrollTo(0,returnY.current);(row??root.querySelector<HTMLButtonElement>('[aria-controls="finance-manage-panel"]'))?.focus({preventScroll:true});},[selected,data]);
  useEffect(()=>{if(selected){window.scrollTo(0,0);heading.current?.focus({preventScroll:true});}},[selected]);
  async function save(){
   if(!allowed||!a||!action||value===null||pending.current)return;
