@@ -41,7 +41,7 @@ async function run(){
  await wait(()=>row(5),'rows missing');
  row(0).click();row(1).click();check(JSON.stringify(actions)===JSON.stringify([['edit',null],['edit','language']]),'profile and language callbacks');
  await sheet(2,'Appearance');await sheet(3,'Your account.');await sheet(4,'Private by nature.');
- row(2).click();await wait(()=>q('dialog[open]'),'appearance missing');q('.more-theme-options button:nth-child(2)').click();q('.more-dialog-out').click();await wait(()=>!q('dialog[open]')&&row(2).textContent.includes('Midnight'),'theme apply');
+ row(2).click();await wait(()=>q('dialog[open]'),'appearance missing');q('.more-theme-options button:nth-child(2)').click();await wait(()=>q('.more-theme-options button:nth-child(2)')?.getAttribute('aria-pressed')==='true','dark selection committed');q('.more-dialog-out').click();await wait(()=>!q('dialog[open]')&&row(2).textContent.includes('Midnight'),'theme apply');
  check(document.activeElement===row(2),'theme apply focus');check(row(2).querySelector('.lucide-moon'),'theme icon');
  row(5).click();check(refreshes===1,'refresh callback');
  config(s=>({...s,syncing:true}));await wait(()=>row(5).disabled,'sync disabled');row(5).click();check(refreshes===1,'disabled refresh executed');check(row(5).querySelector('[role=status]').textContent==='Checking securely…','sync status');
