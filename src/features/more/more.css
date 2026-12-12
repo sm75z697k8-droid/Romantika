@@ -88,3 +88,55 @@
 @media(prefers-reduced-motion:reduce){.more-identity,.more-spin,.more-dialog[open]{animation:none}.more-row{transition:none!important}}
 
 .more-page .more-milestone-notice{display:flex;align-items:center;gap:7px;color:var(--success);font-size:.8125rem;margin:0;max-width:none}
+
+
+/* M1 — A Space for Us. Only the introduction, identity and milestones.
+   Preserve card surfaces, navigation clearance and shared settings styles. */
+.more-intro{margin-block-end:-4px}
+.more-intro h1{margin-block:4px}
+@media(max-width:1023px){
+ .app-shell>.more-stage{padding-top:20px}
+}
+.more-identity{padding:14px}
+.more-identity-top{flex-wrap:wrap;gap:6px 10px}
+.more-private{min-width:0;overflow-wrap:anywhere}
+.more-private svg,.more-manage svg,.more-text-button svg{flex:none}
+.more-pair{--more-avatar-size:60px;gap:28px;margin:12px 0 10px}
+.more-person{gap:4px}
+.more-avatar{width:var(--more-avatar-size);height:var(--more-avatar-size);margin-bottom:2px;font-size:min(2.1rem,34px)}
+.more-pair-heart{top:calc((var(--more-avatar-size) - 20px)/2)}
+.more-pair-heart span{width:8px}
+.more-identity-foot{padding-top:10px;gap:8px 10px}
+.more-identity-copy h2{margin-bottom:4px}
+.more-identity-copy p{font-weight:500;overflow-wrap:anywhere}
+.more-manage{min-width:44px;overflow-wrap:anywhere}
+.more-milestones .more-group-heading{flex-wrap:wrap}
+.more-milestones .more-readonly{min-width:0;overflow-wrap:anywhere}
+.more-dates{padding-block:12px}
+.more-date{gap:4px;padding-inline:14px}
+.more-date svg{flex:none}
+@media(max-width:350px){
+ .more-identity{padding:12px}
+ .more-pair{--more-avatar-size:54px;gap:24px}
+ .more-date{padding-inline:12px}
+}
+
+
+/* M2 — Personally Ours: shared settings rows, scoped to the two groups.
+   Preserve the original row DOM, native buttons and independent sync action. */
+.more-personal>.more-panel,.more-security>.more-panel{padding-inline:12px;container:more-settings / inline-size}
+.more-row{display:grid;grid-template-columns:24px minmax(0,1fr) 18px;gap:8px;min-height:52px;padding:10px 4px;touch-action:manipulation;transition:background-color 90ms ease}
+.more-row[data-has-value=true]{grid-template-columns:24px minmax(0,1fr) minmax(0,38%) 18px}
+.more-row-icon{grid-column:1;grid-row:1;width:24px}
+.more-row-copy{grid-column:2;grid-row:1;gap:2px}
+.more-row-copy strong{min-width:0;overflow-wrap:anywhere}
+.more-value{grid-column:3;grid-row:1;min-width:0;max-width:none;line-height:1.4}
+.more-row>.more-chevron,.more-row>.more-spin{grid-column:-2/-1;grid-row:1;justify-self:center}
+.more-row:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:8px}
+.more-row:not(:disabled):active{background-color:var(--surface-soft)}
+@container more-settings (max-width:18rem){
+ .more-row[data-has-value=true]{grid-template-columns:24px minmax(0,1fr) 18px;row-gap:2px}
+ .more-row[data-has-value=true] .more-value{grid-column:2;grid-row:2;text-align:start}
+ .more-row[data-has-value=true]>.more-chevron,.more-row[data-has-value=true]>.more-spin{grid-row:1/span 2}
+}
+@media(prefers-reduced-motion:reduce){.more-row{transition:none!important}}

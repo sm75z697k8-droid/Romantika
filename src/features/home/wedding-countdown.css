@@ -15,3 +15,8 @@
 .home-countdown-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-1) var(--space-2);border-top:1px solid var(--border);padding-top:var(--space-1);min-width:0}
 .home-countdown-footer a{display:inline-flex;align-items:center;justify-content:flex-end;gap:var(--space-1);min-height:var(--tap-min);min-width:44px;max-width:100%;font-size:var(--text-sm);font-weight:600;color:var(--accent);text-decoration:none;overflow-wrap:anywhere;margin-inline-start:auto}
 .home-countdown-footer a svg{flex:none}
+
+/* R2: one contextual action; retain the partner permission explanation. */
+.home-countdown[data-state=unset]{gap:var(--space-2)}
+.home-countdown[data-state=unset] .home-countdown-footer{border-top:0;padding-top:0}
+.home-countdown-footer a:only-child{width:100%;justify-content:space-between;margin-inline-start:0}
