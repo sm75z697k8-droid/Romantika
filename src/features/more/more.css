@@ -1,13 +1,11 @@
 /* Our Little World — scoped; shared tokens and existing dock are retained. */
-.app-shell>.more-stage{width:100%;max-width:760px;min-width:0;padding:24px max(20px,env(safe-area-inset-right,0px)) calc(124px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));}
+.app-shell>.more-stage{width:100%;max-width:760px;min-width:0;padding:24px max(20px,env(safe-area-inset-right,0px)) calc(var(--dock-clearance,124px) + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));}
 .more-page,.more-layout{display:flex;flex-direction:column;gap:24px;min-width:0}
 .more-page{scroll-margin-top:90px}
-.more-eyebrow{font-size:.6875rem;line-height:1.5;letter-spacing:.12em;color:var(--text-muted);font-weight:600;margin:0}
+.more-eyebrow{overflow-wrap:anywhere;min-width:0;font-size:.6875rem;line-height:1.5;letter-spacing:.12em;color:var(--text-muted);font-weight:600;margin:0}
 .more-intro h1{margin:5px 0 5px;font:italic 500 clamp(2.25rem,8vw,3.375rem)/1.06 var(--font-display);letter-spacing:-.025em;overflow-wrap:anywhere}
 .more-intro p{margin:0;max-width:none;font-size:.875rem;line-height:1.5}
-.more-identity{min-width:0;border:1px solid var(--border);border-radius:24px;padding:16px;background:linear-gradient(135deg,#F3E4E5,#E9DFEF);animation:more-enter .24s var(--ease-standard) both}
-:root[data-theme='dark'] .more-identity{background:linear-gradient(135deg,#48202E,#36213F)}
-@media(prefers-color-scheme:dark){:root:not([data-theme]) .more-identity{background:linear-gradient(135deg,#48202E,#36213F)}}
+.more-identity{min-width:0}
 .more-identity-top,.more-identity-foot,.more-group-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .more-private{display:flex;align-items:center;gap:5px;color:var(--accent);font-size:.75rem}
 .more-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);position:relative;gap:36px;margin:18px 0 14px;align-items:start}
@@ -140,3 +138,26 @@
  .more-row[data-has-value=true]>.more-chevron,.more-row[data-has-value=true]>.more-spin{grid-row:1/span 2}
 }
 @media(prefers-reduced-motion:reduce){.more-row{transition:none!important}}
+
+/* Duet keeps the connection state and roles readable before preferences. */
+.more-page .more-intro h1{margin:0;font:700 1.875rem/1.2 var(--font-ui);letter-spacing:-.04em}
+.more-page,.more-layout{gap:20px}
+.more-page .more-identity{padding:0}
+.more-page .more-pair{--more-avatar-size:40px;gap:30px;margin:0;padding:14px 10px;border:1px solid var(--border);border-radius:20px;background:var(--surface)}
+.more-page .more-pair-heart{top:calc(14px + (var(--more-avatar-size) - 20px)/2)}
+.more-preferences,.more-person>span:last-child,.more-person strong,.more-dates .more-date>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.more-page .more-person strong{font-size:1rem}
+.more-page .more-avatar{margin:0;font:600 1rem/1 var(--font-ui)}
+.more-page .more-avatar.joined{background:var(--surface-soft);color:var(--accent);border:none}
+.more-page .more-person:nth-child(2) .joined{background:color-mix(in srgb,var(--brand-lavender) 42%,var(--surface));color:var(--text)}
+.more-page .more-identity-foot{padding:5px 2px 0;gap:4px 12px;border:0}
+.more-page .more-identity-copy p{display:flex;align-items:center;gap:6px;font-size:.8125rem;overflow-wrap:anywhere}
+.more-identity-copy p svg{flex:none}
+.more-page .more-manage{border:0;padding:6px 0;font-size:.8125rem}
+.more-page .more-date{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px;align-items:center}
+.more-date strong{grid-column:1/-1}
+.more-milestones{container:dates / inline-size}
+@container dates (max-width:18rem){
+ .more-page .more-dates{grid-template-columns:1fr;gap:12px}
+ .more-page .more-date+.more-date{border:0;border-top:1px solid var(--border);padding-block-start:12px}
+}

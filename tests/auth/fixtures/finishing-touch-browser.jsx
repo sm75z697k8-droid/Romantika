@@ -28,7 +28,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms??25));
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 async function wait(fn,msg){for(let i=0;i<160;i++){if(fn())return;await pause();}throw Error(msg);}
 const q=s=>document.querySelector(s);
-const ready=()=>!!q('.home-page .contribution-actions button:not(:disabled)');
+const ready=()=>!!q('.home-page .duet-record:not(:disabled)');
 const state=()=>q('.home-countdown')?.dataset.state;
 const wedding=()=>q('[data-milestone="wedding"]')?.dataset.state;
 const begin=()=>q('[data-milestone="anniversary"]')?.dataset.state;
@@ -42,8 +42,8 @@ async function refresh(fields={},locale=profile.locale){
 
 const all=s=>[...document.querySelectorAll(s)];
 const rect=el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(x=>Math.round(x*100)/100);};
-const geometry=()=>all('.home-page>header,.home-page>section').map(rect);
-const record=()=>q('.contribution-actions button');
+const geometry=()=>all('.home-page>header,.home-page>.home-milestones,.home-page>.home-countdown,.home-page>.finance-fund').map(rect);
+const record=()=>q('.duet-record');
 const fund=()=>q('.home-page>.finance-fund');
 const trigger=()=>document.dispatchEvent(new Event('visibilitychange'));
 const mask=async hidden=>{
@@ -53,7 +53,7 @@ const mask=async hidden=>{
  await pause(40);
  check(JSON.stringify(before)===JSON.stringify(geometry()),'privacy geometry');
  check(JSON.stringify(reads)===JSON.stringify([profileReads,financeReads]),'privacy initiated network read');
- if(hidden){check(!q('.home-page').textContent.includes('1,670.00')&&!q('.home-page').textContent.includes('30,000.00')&&!q('.home-page').textContent.includes('28,330.00')&&!q('[role="progressbar"]')&&record()?.disabled,'masked details');}
+ if(hidden){check(!q('.home-page').textContent.includes('1,670.00')&&!q('.home-page').textContent.includes('30,000.00')&&!q('.home-page').textContent.includes('28,330.00')&&!q('[role="progressbar"]')&&!record()&&!q('.duet-history,.duet-stats'),'masked details');}
 };
 window.r4={ready,async run(){
  const failures=[],metrics=[];let scenarios=0;
@@ -61,7 +61,7 @@ window.r4={ready,async run(){
   try{
    document.documentElement.dataset.theme=theme;
    profile={...profile,locale};summary={...summary,targetSen:null,state:'no_target',progressTenths:null,fillTenths:null,remainingSen:null,surplusSen:null};
-   trigger();await wait(()=>ready()&&document.documentElement.lang===locale&&q('.finance-goal-empty'),'compact initial');
+   trigger();await wait(()=>ready()&&document.documentElement.lang===locale&&q('.duet-goal-note'),'compact initial');
    const dateText=q('.home-milestones').textContent,originalFund=fund(),originalCountdown=q('.home-countdown'),before=geometry();
    let release;financeHold={promise:new Promise(r=>release=r)};const oldReads=financeReads;
    trigger();await wait(()=>financeReads>oldReads&&record()?.disabled,'delayed refresh');
@@ -69,19 +69,19 @@ window.r4={ready,async run(){
    await mask(true);
    summary={...summary,targetSen:3000000,state:'in_progress',progressTenths:'56',fillTenths:56,remainingSen:2833000,surplusSen:0};
    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
-   await wait(()=>!q('.finance-goal-empty')&&q('.finance-stable-stats'),'configured snapshot');release();await pause(100);
-   check(!q('.finance-goal-empty')&&record()?.disabled&&!q('[role="progressbar"]'),'older snapshot or mask overwritten');
+   await wait(()=>q('.finance-freshness')?.textContent.includes(locale==='en'?'Verified':'Disahkan'),'configured snapshot');release();await pause(100);
+   check(q('.duet-goal-note')&&!record()&&!q('[role="progressbar"]'),'older snapshot or mask overwritten');
    check(q('.home-milestones').textContent===dateText,'finance changed dates');
    await mask(false);await wait(ready,'configured ready');
-   check(q('.finance-stable-stats').textContent.includes('30,000.00')&&q('[role="progressbar"]')?.getAttribute('aria-valuenow')==='5.6','verified configured values');
-   financeFail=true;trigger();await wait(()=>record()?.disabled&&fund().querySelector('button.finance-footer'),'stale retry');
+   check(q('.duet-stats').textContent.includes('30,000.00')&&q('[role="progressbar"]')?.getAttribute('aria-valuenow')==='5.6','verified configured values');
+   financeFail=true;trigger();await wait(()=>!record()&&fund().querySelector('button.duet-cta'),'stale retry');
    check(!q('.home-page [data-skeleton]'),'stale replaced with skeleton');
-   financeFail=false;fund().querySelector('button.finance-footer').click();await wait(ready,'recovered');
+   financeFail=false;fund().querySelector('button.duet-cta').click();await wait(ready,'recovered');
    deny=true;trigger();await wait(()=>!q('.home-contributions')&&!q('.finance-stable-number'),'denial removes finance');
    deny=false;trigger();await wait(ready,'denial recovery');
    check(q('.home-milestones').textContent===dateText,'recovery changed dates');
    check(!q('.notification-bell'),'notification present');
-   metrics.push({locale,theme,compactFundHeight:before[2]?.[3],configuredFundHeight:rect(fund())[3]});
+   metrics.push({locale,theme,compactFundHeight:before[3]?.[3],configuredFundHeight:rect(fund())[3]});
    scenarios++;
   }catch(e){failures.push(locale+'/'+theme+': '+e.message);break;}
  }

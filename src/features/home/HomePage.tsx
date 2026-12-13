@@ -1,16 +1,13 @@
 import {useEffect,useState,type FocusEvent} from 'react';
-import {Sunrise,Sun,Sunset,MoonStar} from 'lucide-react';
 import type {Profile} from '../profile/ProfileOnboarding';
 import {homeGreeting} from './greeting.mjs';
 import {WeddingCountdown} from './WeddingCountdown';
 import {RelationshipMilestones} from './RelationshipMilestones';
 import './home.css';
-import {ContributionSection} from '../finance/ContributionSection';
-import {WeddingFundCard} from '../finance/WeddingFundCard';
+import {HomeFinance} from '../finance/ContributionSection';
 import {useBalancePrivacy,useFinanceSummary} from '../finance/useFinance';
 
 import type {Workspace} from '../workspace/WorkspaceChapter';
-const periodIcons={morning:Sunrise,afternoon:Sun,evening:Sunset,night:MoonStar};
 
 // Native tab scrolling only knows the viewport, not Romantika's sticky
 // header and floating dock. Correct the settled keyboard focus position
@@ -52,16 +49,13 @@ export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspac
   return()=>{stop();document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);};
  },[]);
  const greeting=homeGreeting(now,profile.locale,profile.displayName,Boolean(workspace.partnerName?.trim()));
- const PeriodIcon=periodIcons[greeting.period];
  return <div className="home-page" lang={profile.locale} onFocusCapture={revealHomeFocus}>
   <header className="home-greeting">
-   <div className="home-date"><PeriodIcon size={16} strokeWidth={1.7} aria-hidden="true"/><time dateTime={greeting.dateTime}>{greeting.date}</time></div>
-   <h1 id="section-title" tabIndex={-1}><span className="home-salutation">{greeting.greeting}{greeting.name?',':'.'}</span>{greeting.name&&<> <span className="home-name">{greeting.name}.</span></>}</h1>
-   <p>{greeting.note}</p>
+   <h1 id="section-title" tabIndex={-1}>{greeting.greeting}{greeting.name&&<>, <span className="home-name">{greeting.name}</span></>}</h1>
+   <time className="home-date" dateTime={greeting.dateTime}>{greeting.date}</time>
   </header>
-  <WeddingCountdown anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} role={workspace.role}/>
-  <WeddingFundCard view={view} locale={profile.locale} hidden={hidden} onToggle={toggle} onRefresh={()=>void refresh()} home/>
-  <ContributionSection view={view} locale={profile.locale} hidden={hidden} refresh={refresh} name={profile.displayName} partnerName={workspace.partnerName} role={workspace.role}/>
   <RelationshipMilestones anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} partnerName={workspace.partnerName}/>
+  <WeddingCountdown anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} role={workspace.role}/>
+  <HomeFinance onToggle={toggle} view={view} locale={profile.locale} hidden={hidden} refresh={refresh} name={profile.displayName} partnerName={workspace.partnerName} role={workspace.role}/>
  </div>;
 }

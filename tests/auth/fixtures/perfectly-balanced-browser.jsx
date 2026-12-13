@@ -45,7 +45,7 @@ window.s4={ready:()=>true,async run(){
    check(q('[data-account-focus="'+id+'"]')?.textContent.includes('New verified account'),'older management snapshot won');
    check(card().textContent.includes('1,680.00'),'summary not synchronized');
    const hold=gate();summaryHold=hold;const sr=summaryReads;refresh();await wait(()=>summaryReads>sr&&record()?.disabled,'stale controls');check(!q('[data-skeleton]'),'refresh replaced verified content');
-   const h=card().getBoundingClientRect().height;eye().click();await wait(()=>eye()?.getAttribute('aria-pressed')==='true'&&protectedDOM(),'privacy');check(card().getBoundingClientRect().height===h,'privacy geometry');hold.release();await pause(80);check(protectedDOM(),'late response exposed data');
+   const h=card().getBoundingClientRect().height,groupHeight=q('.duet-savings-group').getBoundingClientRect().height;eye().click();await wait(()=>eye()?.getAttribute('aria-pressed')==='true'&&protectedDOM(),'privacy');check(card().getBoundingClientRect().height===h&&q('.duet-savings-group').getBoundingClientRect().height===groupHeight,'privacy geometry');hold.release();await pause(80);check(protectedDOM(),'late response exposed data');
    eye().click();await wait(ready,'reveal recovery');check(!q('.savings-privacy-panel'),'hidden panel retained');
    fail=true;refresh();await wait(()=>record()?.disabled&&card()?.querySelector('.savings-balance-tools button:last-child:not(:disabled)'),'stale status');check(!q('[data-skeleton]'),'stale skeleton');fail=false;card().querySelector('.savings-balance-tools button:last-child').click();await wait(ready,'retry');
    deny=true;refresh();await wait(()=>!card()&&protectedDOM(),'denied data retained');deny=false;refresh();await wait(ready,'denial recovery');

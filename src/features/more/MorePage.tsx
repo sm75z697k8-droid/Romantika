@@ -45,15 +45,14 @@ export function MorePage({profileNotice,milestoneNotice,profile,workspace,syncin
  const names=[{name:profile.displayName,sub:c.you+' · '+(owner?c.owner:c.member),present:true},{name:partner??c.partner,sub:partner?(owner?c.member:c.owner):c.none,present:!!partner}];
  const sheetTitle=sheet==='appearance'?c.appearance:sheet==='security'?c.securityTitle:sheet==='privacy'?c.dataTitle:sheet==='about'?c.aboutTitle:c.confirm;
  return <div className="more-page" lang={locale}>
-  <header className="more-intro"><span className="more-eyebrow">{c.eyebrow}</span><h1 id="section-title" tabIndex={-1}>{c.title}</h1><p>{c.intro}</p></header>
+  <header className="more-intro"><h1 id="section-title" tabIndex={-1}>{locale==='ms'?'Lagi':'More'}</h1></header>
   <div className="more-layout">
-   <section className="more-identity" aria-labelledby="more-space-title">
-    <div className="more-identity-top"><span className="more-eyebrow">{c.connection}</span><span className="more-private"><LockKeyhole size={14} aria-hidden="true"/>{c.private}</span></div>
+   <section className="more-identity" aria-label={c.connection}>
     <div className="more-pair">
      {names.map((person,i)=><div className="more-person" key={i}><span className={'more-avatar'+(person.present?' joined':' empty')} aria-hidden="true">{person.present?initial(person.name):<UserRound size={26} strokeWidth={1.5}/>}</span><strong>{person.name}</strong><span>{person.sub}</span></div>)}
      <div className="more-pair-heart" aria-hidden="true"><span/><Heart size={20} strokeWidth={1.55}/><span/></div>
     </div>
-    <div className="more-identity-foot"><div className="more-identity-copy"><h2 id="more-space-title">{title}</h2><p role="status" data-state={state}>{status}</p></div>{(owner||partner)&&<button id="more-invitation" type="button" className="more-manage" onClick={()=>onOpen('invitation')} disabled={busy}>{partner?c.view:c.manage}<ChevronRight size={16} aria-hidden="true"/></button>}</div>
+    <div className="more-identity-foot"><div className="more-identity-copy">{!partner&&<h2 id="more-space-title">{title}</h2>}<p role="status" data-state={state}><LockKeyhole size={14} aria-hidden="true"/>{status}</p></div>{(owner||partner)&&<button id="more-invitation" type="button" className="more-manage" onClick={()=>onOpen('invitation')} disabled={busy}>{partner?c.view:c.manage}<ChevronRight size={16} aria-hidden="true"/></button>}</div>
    </section>
    <section className="more-group more-milestones" aria-labelledby="more-milestone-title">{milestoneNotice&&<p className="more-milestone-notice" role="status"><Check size={16} aria-hidden="true"/>{locale==='ms'?'Tarikh berjaya disimpan.':'Milestones updated.'}</p>}
     <div className="more-group-heading"><h2 className="more-eyebrow" id="more-milestone-title">{c.milestones}</h2>{owner?<button id="more-workspace-edit" type="button" className="more-text-button" onClick={()=>onOpen('workspace-edit')} disabled={busy}><Pencil size={15} aria-hidden="true"/>{c.edit}</button>:<span className="more-readonly">{c.readonly}</span>}</div>

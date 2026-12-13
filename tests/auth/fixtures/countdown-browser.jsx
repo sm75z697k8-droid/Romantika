@@ -52,7 +52,7 @@ function measure(width,locale,theme,scale,kind){
  check(a.width>=44&&a.height>=44,'touch target '+context);
  check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'page overflow '+context);
  check(c.scrollWidth<=c.clientWidth+1,'card overflow '+context);
- for(const node of c.querySelectorAll('h2,.home-countdown-number,.home-countdown-message,.home-countdown-date,.home-countdown-footer')){
+ for(const node of c.querySelectorAll('time,.home-countdown-number,.home-countdown-message,.duet-date')){
   const b=node.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(node);
   const t=range.getBoundingClientRect();
   check(t.left>=r.left-1&&t.right<=r.right+1&&t.top>=r.top-1&&t.bottom<=r.bottom+1,'clipped content '+node.className+' '+context);
@@ -76,7 +76,7 @@ async function run(){
  await update('past',{weddingDate:'2026-12-11'});
  check(card().textContent.includes('planned wedding date has passed'),'past wording');
  await update('unset',{weddingDate:null});
- check(!card().querySelector('time')&&card().textContent.includes('No wedding date set yet.'),'unset');
+ check(!card().querySelector('time')&&action().textContent.trim()==='Set our wedding date'&&card().dataset.state==='unset','unset');
  await update('unavailable',{weddingDate:'2027-02-29'});
  check(!card().querySelector('time')&&card().textContent.includes('Date unavailable.'),'invalid normalized date');
  await update('future',{weddingDate:'9999-12-31'});

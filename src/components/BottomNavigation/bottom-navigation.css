@@ -18,8 +18,8 @@
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   left: max(14px, env(safe-area-inset-left, 0px));
   right: max(14px, env(safe-area-inset-right, 0px));
-  max-width: 460px; margin-inline: auto;
-  border: 1px solid var(--dock-border); border-radius: 999px;
+  container: dock / inline-size; max-width: max(460px,22rem); margin-inline: auto;
+  border: 1px solid var(--dock-border); border-radius: 34px;
   padding: 5px 7px;
   background: var(--dock-surface); box-shadow: var(--dock-shadow);
   overflow: hidden;
@@ -96,7 +96,7 @@
 }
 .bottom-nav-link:active .bottom-nav-icon { transform: scale(.91); }
 .bottom-nav-label {
-  font-size: 11px; line-height: 16px; font-weight: 500; max-width:100%; text-align:center; white-space:normal; overflow-wrap:anywhere;
+  font-size: min(.75rem,3.9cqi); line-height: 1.35; font-weight: 500; max-width:100%; text-align:center; white-space:normal; overflow-wrap:anywhere;
 }
 .bottom-nav-link[aria-current='page'] .bottom-nav-label { font-weight: 600; }
 .bottom-nav-link:focus-visible { outline-offset: -3px; }
@@ -105,9 +105,19 @@
 }
 @media(max-width:340px) {
   .bottom-nav { left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); padding-inline: 5px; }
-  .bottom-nav-label { font-size: 10px; }
+  .bottom-nav-label { font-size: min(.6875rem,3.9cqi); }
 }
 @media (prefers-reduced-motion:reduce) {
   .bottom-nav-indicator,.bottom-nav-link,.bottom-nav-icon { transition: none; }
   .bottom-nav-link[aria-current='page'] .bottom-nav-icon,.bottom-nav-link:active .bottom-nav-icon { transform: none; }
+}
+
+/* A second row preserves full words at enlarged type. Keep native link order. */
+@container dock (max-width:16.95rem){
+  .bottom-nav-track{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:2px}
+  .bottom-nav-indicator{display:none}
+  .bottom-nav-link{grid-column:span 2;border-radius:24px}
+  .bottom-nav-link:nth-last-child(-n+2){grid-column:span 3}
+  .bottom-nav-link[aria-current='page']{background:var(--dock-indicator)}
+  .bottom-nav-label{font-size:min(.75rem,6.4cqi)}
 }

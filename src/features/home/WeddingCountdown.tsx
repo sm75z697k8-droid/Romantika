@@ -10,10 +10,18 @@ const copy={
 };
 export function WeddingCountdown({anniversary,weddingDate,today,locale,role}:{anniversary:string|null;weddingDate:string|null;today:string;locale:Locale;role:Workspace['role']}){
  const c=copy[locale],state=weddingCountdown(weddingDate,today,anniversary),owner=role==='owner';
- return <section className="home-countdown content-reveal" aria-labelledby="home-countdown-title" data-state={state.kind}>
-  <header className="home-countdown-header"><h2 id="home-countdown-title">{c.title}</h2><CalendarHeart size={23} strokeWidth={1.7} aria-hidden="true"/></header>
-  {state.kind==='future'?<div className="home-countdown-number"><strong>{new Intl.NumberFormat(locale==='ms'?'ms-MY':'en-MY').format(state.days)}</strong><span>{state.days===1?c.day:c.days}</span></div>:<div className="home-countdown-message"><strong>{c[state.kind]}</strong><p>{c[state.kind==='today'?'todayNote':state.kind==='past'?'pastNote':state.kind==='unset'?'unsetNote':'unavailableNote']}</p></div>}
-  {'date' in state&&<div className="home-countdown-date"><span>{c.date}</span><time dateTime={state.date}>{formatMilestone(state.date,locale)}</time></div>}
-  <footer className="home-countdown-footer">{!owner&&<span>{c.owner}</span>}<a href="#more" id="home-countdown-dates">{owner?(state.kind==='unset'?c.setWedding:c.manage):c.view}<ChevronRight size={16} strokeWidth={1.7} aria-hidden="true"/></a></footer>
+ const action=owner?(state.kind==='unset'?c.setWedding:c.manage):c.view;
+ return <section className="home-countdown" aria-label={c.title} data-milestone="wedding" data-state={state.kind}>
+  <CalendarHeart size={21} strokeWidth={1.7} aria-hidden="true"/>
+  {(state.kind!=='unset'||!owner)&&<div className="duet-date">
+   {'date' in state&&<time dateTime={state.date}>{formatMilestone(state.date,locale)}</time>}
+   {state.kind==='future'&&<span className="home-countdown-number"><strong>{new Intl.NumberFormat(locale==='ms'?'ms-MY':'en-MY').format(state.days)}</strong> {state.days===1?c.day:c.days}</span>}
+   {state.kind!=='unset'&&state.kind!=='future'&&<span className="home-countdown-message">{state.kind==='unavailable'?c.unavailable:c[state.kind==='today'?'todayNote':'pastNote']}</span>}
+   {!owner&&<small>{c.owner}</small>}
+  </div>}
+  <a href="#more" id="home-countdown-dates" aria-label={action}>
+   <span className={state.kind==='unset'?'':'duet-visually-hidden'}>{action}</span>
+   <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true"/>
+  </a>
  </section>;
 }

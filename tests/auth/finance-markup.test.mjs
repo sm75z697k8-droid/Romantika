@@ -48,8 +48,8 @@ test('both card privacy states use identical layout slots, across configured and
    assert.ok(summary);
    const render=hidden=>renderToStaticMarkup(createElement(Component,{view:{status:'ready',summary,receivedAt:1000},locale,hidden,onToggle(){},onRefresh(){},home:true}));
    const shown=render(false),hidden=render(true);
-   const slots=html=>[...html.matchAll(/class="(finance-stable-(?:amount|number|details|progress)|finance-stats finance-stable-stats|finance-explanation (?:finance-stable-note|savings-stable-note))"/g)].map(x=>x[1]);
-   assert.deepEqual(slots(shown),slots(hidden));
+   const slots=html=>[...html.matchAll(/class="(finance-stable-(?:amount|number)|duet-goal)"/g)].map(x=>x[1]);
+   assert.deepEqual(slots(shown),['finance-stable-amount','finance-stable-number','duet-goal']);assert.deepEqual(slots(shown),slots(hidden));
    assert.ok(hidden.includes('••••••'));
    assert.ok(!hidden.includes('1,670.00'));assert.ok(!hidden.includes('31,250.00'));assert.ok(!hidden.includes('30,000.00'));assert.ok(!hidden.includes('role="progressbar"'));assert.ok(!hidden.includes('104.2%'));
   }
@@ -71,6 +71,37 @@ test('R3 currency presentation keeps explicit RM separation and exact integer-se
    const masked=renderToStaticMarkup(createElement(StableFundAmount,{summary,locale,hidden:true}));
    assert.equal(text(masked),'RM ••••••');
    assert.ok(!masked.includes(expected),'masked value retained');
+  }
+ }finally{await vite.close();}
+});
+
+test('Duet keeps the account total, attributed net and unallocated history separate on both routes',async()=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'silent'});
+ try{
+  const {HomeFinance}=await vite.ssrLoadModule('/src/features/finance/ContributionSection.tsx');
+  const {SavingsBalanceCard,WeddingFundCard}=await vite.ssrLoadModule('/src/features/finance/WeddingFundCard.tsx');
+  const amounts=[960000,300000];
+  const summary=summarize(amounts.map((balanceSen,i)=>({id:'fixture-'+i,balanceSen,targetSen:2000000,revision:1})),2000000000);
+  summary.contributions={youSen:650000,partnerSen:550000,combinedSen:1200000,unallocatedSen:10000,partnerState:'connected'};
+  for(const locale of ['en','ms']){
+   const render=(component,hidden,status='ready',pending=false)=>renderToStaticMarkup(createElement(component,{
+    locale,hidden,view:{summary,status,receivedAt:1000},role:'partner',name:'Demo',partnerName:'Partner',
+    onToggle(){},onRefresh(){},onRecord(){},pending,refresh:async()=>{}
+   }));
+   const home=render(HomeFinance,false),savings=render(SavingsBalanceCard,false);
+   for(const value of ['12,600.00','20,000.00','63.0%','7,400.00','aria-valuenow="63"']){
+    assert.ok(home.includes(value)&&savings.includes(value),value);
+   }
+   for(const value of ['6,500.00','5,500.00','12,000.00','100.00']){
+    assert.ok(home.includes(value)&&!savings.includes(value),value);
+   }
+   for(const component of [HomeFinance,SavingsBalanceCard]){
+    assert.doesNotMatch(render(component,true),/\d,\d{3}\.\d{2}|100\.00|progressbar|63\.0%|duet-record|duet-history|contribution-value/);
+   }
+   assert.equal(home.match(/duet-record/g)?.length,1);
+   assert.ok(render(WeddingFundCard,false,'ready',true).includes(locale==='ms'?'Semak permintaan':'Review request'));
+   assert.doesNotMatch(render(HomeFinance,false,'offline'),/duet-record/);
+   assert.doesNotMatch(render(HomeFinance,true,'updating'),/duet-record|duet-history/);
   }
  }finally{await vite.close();}
 });

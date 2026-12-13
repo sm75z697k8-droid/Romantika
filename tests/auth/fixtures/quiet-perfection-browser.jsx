@@ -31,7 +31,7 @@ localStorage.setItem('romantika.finance.hidden','false');
 
 const q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
-const ready=()=>!!q('.contribution-actions .finance-primary:not(:disabled)');
+const ready=()=>!!q('.duet-record:not(:disabled)');
 const rgb=s=>{const raw=s.replace('srgb','').match(/[\d.]+/g).map(Number);return s.startsWith('color(')?raw.map((x,i)=>i<3?x*255:x):raw;};
 const colors=s=>[...s.matchAll(/rgba?\([^)]*\)|color\(srgb[^)]*\)/g)].map(m=>rgb(m[0]));
 const mix=(a,b,alpha=a[3]??1)=>a.slice(0,3).map((x,i)=>x*alpha+b[i]*(1-alpha));
@@ -55,11 +55,11 @@ window.r1={
  },
  async edge(){
   window.scrollTo(0,document.documentElement.scrollHeight);await pause(60);
-  const d=q('.bottom-nav').getBoundingClientRect(),s=q('.bottom-page-scrim').getBoundingClientRect(),last=q('.home-milestones').getBoundingClientRect(),links=all('.bottom-nav-link');
+  const d=q('.bottom-nav').getBoundingClientRect(),s=q('.bottom-page-scrim').getBoundingClientRect(),last=q('.home-contributions').getBoundingClientRect(),links=all('.bottom-nav-link');
   return {ok:Math.abs(s.bottom-innerHeight)<=1&&d.bottom<=innerHeight&&last.bottom<=s.top+1&&links.every(x=>x.getBoundingClientRect().height>=44)&&getComputedStyle(q('.bottom-page-scrim')).pointerEvents==='none'&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,navBottom:d.bottom,scrimTop:s.top,lastBottom:last.bottom,height:innerHeight};
  },
  async position(selector){const el=q(selector);if(!el)throw Error('missing '+selector);el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await pause(80);const b=el.getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};},
  focus(selector){const el=q(selector),s=getComputedStyle(el);return {restored:document.activeElement===el,visible:el.matches(':focus-visible'),ring:s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0,outline:s.outlineColor};},
- keyboardStart(){q('.contribution-info').focus({preventScroll:true});}
+ keyboardStart(){q('.finance-fund .finance-icon').focus({preventScroll:true});}
 };
 createRoot(document.getElementById('root')).render(<App/>);

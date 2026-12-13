@@ -62,7 +62,10 @@ test('R1 integrated Home: dock export-safe contrast, edge clearance and native t
     }
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     for(const mode of ['record','history']){
-     const selector=mode==='record'?'.contribution-actions .finance-primary':'.contribution-actions .finance-secondary';
+     const selector=mode==='record'?'.duet-record':'.duet-history';
+     if(mode==='history'&&await evaluate('document.querySelector(".contribution-info").getAttribute("aria-expanded")==="false"')){
+      await tap('.contribution-info');await wait('document.querySelector(".duet-history").getClientRects().length>0');
+     }
      await tap(selector);await wait('r1.open()');
      await tap('dialog[open] .romantika-sheet-close');await wait('!r1.open()');await delay(80);
      const state=await evaluate('r1.focus('+JSON.stringify(selector)+')');
@@ -70,9 +73,9 @@ test('R1 integrated Home: dock export-safe contrast, edge clearance and native t
      check(state.restored&&!state.ring,locale+'/'+theme+'/'+mode+' touch restore '+JSON.stringify(state));
     }
     await evaluate('r1.keyboardStart()');await key('Tab','Tab',9);
-    await wait('document.activeElement===document.querySelector(".contribution-actions .finance-primary")');
+    await wait('document.activeElement===document.querySelector(".duet-record")');
     await key(' ','Space',32);await wait('r1.open()');await key('Escape','Escape',27);await wait('!r1.open()');await delay(80);
-    const state=await evaluate('r1.focus(".contribution-actions .finance-primary")');
+    const state=await evaluate('r1.focus(".duet-record")');
     console.log('R1 keyboard',locale,theme,JSON.stringify(state));
     check(state.restored&&state.ring,locale+'/'+theme+' keyboard restore '+JSON.stringify(state));
    }

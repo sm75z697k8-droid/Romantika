@@ -13,7 +13,6 @@
 .finance-info{display:grid;place-items:center;width:44px;height:44px;margin:-6px 0;border:0;border-radius:50%;background:transparent;color:var(--brand-lavender);cursor:pointer}
 .finance-money{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .28em;min-width:0;font:600 .975rem/1.3 var(--font-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .finance-money>span{min-width:0}.finance-money-large{font-size:clamp(1.75rem,8vw,2.375rem);letter-spacing:-.045em}.finance-money-large .finance-currency{font-size:1rem;color:var(--brand-lavender);font-weight:500;letter-spacing:0}
-.finance-progress{display:grid;gap:9px;min-width:0}.finance-progress-label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.finance-progress-label strong{font-size:.875rem;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
 .finance-track{height:6px;background:#FFFFFF30;border-radius:999px;overflow:hidden}.finance-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--brand-rose),var(--brand-pearl));transition:width 400ms var(--ease-standard)}
 .finance-stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.finance-stats>.finance-stat+ .finance-stat{padding-left:12px;border-left:1px solid #FFFFFF26}
 .finance-fund .finance-explanation,.finance-fund .finance-empty p,.finance-fund .finance-hidden p,.finance-fund .finance-milestone{margin:0;color:var(--brand-lavender);font-size:.8125rem;line-height:1.55;max-width:none}
@@ -23,7 +22,7 @@
 .finance-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px 20px;color:var(--brand-pearl);background:#FFFFFF0D;border:0;border-top:1px solid #FFFFFF1F;text-align:left;text-decoration:none;font-size:.875rem;font-weight:600;cursor:pointer}.finance-footer svg{flex:none}.finance-footer:disabled{opacity:.65;cursor:default}
 @media(hover:hover){.finance-icon:hover,.finance-info:hover,.finance-footer:hover{background:#FFFFFF22}}
 .finance-page{max-width:680px;display:flex;flex-direction:column;gap:20px;min-width:0}.finance-page-header a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--accent);text-decoration:none;font-size:.875rem}.finance-page-header h1{margin:4px 0 8px}.finance-page-header p{margin:0;max-width:48ch}
-.app-shell>.finance-stage{width:100%;max-width:760px;padding:24px max(20px,env(safe-area-inset-right,0px)) calc(124px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.app-shell>.finance-stage{width:100%;max-width:760px;padding:24px max(20px,env(safe-area-inset-right,0px)) calc(var(--dock-clearance,124px) + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
 .finance-form{border:1px solid var(--border);background:var(--surface);border-radius:20px;padding:20px;display:grid;gap:10px;min-width:0;max-width:560px}.finance-form h2{display:flex;gap:9px;align-items:center;margin:0;color:var(--text);font-size:1rem}.finance-form h2 svg{flex:none;color:var(--accent)}.finance-form p,.finance-page p.finance-page-note{margin:0;color:var(--text-muted);font-size:.8125rem;max-width:560px;line-height:1.6}.finance-page-note{display:flex;align-items:flex-start;gap:8px}.finance-page-note svg{flex:none;margin-top:2px}
 .finance-form label{font-size:.8125rem;font-weight:600;margin-top:5px}.finance-form input{width:100%;min-width:0;min-height:48px;padding:12px;border:1px solid var(--control-border);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;font-size:1rem}.finance-form input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .finance-form-actions{display:flex;flex-wrap:wrap;gap:8px}.finance-primary,.finance-secondary{min-height:44px;border:0;border-radius:12px;padding:12px 16px;font-size:.875rem;font-weight:600;cursor:pointer}.finance-primary{background:var(--gradient-brand);color:var(--brand-pearl)}.finance-secondary{background:var(--surface-soft);color:var(--accent)}.finance-form button:disabled,.finance-form input:disabled{opacity:.55;cursor:default}
@@ -98,43 +97,8 @@
 .finance-stable-amount{container-type:inline-size;min-width:0;display:flex;align-items:center;block-size:3.15rem}
 .finance-stable-amount>.finance-money-large{display:flex;flex-wrap:nowrap;align-items:baseline;min-height:0;max-width:100%;gap:.28em}
 .finance-stable-amount .finance-stable-number{font-size:min(clamp(1.75rem,8vw,2.375rem),calc(100cqi / var(--amount-chars) * 1.35));line-height:1.25;white-space:nowrap;letter-spacing:-.045em}
-.finance-stable-details{display:grid;gap:12px;min-width:0}
-.finance-stable-progress{block-size:2.4rem;display:flex;align-items:center;min-width:0}
-.finance-stable-progress>.finance-progress{width:100%;gap:5px}
-.finance-stable-progress .finance-progress-label{flex-wrap:nowrap;align-items:center}
-.finance-stable-progress .finance-progress-label strong{font-size:.8rem;text-align:right;min-width:0;overflow-wrap:anywhere}
-.finance-stable-neutral{font-size:.75rem;color:var(--brand-lavender);line-height:1.4}
-.finance-stable-stats{block-size:3.5rem;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
-.finance-stable-stats>.finance-stat+ .finance-stat{border-top:0;border-left:1px solid #FFFFFF26;padding:0 0 0 12px}
-.finance-stable-stats .finance-money{font-size:.875rem;line-height:1.25}
-.finance-stable-note{block-size:2.8em;display:flex;align-items:center}
-.savings-balance-card .savings-stable-note,.finance-fund-compact .savings-stable-note{block-size:2.8em;display:flex;align-items:center}
-.finance-fund:has(.finance-stable-amount) .finance-footer{min-height:3.5rem;line-height:1.3}
-@media(max-width:340px){.finance-stable-progress{block-size:3rem}.finance-stable-stats{block-size:4.5rem}.finance-stable-stats .finance-money{font-size:.78rem}.finance-stable-note{block-size:3.2em}.finance-stable-amount .finance-stable-number{letter-spacing:-.03em}}
-
-/* V0.10.1.7: compact financial cards, same privacy geometry.
-   Reserve two lines for localized status text, not empty decorative space. */
-.finance-fund:has(.finance-stable-details) .finance-fund-body{padding:16px 18px;gap:9px}
-.finance-fund:has(.finance-stable-details) .finance-fund-header{gap:10px}
-.finance-fund:has(.finance-stable-details) .finance-forever{margin-top:2px}
-.finance-fund:has(.finance-stable-details) .finance-balance{gap:0}
-.finance-fund:has(.finance-stable-details) .finance-balance-label{min-height:26px}
-.finance-fund:has(.finance-stable-details) .finance-info{margin:-9px 0}
 .finance-fund:has(.finance-stable-amount) .finance-stable-amount{block-size:2.75rem}
-.finance-stable-details{gap:6px}
-.finance-stable-progress{block-size:1.95rem}
-.finance-stable-stats{block-size:2.85rem}
-.finance-stable-stats .finance-stat{gap:2px}
-.finance-stable-stats .finance-money{line-height:1.2}
-.finance-fund .finance-stable-note,.finance-fund .savings-stable-note{block-size:2.7em;font-size:.75rem;line-height:1.35}
-.finance-fund:has(.finance-stable-amount) .finance-footer{min-height:48px;padding:10px 18px}
-.savings-balance-card .finance-fund-body{padding:10px 16px;gap:3px}
-@media(max-width:340px){
- .finance-fund:has(.finance-stable-details) .finance-fund-body{padding:14px 16px;gap:8px}
- .finance-stable-progress{block-size:2.5rem}
- .finance-stable-stats{block-size:3.6rem}
- .finance-fund .finance-stable-note,.finance-fund .savings-stable-note{block-size:4.05em}
-}
+@media(max-width:340px){.finance-stable-amount .finance-stable-number{letter-spacing:-.03em}}
 
 /* Simply Together: progressive disclosure keeps account machinery out of the daily flow. */
 .finance-setup-options{display:grid;gap:10px;border:1px solid var(--border);border-radius:14px;padding:12px 14px}
@@ -142,7 +106,6 @@
 .finance-setup-options summary::after{content:'⌄';margin-left:auto}.finance-setup-options[open] summary::after{transform:rotate(180deg)}
 .finance-setup-options:not([open]){padding-block:0}.finance-setup-options summary::-webkit-details-marker{display:none}
 .finance-setup-options[open]>label,.finance-setup-options[open]>input,.finance-setup-options[open]>p{margin-block-start:8px}.finance-setup-options input{width:100%;min-width:0;box-sizing:border-box}
-.finance-simple-progress{display:grid;gap:5px;padding:4px 2px;color:var(--text)}.finance-simple-progress .finance-track{background:var(--surface-soft)}.finance-simple-progress .finance-track>span{background:var(--accent)}.finance-simple-progress small{color:var(--text-muted);font-size:.75rem}.finance-simple-progress .finance-progress-label{color:var(--text)}
 .finance-simple-actions{margin-block:0 2px}.finance-management .finance-archive-items{padding-top:6px}
 
 /* V0.10.2.2 — Quietly Refined. Scope changes to Savings. */
@@ -150,7 +113,6 @@
 .finance-page-header{padding:0 0 2px}
 .finance-page-header h1{margin:3px 0 5px}
 .finance-page .savings-balance-card .finance-fund-body{padding:12px 16px;gap:2px}
-.finance-page .savings-balance-card .savings-stable-note{block-size:2.7em}
 .finance-page .finance-record-action{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:48px}
 .finance-page .finance-primary,.finance-page .finance-secondary,.finance-page .finance-goal-row,.finance-page .finance-archive-toggle,.finance-page .finance-account-row{transition:transform 180ms cubic-bezier(.2,.8,.2,1),opacity 180ms ease,background-color 220ms ease,border-color 220ms ease}
 .finance-page button:not(:disabled):active:is(.finance-primary,.finance-secondary,.finance-goal-row,.finance-archive-toggle,.finance-account-row){transform:scale(.985)}
@@ -160,11 +122,8 @@
 .finance-goal-emblem,.finance-activity-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;background:var(--surface-soft);color:var(--accent);border-radius:12px}
 .finance-goal-identity{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
 .finance-goal-identity strong{font-size:.875rem;font-weight:600}
-.finance-goal-identity small{font:500 .8125rem/1.5 var(--font-ui);color:var(--text-muted);text-transform:none;letter-spacing:normal}
 .finance-goal-edit{color:var(--accent);font-size:.75rem;font-weight:600}
 .finance-goal-row>svg{flex:none;color:var(--text-muted)}
-.finance-goal-panel .finance-simple-progress{padding:0 14px 12px}
-.finance-goal-panel .finance-progress-label>span{color:var(--text-muted)}
 .finance-target-form{padding:2px 0 0;border:0;border-radius:0;background:transparent;gap:12px;max-width:none}
 .finance-target-form .finance-form-actions{display:grid;grid-template-columns:1fr}
 .finance-target-form .finance-form-actions button{width:100%}
@@ -196,7 +155,6 @@
 /* Silken Loading — keep geometry close to ready content, with no artificial wait. */
 .finance-fund[data-skeleton]>.skeleton-layout{gap:0}
 .finance-fund[data-skeleton] .skeleton-layout .finance-fund-header>.skeleton-stack{flex:1}
-.finance-fund[data-skeleton] .finance-stable-progress.skeleton-stack{display:grid;align-content:center;gap:7px}
 .finance-fund[data-skeleton] .finance-stable-amount{align-items:center}
 .finance-fund[data-skeleton] .finance-footer{cursor:default}
 .finance-management-loading{display:grid;gap:16px;min-width:0;max-width:560px}
@@ -215,51 +173,8 @@
 .finance-form .finance-check input{flex:0 0 20px}
 .finance-stable-amount>.finance-money-large{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;max-width:100%}
 .finance-stable-amount .finance-stable-number{font-size:max(.875rem,min(clamp(1.75rem,8vw,2.15rem),calc(100cqi / var(--amount-chars) * 1.35)));white-space:normal;overflow-wrap:anywhere}
-.finance-stable-progress .finance-progress-label{gap:4px}
-.finance-stable-progress .finance-progress-label>span{min-width:0;overflow-wrap:anywhere}
-.finance-stable-stats .finance-money>span{overflow-wrap:anywhere}
-/* Home only: reclaim vertical gaps so ordinary cards remain within the approved compact height. */
-.finance-fund:has(.finance-stable-details) .finance-fund-body{gap:5px}
-.finance-stable-details{gap:4px}
-.finance-stable-progress{block-size:2.5rem}
-.finance-stable-stats{block-size:3.5rem}
-@container fund-card (max-width:22rem){
- .finance-stable-progress{block-size:3.25rem}
- .finance-stable-stats{block-size:4.5rem}
-}
 @container fund-card (max-width:17rem){
- .finance-stable-progress{block-size:4rem}
- .finance-stable-stats{block-size:9rem;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:4px}
- .finance-stable-stats>.finance-stat+ .finance-stat{border-left:0;border-top:1px solid #FFFFFF26;padding:4px 0 0}
- .finance-fund .finance-stable-note,.finance-fund .savings-stable-note,.finance-page .savings-balance-card .savings-stable-note{block-size:5.4em}
  .finance-fund:has(.finance-stable-amount) .finance-stable-amount{block-size:3.5rem}
- .finance-stable-progress .finance-progress-label{flex-wrap:wrap}
- .finance-stable-progress .finance-progress-label strong{text-align:left}
-}
-
-/* R2 — meaningful no-target state; width/text-size reserve, not value-based.
-   Home-only layout. Configured goal and Savings geometry stay intact. */
-.finance-goal-empty{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;block-size:3.6rem}
-.finance-goal-empty strong{font:600 .875rem/1.35 var(--font-ui);overflow-wrap:anywhere;color:var(--brand-pearl)}
-.finance-fund .finance-goal-empty p{font-size:.75rem;line-height:1.4;margin:0;color:var(--brand-lavender);overflow-wrap:anywhere;max-width:none}
-.finance-fund[data-skeleton] .finance-goal-empty{gap:6px}
-.finance-fund[data-skeleton] .finance-stable-empty .finance-goal-empty{block-size:calc(3.6rem + 8px)}
-.finance-fund[data-skeleton]:has(.finance-stable-empty) .finance-fund-header>.skeleton-stack{gap:2px}
-.finance-fund[data-skeleton]:has(.finance-stable-empty) .finance-footer{min-height:48px;padding:10px 18px}
-@container fund-card (max-width:22rem){
- .finance-goal-empty{block-size:4.6rem}
- .finance-fund[data-skeleton] .finance-stable-empty .finance-goal-empty{block-size:calc(4.6rem + 8px)}
-}
-@container fund-card (max-width:17rem){
- .finance-goal-empty{block-size:7.5rem}
- .finance-fund[data-skeleton] .finance-stable-empty .finance-goal-empty{block-size:calc(7.5rem + 8px)}
-}
-
-/* R2: identical action reserve for every goal state and privacy mode at
-   narrow text-relative widths. Long localized labels can wrap without jumping. */
-.finance-fund:has(.finance-stable-details) .finance-footer{overflow-wrap:anywhere;min-width:0}
-@container fund-card (max-width:17rem){
- .finance-fund:has(.finance-stable-details) .finance-footer{min-block-size:5rem}
 }
 
 /* Home only: retain the six real mask glyphs, but reduce their visual weight.
@@ -274,28 +189,17 @@
 .savings-balance-card .savings-balance-bottom{border-top:1px solid #FFFFFF26;padding-top:4px}
 .savings-balance-card .savings-balance-tools{gap:8px}
 .savings-balance-card .savings-balance-tools .finance-icon svg{width:18px;height:18px}
-@container fund-card (min-width:20rem){
- .savings-balance-card .savings-stable-note,.finance-page .savings-balance-card .savings-stable-note{block-size:1.8em}
-}
 @container fund-card (max-width:17rem){
  .savings-balance-card .savings-balance-bottom{flex-wrap:wrap}
  .savings-balance-card .savings-balance-bottom .finance-freshness{flex-basis:100%}
  .savings-balance-card .savings-balance-tools{margin-inline-start:auto}
 }
-.savings-goal-panel .finance-goal-row>svg{color:var(--accent)}
-.savings-goal-panel .finance-goal-identity small .finance-money{font-size:inherit;line-height:inherit;font-weight:600;color:var(--text);letter-spacing:normal}
-.savings-goal-panel .finance-simple-progress{border-top:1px solid var(--border);margin:0 12px;padding:10px 0 12px;gap:8px}
-.savings-goal-remainder{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;min-width:0;color:var(--text-muted);font-size:.75rem;overflow-wrap:anywhere}
-.savings-goal-remainder .finance-money{font-size:.875rem;color:var(--text)}
-.savings-goal-panel .savings-goal-achieved{margin:0;font-size:.75rem;color:var(--accent);overflow-wrap:anywhere}
 .savings-privacy-panel{display:grid;gap:12px;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);min-width:0}
 .savings-private-intro{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .savings-private-intro>div{min-width:0;overflow-wrap:anywhere}
 .savings-private-emblem{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:12px;background:var(--surface-soft);color:var(--accent)}
 .savings-private-intro h2{margin:0 0 4px;font-size:.875rem;line-height:1.4;color:var(--text)}
 .finance-page .savings-private-intro p{margin:0;font-size:.8125rem;line-height:1.5;color:var(--text-muted)}
-.savings-privacy-panel .finance-secondary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;overflow-wrap:anywhere}
-.savings-privacy-panel .finance-secondary svg{flex:none}
 
 /* S2 — Every Penny Matters. Activity-only grouping and responsive ledger rows.
    Text and sign carry meaning; icons and accent colours are supplementary. */
@@ -373,3 +277,68 @@
 .treasury-placeholder .treasury-identity>.skeleton-block{min-width:0}
 .savings-overview-skeleton .finance-goal-row{cursor:default}
 .savings-overview-skeleton .finance-goal-identity{flex:1;min-width:0}
+
+/* Duet. Keep the amount and the controls in the same place when masked. */
+.finance-fund.duet-fund{position:relative;box-shadow:0 5px 16px #4A0D3A12}
+.duet-fund::before{content:'';position:absolute;inset:0 0 auto auto;width:36%;height:60%;pointer-events:none;background:repeating-radial-gradient(ellipse at 130% -25%,transparent 0 9px,#FFFFFF12 9.5px 10px);mask-image:linear-gradient(210deg,#000,transparent 74%)}
+.duet-fund-inner{position:relative;display:grid;grid-template-columns:minmax(0,1fr);padding:10px 20px 16px;gap:5px}
+.duet-fund-heading{display:flex;align-items:center;min-height:44px}
+.duet-fund h2{font:600 .875rem/1.4 var(--font-ui);color:var(--on-brand);text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
+.duet-fund .finance-info{margin:0 0 0 2px;color:var(--on-brand)}
+.duet-fund .finance-icon{margin-left:auto;color:var(--on-brand)}
+.duet-fund .finance-money-large{letter-spacing:-.035em}
+.duet-fund .finance-stable-amount .finance-stable-number:not([data-masked]),.savings-balance-card .finance-stable-amount .finance-stable-number:not([data-masked]){font-size:max(.93rem,min(2.2rem,calc(100cqi / var(--amount-chars) * 1.42)))}
+.finance-fund .finance-stable-amount .finance-currency{font-size:1rem;font-weight:600;color:var(--on-brand)}
+.finance-fund .finance-stable-amount .finance-money-large{align-items:baseline;gap:.22em}
+.duet-fund .finance-freshness,.duet-savings-group .finance-freshness{color:var(--on-brand-muted);font-size:.75rem;min-height:20px;overflow-wrap:anywhere}
+.duet-goal{display:grid;align-content:center;gap:8px;min-height:calc(18px + 2.8em);line-height:1.4;font-size:.8125rem;overflow-wrap:anywhere}
+.duet-goal-note{display:flex;align-items:center;gap:8px}
+.duet-goal-note svg,.duet-fund-actions svg{flex:none}
+.duet-stats{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;font-weight:500;font-variant-numeric:tabular-nums}
+.duet-stats>span{max-width:100%;min-width:0}
+.duet-goal .finance-track{background:#FFFFFF32}
+.duet-goal .finance-track span{background:linear-gradient(90deg,#FCE2E4,#E6CBFA)}
+.duet-fund-actions{display:flex;align-items:center;gap:14px;margin-top:6px;min-width:0}
+.duet-cta,.duet-open{min-height:48px;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border:0;border-radius:var(--radius-pill);background:var(--on-brand);color:var(--brand-plum);text-decoration:none;font:600 .9375rem/1.35 var(--font-ui);text-align:center;overflow-wrap:anywhere;cursor:pointer;transition:background-color var(--duration-fast),opacity var(--duration-fast)}
+.duet-cta{flex:1}
+.duet-open{flex:0 0 48px;border:1px solid #FFFFFF64;color:var(--on-brand);background:#FFFFFF1A}
+.duet-cta:focus-visible,.duet-open:focus-visible{outline:2px solid var(--on-brand);outline-offset:3px}
+.duet-cta:disabled{opacity:.65;cursor:default}
+.duet-cta:not(:disabled):active,.duet-open:active{opacity:.82}
+@container fund-card (max-width:21rem){
+ .duet-fund-inner{padding-inline:16px}
+ .duet-fund-actions{gap:8px}
+ .duet-cta{font-size:.875rem}
+ .duet-goal{min-height:calc(18px + 4.2em)}
+}
+@container fund-card (max-width:19rem){
+ .duet-goal{min-height:calc(18px + 5.6em)}
+}
+@container fund-card (max-width:17rem){
+ .duet-fund-heading{flex-wrap:wrap}
+ .duet-fund-heading h2{flex-basis:100%}
+ .duet-fund-actions{display:grid;grid-template-columns:minmax(0,1fr) 48px}
+ .duet-cta:only-child{grid-column:1/-1}
+ .duet-cta{padding-inline:6px;flex-wrap:wrap;border-radius:var(--radius-lg)}
+ .duet-goal{min-height:calc(18px + 7em)}
+ .duet-cta{min-height:calc(16px + 2.7em)}
+}
+@container fund-card (max-width:12rem){
+ .duet-goal{min-height:calc(18px + 9.8em)}
+ .duet-cta{min-height:calc(16px + 4.05em)}
+}
+.finance-page .finance-page-header h1{margin:0;font:700 1.875rem/1.2 var(--font-ui);color:var(--text);letter-spacing:-.04em}
+.finance-page .finance-simple-actions .finance-record-action{border-radius:var(--radius-pill);background:var(--accent);color:var(--bg);min-height:50px;font-size:.9375rem}
+.finance-page .savings-balance-card .savings-balance-top h2{font-size:.875rem;letter-spacing:0;font-weight:600}
+.duet-savings-group{min-width:0;width:100%;max-width:560px}
+.duet-savings-group:has(.savings-goal-panel,.duet-savings-reveal){background:var(--gradient-brand);box-shadow:0 5px 16px #4A0D3A12;border-radius:24px}
+.duet-savings-group:has(.savings-goal-panel,.duet-savings-reveal) .savings-balance-card{background:transparent;box-shadow:none}
+.duet-savings-group .savings-balance-card .savings-balance-top h2,.duet-savings-group .finance-icon{color:var(--on-brand)}
+.duet-savings-group .savings-balance-card .savings-balance-bottom{border-top:0;padding:0}
+.duet-savings-group :is(.savings-goal-panel,.duet-savings-reveal){margin:0 16px;padding:0 0 8px;box-shadow:none;border:0;border-radius:0;border-top:1px solid #FFFFFF40;background:transparent;color:var(--on-brand)}
+.duet-savings-group .finance-goal-row{color:var(--on-brand);padding:8px 0;border-radius:8px;min-height:max(52px,calc(2.8em + 16px));font:600 .875rem/1.4 var(--font-ui);overflow-wrap:anywhere}
+.duet-savings-group .finance-goal-row:focus-visible{outline:2px solid var(--on-brand);outline-offset:1px}
+.duet-savings-group .finance-goal-row:active{background:#FFFFFF14}
+.duet-savings-group .finance-goal-row svg{color:inherit;flex:none}
+.duet-savings-group .finance-goal-identity strong{color:inherit;font:inherit}
+.duet-savings-reveal .finance-goal-row{justify-content:center}

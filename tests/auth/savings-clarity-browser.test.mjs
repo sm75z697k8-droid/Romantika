@@ -26,10 +26,10 @@ test('S1 Savings card, goal and private panel reflow and privacy',{skip:!chrome,
     const ready=status==='ready',view={status,summary,receivedAt:1000};
     const card=hidden=>render(SavingsBalanceCard,{view,locale,hidden,onToggle(){},onRefresh(){}});
     const goal=balance===null?'':render(SavingsGoal,{summary,locale,ready,onOpen(){}});
-    const panel=render(SavingsPrivacyPanel,{locale,onReveal(){}});
+    const panel=render(SavingsPrivacyPanel,{locale});
     assert.ok(!card(true).includes('role="progressbar"'));
     assert.ok(!panel.includes('1,670.00')&&!panel.includes('30,000.00'));
-    if(goal){assert.equal(goal.includes('role="progressbar"'),summary.progressTenths!==null);assert.equal(goal.includes('disabled=""'),!ready);}
+    if(goal){assert.equal(card(false).includes('role="progressbar"'),summary.progressTenths!==null);assert.ok(!goal.includes('role="progressbar"'));assert.equal(goal.includes('disabled=""'),!ready);}
     samples.push({locale,name,status,shown:card(false),hidden:card(true),goal,panel,skeleton:render(FundSkeleton,{locale,compact:true})});
    }
   }
@@ -55,7 +55,7 @@ test('S1 Savings card, goal and private panel reflow and privacy',{skip:!chrome,
      host.innerHTML=(hidden?s.hidden+s.panel:s.shown+s.goal);
      const card=host.firstElementChild, h=height(card);
      if(hidden&&h!==shownHeight)fail('privacy height',ctx,[shownHeight,h]);else if(!hidden)shownHeight=h;
-     for(const el of host.querySelectorAll('.finance-stable-amount,.savings-stable-note,.savings-balance-top h2,.finance-freshness,.finance-goal-identity,.savings-goal-remainder,.savings-private-intro>div')){
+     for(const el of host.querySelectorAll('.finance-stable-amount,.duet-goal,.duet-stats,.savings-balance-top h2,.finance-freshness,.finance-goal-identity,.savings-goal-remainder,.savings-private-intro>div')){
       if(!inside(bounds(el),r(el)))fail('text clipping '+el.className,ctx,[hidden,r(el).width,bounds(el).width,r(el).height,bounds(el).height]);
      }
      for(const el of host.querySelectorAll('button'))if(r(el).height<44||r(el).width<44)fail('touch target',ctx,[el.className,r(el).height,r(el).width]);

@@ -75,7 +75,18 @@ async function verifySizes(locale){
   check(window.innerWidth===width,'wrong iframe width '+window.innerWidth);
   for(const theme of ['light','dark']){
    document.documentElement.dataset.theme=theme;
-   measure(locale,width,theme);
+   for(const scale of [1,1.5,2]){
+    document.documentElement.style.fontSize=16*scale+'px';
+    measure(locale,width,theme);
+    if(width<1024){
+     const labels=[...document.querySelectorAll('.bottom-nav-label')];
+     for(const label of labels){
+      const range=document.createRange();range.selectNodeContents(label);
+      check(range.getClientRects().length===1,'dock label wrapped '+label.textContent+'/'+width+'/'+scale);
+     }
+    }
+   }
+   document.documentElement.style.fontSize='';
   }
  }
  frameElement.style.width='390px';await pause();
@@ -99,7 +110,7 @@ async function run(){
  check(document.documentElement.lang==='en'&&document.title==='Home · Romantika','initial locale/title');
  check(document.activeElement!==heading(),'initial navigation stole focus');
  await route('savings');check(heading().tabIndex===-1,'savings heading not focusable');
- await route('wedding');check(heading().textContent==='The day we dream of.','English placeholder');
+ await route('wedding');check(heading().textContent==='The day we dream of.'&&document.querySelector('.section-preview a[href="#more"]')?.textContent==='View dates in More','English placeholder');
  window.history.back();await wait(()=>link('savings')?.getAttribute('aria-current')==='page'&&document.activeElement===heading(),'browser Back');
  window.history.forward();await wait(()=>link('wedding')?.getAttribute('aria-current')==='page'&&document.activeElement===heading(),'browser Forward');
  const current=link('wedding');current.focus();current.click();await pause();check(document.activeElement===current,'same route stole focus');
@@ -111,7 +122,7 @@ async function run(){
  await verifySizes('en');
  await language('ms');
  await route('journey');
- check(heading().textContent==='Kisah kita, bersama.'&&document.querySelector('.preview-note').textContent.includes('Ciri ini belum dibina'),'Malay placeholder');
+ check(heading().textContent==='Kisah kita, bersama.'&&document.querySelector('.preview-note').textContent.includes('Dalam pembangunan')&&document.querySelector('.section-preview a[href="#more"]')?.textContent==='Lihat tarikh di Lagi','Malay placeholder');
  const appearance=document.querySelector('.theme-wrap .theme-button');check(appearance.getAttribute('aria-label')==='Paparan','Malay appearance name');appearance.click();await pause();
  check(document.querySelector('.theme-panel').getAttribute('aria-label')==='Pilihan paparan'&&document.querySelector('.theme-description').textContent==='Pilih tema pilihan anda.','Malay appearance panel');
  const options=[...document.querySelectorAll('.theme-option')].map(x=>x.textContent.trim());check(options.join(',')==='Sistem,Pearl,Midnight','theme names');

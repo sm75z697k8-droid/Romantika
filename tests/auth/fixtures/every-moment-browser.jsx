@@ -49,21 +49,21 @@ const samples=[
  {id:'unset',name:'Synthetic Owner',anniversary:null,weddingDate:null,partnerName:null,days:null}
 ];
 async function run(){
- await wait(()=>q('.home-contributions .contribution-actions button:not(:disabled)'),'ready');
+ await wait(()=>q('.duet-record:not(:disabled)'),'ready');
  let cases=0;
  for(const locale of ['en','ms'])for(const sample of samples){
   profile={...profile,displayName:sample.name,locale};
   workspace={...workspace,anniversary:sample.anniversary,weddingDate:sample.weddingDate,partnerName:sample.partnerName};
   const before=reads;document.dispatchEvent(new Event('visibilitychange'));
-  await wait(()=>reads>before&&document.documentElement.lang===locale&&q('.home-name')?.textContent===sample.name+'.','profile refresh');
-  await wait(()=>q('.home-contributions .contribution-actions button:not(:disabled)'),'finance refresh');await pause();
+  await wait(()=>reads>before&&document.documentElement.lang===locale&&q('.home-name')?.textContent===sample.name,'profile refresh');
+  await wait(()=>q('.duet-record:not(:disabled)'),'finance refresh');await pause();
   for(const width of [320,375,390,430,768,1024,1440]){
    frameElement.style.width=width+'px';await pause();
    for(const scale of [1,2])for(const theme of ['light','dark']){
     document.documentElement.style.fontSize=16*scale+'px';document.documentElement.dataset.theme=theme;
     const context=[locale,sample.id,width,scale,theme].join('/');
     const g=q('.home-greeting'),m=q('.home-milestones'),d=q('.home-milestone-duration'),n=d?.querySelector('strong');
-    for(const el of all('.home-greeting h1,.home-greeting p,.home-date,.home-name,.home-milestones h2,.home-milestone-copy h3,.home-milestone-copy time,.home-milestone-copy p,.home-milestone-footer')){
+    for(const el of all('.home-greeting h1,.home-greeting p,.home-date,.home-name,.home-milestones h2,.home-milestone-copy h3,.home-milestone-copy time,.duet-since,.home-milestone-copy p,.home-milestone-footer')){
      const parent=el.closest('.home-greeting,.home-milestones');if(!inside(bounds(el),r(parent)))fail('text clipping '+el.className,context,[r(el).width,bounds(el).width]);
     }
     if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1)fail('horizontal overflow',context,document.documentElement.scrollWidth);

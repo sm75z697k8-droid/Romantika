@@ -1,8 +1,7 @@
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ContributionSection} from '../../../src/features/finance/ContributionSection';
+import {HomeFinance} from '../../../src/features/finance/ContributionSection';
 import {ContributionSession} from '../../../src/features/finance/ContributionSession';
-import {WeddingFundCard} from '../../../src/features/finance/WeddingFundCard';
 const key=n=>n.toString(16).padStart(64,'0'),accountId=key(1),original=key(2),reverseId=key(3),now=2000000000;
 let records=[],balance=167000,credit=0,firstRequest=null,posts=0,renderHidden;
 const summary=()=>({currency:'MYR',balanceSen:balance,targetSen:null,revision:0,state:'no_target',progressTenths:null,fillTenths:null,remainingSen:null,surplusSen:null,verifiedAt:now,contributions:{youSen:credit,partnerSen:0,combinedSen:credit,unallocatedSen:0,partnerState:'connected'}});
@@ -24,7 +23,7 @@ function App(){
  const [hidden,setHidden]=useState(false),[s,setS]=useState(summary);renderHidden=setHidden;
  const refresh=async()=>setS(summary());
  const view={status:'ready',summary:s,receivedAt:1000};
- return <ContributionSession><WeddingFundCard view={view} locale="en" hidden={hidden} onToggle={()=>setHidden(v=>!v)} onRefresh={()=>void refresh()} home/><ContributionSection view={view} locale="en" hidden={hidden} refresh={refresh} name="Synthetic Owner" partnerName="Synthetic Partner" role="owner"/><div id="after"/></ContributionSession>;
+ return <ContributionSession><HomeFinance onToggle={()=>setHidden(v=>!v)} view={view} locale="en" hidden={hidden} refresh={refresh} name="Synthetic Owner" partnerName="Synthetic Partner" role="owner"/><div id="after"/></ContributionSession>;
 }
 const host=document.getElementById('host'),result=document.getElementById('result');
 createRoot(host).render(<App/>);
@@ -37,18 +36,18 @@ async function click(text,root){const b=await wait(()=>button(text,root), 'missi
 async function fill(value){const input=await wait(()=>document.querySelector('dialog[open] #contribution-amount'),'amount missing');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));await pause();}
 async function run(){
  await wait(()=>document.querySelector('.home-contributions'),'section missing');
- const section=document.querySelector('.home-contributions');
+ const section=document.querySelector('.home-contributions'),fund=document.querySelector('.duet-fund');
  for(const width of [280,335,380,560]){
   host.style.width=width+'px';renderHidden(false);await pause();
-  const shown=[section.offsetHeight,document.getElementById('after').offsetTop];
+  const shown=[fund.offsetHeight,section.offsetTop];
   renderHidden(true);await pause();
   check(!section.textContent.includes('0.00'),'amount visible while hidden');
-  check(!section.querySelector('dialog'),'private editor retained');
-  const hidden=[section.offsetHeight,document.getElementById('after').offsetTop];
+  check(!host.querySelector('dialog'),'private editor retained');
+  const hidden=[fund.offsetHeight,section.offsetTop];
   check(JSON.stringify(shown)===JSON.stringify(hidden),'privacy geometry mismatch at '+width+': '+JSON.stringify([shown,hidden]));
  }
  host.style.width='380px';renderHidden(false);await pause();
- await click('Record contribution',section);await fill('835');
+ await click('Record contribution',fund);await fill('835');
  check(!dialog().querySelector('#contribution-account'),'single account selector should be hidden');
  await click('Cancel');await click('Continue editing');
  await click('Review contribution');await click('Confirm record');
