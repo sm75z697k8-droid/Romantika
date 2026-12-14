@@ -75,6 +75,26 @@ test('Web Push payload decrypts independently; VAPID signature and audience veri
  assert.deepEqual(JSON.parse(plain.subarray(0,-1)),{v:1,tag,badge:false});
  await assert.rejects(transport.send({...sub,endpoint:'https://example.test/steal'},tag,now));
 });
+test('repeated pushes use fresh encryption and reject noncanonical keys before sending',async()=>{
+ const {sub}=await subscription(),tag='b'.repeat(32);
+ const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const privateJwk=await crypto.subtle.exportKey('jwk',pair.privateKey);
+ const bodies=[];
+ const transport=await createPushTransport({privateJwk,contact:'https://example.test/',fetcher:async(_,opts)=>{
+  bodies.push(Buffer.from(opts.body));
+  return new Response(null,{status:201});
+ }});
+ await transport.send(sub,tag,now);
+ await transport.send(sub,tag,now);
+ assert.notDeepEqual(bodies[0].subarray(0,16),bodies[1].subarray(0,16));
+ assert.notDeepEqual(bodies[0].subarray(21,86),bodies[1].subarray(21,86));
+ const malformed={...sub,keys:{...sub.keys,auth:sub.keys.auth+'='}};
+ await assert.rejects(transport.send(malformed,tag,now));
+ await assert.rejects(encryptPush(malformed,{v:1,tag,badge:false}));
+ await assert.rejects(createPushTransport({privateJwk:{...privateJwk,x:b64(new Uint8Array(31)),y:b64(new Uint8Array(33))},contact:'https://example.test/'}));
+ assert.equal(bodies.length,2);
+});
+
 test('a provider redirect cannot forward a signed push, count as delivery, or trigger a retry',async()=>{
  const f=await fixture();
  try{

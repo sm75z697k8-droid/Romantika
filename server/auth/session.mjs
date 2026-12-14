@@ -2,10 +2,10 @@
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 export const COOKIE_NAME = '__Host-romantika_session';
-const hex = bytes => Array.from(bytes, x => x.toString(16).padStart(2,'0')).join('');
+const hex = bytes => bytes.toHex ? bytes.toHex() : Array.from(bytes, x => x.toString(16).padStart(2,'0')).join('');
 const unhex = value => {
   if (typeof value !== 'string' || !/^(?:[0-9a-f]{2})+$/.test(value)) throw Error('Invalid encoding');
-  return Uint8Array.from(value.match(/../g), x=>parseInt(x,16));
+  return Uint8Array.fromHex ? Uint8Array.fromHex(value) : Uint8Array.from(value.match(/../g), x=>parseInt(x,16));
 };
 export const randomId = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 export async function digest(value) { return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)))); }
