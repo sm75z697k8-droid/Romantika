@@ -19,6 +19,14 @@ This policy supersedes the fixed 30-day enrollment and re-login behavior describ
 - The browser only inspects the existing subscription at login. A successful recovery refreshes the independent HttpOnly installation cookie with a 400-day maximum age. It never extends web access, prompts for permission, silently subscribes or polls. If this proof is missing, the browser has lost its state or permission, or the provider invalidates the subscription, the member may need to enable the device again. When both the cookie and proof are lost the server cannot associate that browser with an old registration. Revoke the old entry from the device list.
 - Category switches determine what can be sent. Turning both off mutes future events. Explicit sign-out, switching accounts, device revocation, password recovery and provider invalidation stop future eligible sends. Previously accepted notifications cannot be recalled. Signing in cannot silently re-enroll a revoked endpoint. App access limits and generic lock screen copy are unchanged.
 
+## Scheduled delivery cost
+
+The scheduler now runs inbox reconciliation, device expiry, queue maintenance and the due-job lookup in one ordered D1 batch. It requests at most ten pairs of device and event IDs. An idle tick stops there without importing keys. When work is due, a sender setup failure leaves the jobs pending without consuming attempts. Check credential validity separately before activation.
+
+For each candidate, one batch claims the job and checks current eligibility against that exact lease. A separate write records the outcome. A revocation while a prior request is in flight still excludes the next device. The provider request stays outside the database transaction. The existing lease duration, retry rules, event watermarks, payload encryption and account checks are unchanged.
+
+The expected database round trips for zero, one and two successful deliveries are 1, 3 and 5 respectively, previously 3, 6 and 9. Batching reduces round trips. The number of SQL statements and the amount of billed CPU must be assessed separately. Run `node --test tests/auth/push.test.mjs tests/auth/finance-d1.test.mjs tests/auth/push-runtime.test.mjs` to exercise the queue, concurrency, key setup failures, mid-run revocation and encrypted requests.
+
 ## Opening an alert
 
 A warm tap focuses an existing same-origin app window and sends a fixed inbox intent. The client checks the origin and worker script. It refreshes the open inbox or waits for a fresh authenticated response before opening it. The current tab stays in place. A notification preference draft or another open dialog takes priority. When the authenticated shell is absent, such as in profile editing, the existing window can receive focus without opening the inbox. The bell remains available on return.

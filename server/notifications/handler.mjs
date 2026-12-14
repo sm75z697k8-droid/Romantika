@@ -22,6 +22,11 @@ const eligible="e.sender_id<>p.recipient_id AND e.created_at>=p.joined_at AND ((
 const captureBase="INSERT INTO notification_inbox(workspace_id,recipient_id,joined_at,event_id) SELECT p.workspace_id,p.recipient_id,p.joined_at,e.event_id FROM notification_preferences p"+recipientJoin+" JOIN notification_eligible_events e ON e.workspace_id=p.workspace_id"+senderJoin;
 const currentInbox=" FROM ("+scope+") s JOIN notification_preferences p ON p.workspace_id=s.workspace_id AND p.recipient_id=s.user_id AND p.joined_at=s.joined_at JOIN notification_inbox n ON n.workspace_id=p.workspace_id AND n.recipient_id=p.recipient_id AND n.joined_at=p.joined_at JOIN notification_eligible_events e ON e.workspace_id=n.workspace_id AND e.event_id=n.event_id"+senderJoin+" WHERE e.sender_id<>s.user_id AND e.created_at>=s.joined_at";
 
+// The scheduler executes this before queue maintenance in the same D1 batch.
+export function reconcileRecentStatement(db,now){
+ return db.prepare(captureBase+" WHERE "+eligible+" AND e.created_at>? AND e.created_at<=? ON CONFLICT(workspace_id,recipient_id,joined_at,event_id) DO NOTHING").bind(now-86400,now);
+}
+
 export function createNotificationStore(db){
  return {
   // Internal, after the ledger transaction commits. A replay is harmless.
@@ -31,7 +36,7 @@ export function createNotificationStore(db){
    await db.batch([db.prepare(captureBase+" WHERE "+eligible+" AND e.event_id=? ON CONFLICT(workspace_id,recipient_id,joined_at,event_id) DO NOTHING").bind(eventId)]);
   },
   async reconcileRecent(now){
-   await db.batch([db.prepare(captureBase+" WHERE "+eligible+" AND e.created_at>? AND e.created_at<=? ON CONFLICT(workspace_id,recipient_id,joined_at,event_id) DO NOTHING").bind(now-86400,now)]);
+   await db.batch([reconcileRecentStatement(db,now)]);
   },
   async read(subject,hash,now){
    const args=[subject,hash,now,now];

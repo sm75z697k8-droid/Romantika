@@ -91,7 +91,7 @@ test('isolated local D1 runtime: migration, atomic setup, concurrent partners an
   assert.equal((await devices.register('owner','owner-hash',sub,now,key(6002))).status,'conflict');
   await contributions.change('owner','owner-hash',{...entry,requestKey:key(905),amountSen:500},now);
   let sends=0;
-  const deliver=createDeliveryRunner({db,vault,transport:{send:async()=>{sends++;return {status:201,retryAfter:null};}},reconcile:t=>inbox.reconcileRecent(t),clock:()=>now});
+  const deliver=createDeliveryRunner({db,vault,transport:{send:async()=>{sends++;return {status:201,retryAfter:null};}},clock:()=>now});
   await Promise.all([deliver(),deliver()]);assert.equal(sends,1);
   await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
   await deliver();assert.equal(sends,1);assert.equal((await db.prepare('SELECT sealed_subscription FROM push_devices').first()).sealed_subscription,null);

@@ -94,7 +94,7 @@ test('a provider redirect cannot forward a signed push, count as delivery, or tr
    }
   });
   let t=now;
-  const run=createDeliveryRunner({db,vault,transport,reconcile:time=>n.reconcileRecent(time),clock:()=>t});
+  const run=createDeliveryRunner({db,vault,transport,clock:()=>t});
   assert.deepEqual(await run(),{accepted:0,retried:0,discarded:1});
   t+=120;
   assert.deepEqual(await run(),{accepted:0,retried:0,discarded:0});
@@ -102,6 +102,66 @@ test('a provider redirect cannot forward a signed push, count as delivery, or tr
   assert.equal((await devices.read('partner',h.partner,t)).length,1);
  }finally{f.db.close();}
 });
+test('idle runs take one database trip, sender setup failures preserve queued work and valid sends take three trips',async()=>{
+ const f=await fixture();
+ try{
+  const base=adapter(f.db),vault=await createVault('dc'.repeat(32)),fund=await setup(f);
+  const notifications=createNotificationStore(base),devices=createDeviceStore(base,vault);
+  const h=f.hashes,{sub}=await subscription();
+  await notifications.updatePreferences('partner',h.partner,prefs(),now);
+  await devices.register('partner',h.partner,sub,now,key(9901),true);
+  // Only the scheduled path is measured. All fixture writes use the base adapter.
+  let batches=0,starts=0,sends=0;
+  const db={prepare:base.prepare,batch(statements){batches++;return base.batch(statements);}};
+  const run=createDeliveryRunner({db,clock:()=>now,openSender:async()=>{
+   if(++starts===1)throw Error('test setup failure');
+   return {vault,transport:{async send(){sends++;return {status:201};}}};
+  }});
+  assert.deepEqual(await run(),{accepted:0,retried:0,discarded:0});
+  assert.deepEqual([batches,starts,sends],[1,0,0]);
+  await createContributionStore(base).change('owner',h.owner,entry(fund,9902,101),now);
+  await assert.rejects(run(),/test setup failure/);
+  assert.deepEqual([batches,starts,sends],[2,1,0]);
+  const pending=f.db.prepare('SELECT state,attempts,lease FROM push_deliveries').get();
+  assert.deepEqual({...pending},{state:'pending',attempts:0,lease:null});
+  batches=0;
+  assert.deepEqual(await run(),{accepted:1,retried:0,discarded:0});
+  assert.deepEqual([batches,starts,sends],[3,2,1]);
+  assert.equal((await run()).accepted,0);
+  assert.deepEqual([batches,starts,sends],[4,2,1]);
+ }finally{f.db.close();}
+});
+
+test('revoking a second device during the first send prevents its queued delivery',async()=>{
+ const f=await fixture();
+ try{
+  const db=adapter(f.db),vault=await createVault('de'.repeat(32)),fund=await setup(f);
+  const devices=createDeviceStore(db,vault),h=f.hashes,targets=[];
+  await createNotificationStore(db).updatePreferences('partner',h.partner,prefs(),now);
+  for(const i of [1,2]){
+   const {sub}=await subscription('device-'+i);
+   const d=await devices.register('partner',h.partner,sub,now,key(9100+i),true);
+   targets.push({id:d.device.id,endpoint:sub.endpoint});
+  }
+  await createContributionStore(db).change('owner',h.owner,entry(fund,9103,125),now);
+  let starts=0,sends=0;
+  const run=createDeliveryRunner({db,clock:()=>now,openSender:async()=>{
+   starts++;
+   return {vault,transport:{async send(sub){
+    sends++;
+    const other=targets.find(d=>d.endpoint!==sub.endpoint);
+    await devices.revoke('partner',h.partner,other.id,now);
+    return {status:201};
+   }}};
+  }});
+  assert.deepEqual(await run(),{accepted:1,retried:0,discarded:1});
+  assert.deepEqual([starts,sends],[1,1]);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM push_devices WHERE revoked_at IS NOT NULL AND sealed_subscription IS NULL').get().n,1);
+  assert.equal((await run()).accepted,0);
+  assert.deepEqual([starts,sends],[1,1]);
+ }finally{f.db.close();}
+});
+
 test('device ownership, private encrypted subscriptions, opt-in, bounded retry and revocation',async()=>{
  const f=await fixture();try{
  const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),devices=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
@@ -117,7 +177,7 @@ test('device ownership, private encrypted subscriptions, opt-in, bounded retry a
  const stored=f.db.prepare('SELECT * FROM push_devices').get();assert.ok(!stored.sealed_subscription.includes(sub.endpoint));assert.ok(!JSON.stringify(await devices.read('partner',h.partner,now)).includes(sub.endpoint));
  const first=await c.change('owner',h.owner,entry(a,4001,1000),now);
  let t=now,calls=[],statuses=[429,201];
- const run=createDeliveryRunner({db,vault,transport:{async send(s,tag,at,ttl){calls.push({s,tag,at,ttl});return {status:statuses.shift()??201,retryAfter:'120'};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ const run=createDeliveryRunner({db,vault,transport:{async send(s,tag,at,ttl){calls.push({s,tag,at,ttl});return {status:statuses.shift()??201,retryAfter:'120'};}},clock:()=>t});
  assert.deepEqual(await run(),{accepted:0,retried:1,discarded:0});assert.equal(calls.length,1);
  assert.equal(f.db.prepare('SELECT state FROM push_deliveries').get().state,'pending');
  t+=119;await run();assert.equal(calls.length,1);t++;await Promise.all([run(),run()]);assert.equal(calls.length,2);
@@ -153,7 +213,7 @@ test('session revocation, category opt-out and expiry stop queued delivery; disa
  for(const sensitive of [sub.endpoint,sub.keys.auth,key(6001),await digest(key(6001))])assert.ok(!JSON.stringify(listed).includes(sensitive));
  await c.change('owner',h.owner,entry(a,4100,500),now);
  let calls=0,t=now;
- const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},clock:()=>t});
  await run();assert.equal(calls,1);
  await n.updatePreferences('partner',h.partner,prefs(1,{contributions:false}),now);
  t+=60;await run();assert.equal(calls,1);assert.equal(f.db.prepare('SELECT state FROM push_deliveries').get().state,'discarded');
@@ -202,7 +262,7 @@ test('delivery expires old events, stops after five attempts and clears expired 
  const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now,key(6001));assert.equal(device.status,'saved');
  const event=await c.change('owner',h.owner,entry(a,4200,500),now);
  let t=now,calls=0;
- const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},clock:()=>t});
  for(let i=0;i<5;i++){await run();t+=60*2**i;}
  assert.equal(calls,5);let row=f.db.prepare('SELECT state,attempts FROM push_deliveries WHERE event_id=?').get(event.receipt.eventId);assert.equal(row.state,'discarded');assert.equal(row.attempts,5);
  await run();assert.equal(calls,5);
@@ -223,7 +283,7 @@ test('explicit push lease survives idle session expiry but browser-cookie and su
  assert.equal((await d.register('partner',h.partner,sub,now,key(6002))).status,'conflict');
  await c.change('owner',h.owner,entry(a,4300,500),now);
  let t=now+1801,calls=0;
- const run=createDeliveryRunner({db,vault,transport:{send:async()=>{calls++;return {status:201};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
+ const run=createDeliveryRunner({db,vault,transport:{send:async()=>{calls++;return {status:201};}},clock:()=>t});
  assert.equal(await d.read('partner',h.partner,t),null);
  await run();assert.equal(calls,1);
  const request=new Request(origin+'/api/auth/logout',{method:'POST',headers:{origin,cookie:PUSH_COOKIE+'='+browser}});
@@ -246,7 +306,7 @@ test('v5 encrypted recovery preserves historical inbox and preferences but never
  await n.updatePreferences('partner',h.partner,prefs(),now);
  const {sub}=await subscription();await d.register('partner',h.partner,sub,now,key(6001));
  const event=await c.change('owner',h.owner,entry(a,4400,500),now);
- const run=createDeliveryRunner({db,vault,transport:{send:async()=>({status:201})},reconcile:t=>n.reconcileRecent(t),clock:()=>now});await run();
+ const run=createDeliveryRunner({db,vault,transport:{send:async()=>({status:201})},clock:()=>now});await run();
  await n.markRead('partner',h.partner,{action:'read',eventId:event.receipt.eventId},now+1);
  await n.updatePreferences('partner',h.partner,prefs(1,{contributions:false}),now+1);
  const original=snapshot(f.db);assert.equal(original.format,'romantika-durable-v5');assert.equal(original.data.notification_inbox.length,1);assert.equal(original.data.notification_inbox[0].read_at,now+1);assert.ok(!JSON.stringify(original).includes(sub.endpoint));assert.equal(original.data.push_devices,undefined);
@@ -305,7 +365,7 @@ test('ongoing alerts survive a year of web inactivity without authorizing web ac
   const event=await createContributionStore(db).change('owner',owner,entry(fund,8005,100),later);
   assert.equal(event.status,'created');
   let sent=0;
-  const run=createDeliveryRunner({db,vault,clock:()=>later,reconcile:t=>inbox.reconcileRecent(t),transport:{send:async()=>{sent++;return {status:201};}}});
+  const run=createDeliveryRunner({db,vault,clock:()=>later,transport:{send:async()=>{sent++;return {status:201};}}});
   await run();await run();assert.equal(sent,1);
   assert.equal(f.db.prepare('SELECT balance_sen AS b FROM finance_account_balances').get().b,167100);
   const finite=await subscription('finite');
@@ -340,7 +400,7 @@ test('same-account credential login retains only the matching installation and p
   const second=await login('partner',null);assert.equal((await second.json()).pushRetained,true);
   let sends=0;
   const inbox=createNotificationStore(db);
-  const run=createDeliveryRunner({db,vault,clock:()=>t,reconcile:time=>inbox.reconcileRecent(time),transport:{send:async()=>{sends++;return {status:201};}}});
+  const run=createDeliveryRunner({db,vault,clock:()=>t,transport:{send:async()=>{sends++;return {status:201};}}});
   await run();await run();assert.equal(sends,1);
   const switched=await login('owner',null);assert.deepEqual(await switched.json(),{ok:true});
   assert.equal(read().sealed_subscription,null);assert.ok(read().revoked_at);
