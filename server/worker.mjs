@@ -49,7 +49,9 @@ async function services(env){
 export function createWorker({resolveServices=services}={}){
   return {async scheduled(_event,env){
     if(env.NOTIFICATIONS_ENABLED!=='true'||env.PUSH_ENABLED!=='true'||env.PUSH_SCHEMA_READY!=='true'||env.AUTH_ENABLED!=='true'||!env.AUTH_DB)return;
-    await createDeliveryRunner({db:env.AUTH_DB,openSender:async()=>({
+    // Workers Free. Reconcile the whole inbox but claim only the oldest
+    // due push on each minute tick. Other jobs retain their original due time.
+    await createDeliveryRunner({db:env.AUTH_DB,maxJobs:1,openSender:async()=>({
       vault:await createVault(env.PUSH_VAULT_KEY),
       transport:await createPushTransport({privateJwk:env.PUSH_VAPID_PRIVATE_JWK,contact:env.PUSH_CONTACT})
     })})();

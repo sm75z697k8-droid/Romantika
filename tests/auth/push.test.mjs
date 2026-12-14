@@ -132,6 +132,62 @@ test('idle runs take one database trip, sender setup failures preserve queued wo
  }finally{f.db.close();}
 });
 
+test('one-job runs expose all inbox entries, preserve ledger order and let due work pass a backed-off job',async()=>{
+ const f=await fixture();
+ try{
+  const db=adapter(f.db),vault=await createVault('ba'.repeat(32)),fund=await setup(f);
+  const n=createNotificationStore(db),devices=createDeviceStore(db,vault),h=f.hashes;
+  await n.updatePreferences('partner',h.partner,prefs(),now);
+  const {sub}=await subscription('only');
+  const d=await devices.register('partner',h.partner,sub,now,key(9200),true);
+  const ledger=createContributionStore(db),expected=[];
+  for(let i=0;i<3;i++){
+   const c=await ledger.change('owner',h.owner,entry(fund,9201+i,101),now);
+   expected.push((await digest(c.receipt.eventId+':'+d.device.id)).slice(0,32));
+  }
+  let t=now;
+  const tags=[],transport={async send(_,tag){tags.push(tag);return tags.length===1?{status:429,retryAfter:'180'}:{status:201};}};
+  const options={db,vault,transport,clock:()=>t};
+  for(const maxJobs of [0,11,1.5,null])assert.throws(()=>createDeliveryRunner({...options,maxJobs}),/invalid delivery limit/);
+  const tick=createDeliveryRunner({...options,maxJobs:1});
+  assert.deepEqual(await tick(),{accepted:0,retried:1,discarded:0});
+  assert.equal((await n.read('partner',h.partner,t)).unread,3);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM push_deliveries WHERE state='pending' AND attempts=0 AND lease IS NULL").get().n,2);
+  for(let i=1;i<=3;i++){
+   t+=60;
+   assert.deepEqual(await tick(),{accepted:1,retried:0,discarded:0});
+  }
+  assert.deepEqual(tags,[...expected,expected[0]]);
+  t+=60;
+  assert.equal((await tick()).accepted,0);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM push_deliveries WHERE state='accepted'").get().n,3);
+ }finally{f.db.close();}
+});
+
+test('a queued device revoked between one-job runs never receives the delayed push',async()=>{
+ const f=await fixture();
+ try{
+  const db=adapter(f.db),vault=await createVault('af'.repeat(32)),fund=await setup(f);
+  const n=createNotificationStore(db),devices=createDeviceStore(db,vault),h=f.hashes;
+  await n.updatePreferences('partner',h.partner,prefs(),now);
+  for(const i of [1,2]){
+   const {sub}=await subscription('queued-'+i);
+   await devices.register('partner',h.partner,sub,now,key(9300+i),true);
+  }
+  await createContributionStore(db).change('owner',h.owner,entry(fund,9310,99),now);
+  let t=now,sends=0;
+  const tick=createDeliveryRunner({db,vault,transport:{async send(){sends++;return {status:201};}},maxJobs:1,clock:()=>t});
+  assert.equal((await tick()).accepted,1);
+  const queued=f.db.prepare("SELECT device_id FROM push_deliveries WHERE state='pending' AND attempts=0").get();
+  assert.equal((await devices.revoke('partner',h.partner,queued.device_id,t+1)).status,'saved');
+  t+=60;
+  assert.equal((await tick()).accepted,0);
+  assert.equal(sends,1);
+  assert.equal(f.db.prepare("SELECT state FROM push_deliveries WHERE device_id=?").get(queued.device_id).state,'discarded');
+  assert.equal((await n.read('partner',h.partner,t)).unread,1);
+ }finally{f.db.close();}
+});
+
 test('revoking a second device during the first send prevents its queued delivery',async()=>{
  const f=await fixture();
  try{

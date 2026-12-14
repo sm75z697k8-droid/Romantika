@@ -21,11 +21,13 @@ This policy supersedes the fixed 30-day enrollment and re-login behavior describ
 
 ## Scheduled delivery cost
 
-The scheduler now runs inbox reconciliation, device expiry, queue maintenance and the due-job lookup in one ordered D1 batch. It requests at most ten pairs of device and event IDs. An idle tick stops there without importing keys. When work is due, a sender setup failure leaves the jobs pending without consuming attempts. Check credential validity separately before activation.
+The scheduler runs inbox reconciliation, device expiry, queue maintenance and the due-job lookup in one ordered D1 batch. The scheduled Worker selects at most one due device and event pair across the app per invocation. The inbox still reconciles all eligible events. An idle tick stops without importing keys. When work is due, a sender setup failure leaves the jobs pending without consuming attempts. Check credential validity separately before activation.
+
+Jobs are ordered by due time, ledger sequence and device ID. Waiting jobs keep their due times and remain unclaimed. With a once-a-minute schedule, a second device usually waits another minute. A backlog or retry can take longer. A retry uses a turn when due. Read, revoked and otherwise ineligible jobs are excluded, and the existing 24-hour event cutoff still applies. The cap limits attempts per invocation and does not guarantee an exact delivery time or exactly-once delivery.
 
 For each candidate, one batch claims the job and checks current eligibility against that exact lease. A separate write records the outcome. A revocation while a prior request is in flight still excludes the next device. The provider request stays outside the database transaction. The existing lease duration, retry rules, event watermarks, payload encryption and account checks are unchanged.
 
-The expected database round trips for zero, one and two successful deliveries are 1, 3 and 5 respectively, previously 3, 6 and 9. Batching reduces round trips. The number of SQL statements and the amount of billed CPU must be assessed separately. Run `node --test tests/auth/push.test.mjs tests/auth/finance-d1.test.mjs tests/auth/push-runtime.test.mjs` to exercise the queue, concurrency, key setup failures, mid-run revocation and encrypted requests.
+An idle invocation takes one database round trip and one successful delivery takes three. Two successful deliveries normally take two invocations with three trips each. See the [Workers Free benchmark](duet-free-queue.md) for CPU measurements and limitations. Run `node --test tests/auth/push.test.mjs tests/auth/finance-d1.test.mjs tests/auth/push-runtime.test.mjs` to exercise the queue, concurrency, key setup failures, revocation and encrypted requests.
 
 ## Opening an alert
 
