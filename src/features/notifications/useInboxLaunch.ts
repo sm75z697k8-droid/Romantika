@@ -1,15 +1,16 @@
 import {useEffect,useState} from 'react';
+import {inboxFragment,recoveryUrl,setInboxPending} from '../auth/session-navigation';
 import type {useNotifications} from './useNotifications';
 
 type Notifications=ReturnType<typeof useNotifications>;
-const intent='#notifications';
 
 // Mounted only in the authenticated, completed workspace. The URL and the
 // worker can request the sheet, but only the inbox endpoint can authorize it.
 export function useInboxLaunch({view,refresh,busy}:Notifications,open:boolean,settings:boolean,setOpen:(value:boolean)=>void){
- const [requested,request]=useState(()=>window.location.hash===intent);
+ const [requested,request]=useState<'cold'|'warm'|null>(()=>window.location.hash===inboxFragment?'cold':null);
+ useEffect(()=>()=>setInboxPending(false),[]);
  useEffect(()=>{
-  if(window.location.hash===intent){
+  if(window.location.hash===inboxFragment){
    window.history.replaceState(window.history.state,'','#home');
   }
   const worker=navigator.serviceWorker;
@@ -20,12 +21,14 @@ export function useInboxLaunch({view,refresh,busy}:Notifications,open:boolean,se
    // Never stack over a contribution editor, discard confirmation or draft.
    if(busy||settings||document.querySelector('dialog[open]:not(#notification-centre)'))return;
    if(open){void refresh();return;}
-   request(true);
+   // Set synchronously, before the foreground requests can redirect to login.
+   setInboxPending(true);
+   request('warm');
    // If focus arrives before visibilitychange, the normal foreground read
    // will supply the fresh snapshot. No timers or polling on passive push.
    if(document.visibilityState==='visible')void refresh(true);
   };
-  const cancel=()=>request(false);
+  const cancel=()=>{setInboxPending(false);request(null);};
   worker?.addEventListener('message',receive);
   window.addEventListener('pagehide',cancel);
   window.addEventListener('hashchange',cancel);
@@ -37,7 +40,14 @@ export function useInboxLaunch({view,refresh,busy}:Notifications,open:boolean,se
  },[busy,open,settings,refresh]);
  useEffect(()=>{
   if(!requested||view.status==='loading'||document.visibilityState!=='visible')return;
-  request(false);
+  request(null);
+  // A tap on an already-visible window may trigger only an inbox request.
+  // Never redirect on a permission denial, passive refresh or cold launch.
+  if(requested==='warm'&&view.sessionExpired){
+   window.location.replace(recoveryUrl());
+   return;
+  }
+  setInboxPending(false);
   if(view.status==='ready'&&!busy&&!open&&!document.querySelector('dialog[open]'))setOpen(true);
  },[requested,view,busy,open,setOpen]);
 }

@@ -33,11 +33,19 @@ An idle invocation takes one database round trip and one successful delivery tak
 
 A warm tap focuses an existing same-origin app window and sends a fixed inbox intent. The client checks the origin and worker script. It refreshes the open inbox or waits for a fresh authenticated response before opening it. The current tab stays in place. A notification preference draft or another open dialog takes priority. When the authenticated shell is absent, such as in profile editing, the existing window can receive focus without opening the inbox. The bell remains available on return.
 
+An accepted request to open the inbox sets a temporary flag in the current window before revalidation. If the web session has expired, the profile, savings and inbox checks can all return through `/login?session=ended#notifications`. The inbox check only initiates sign-in for an explicit warm launch with a 401 response. A 403, disabled notifications, failed refresh, navigation away or unmount clears the request. A successful refresh consumes it once. Ordinary session expiry preserves the current section, and explicit return destinations still take priority.
+
 A cold tap opens the fixed path `/app#notifications`. Only this exact additional fragment survives the login return allowlist. The app consumes it once and leaves Home underneath. The URL contains no event identifier or financial details. Disabled or unauthorized responses cannot reveal the inbox. Neither launch path marks any item as read. A passive push does not poll, fetch private data, or extend an idle session.
 
 ## Reproduce locally
 
 Use a disposable checkout with the pinned dependencies and a Chromium executable. Run `npm run build` for dependency and lock checks, the full regression suite, type checking and the application bundle. The focused tests are in `tests/auth/notification-browser.test.mjs`, `notification-presentation.test.mjs`, `notifications.test.mjs`, `push.test.mjs` and `finance-d1.test.mjs`. They exercise simulated permissions, warm and cold taps, read actions, privacy, subscription lifecycle, retry and revocation, encrypted transport with test keys, and device isolation in local databases. They never contact a real push provider. The device pane is loaded only on demand.
+
+## Expired-session verification
+
+The [release audit](https://github.com/sm75z697k8-droid/Romantika/blob/83cab5e3efddd57b507137a8355c3d18e3b8ca12/docs/notifications/duet-release-audit.md) reproduced the lost return destination on Home and Savings. The updated browser fixture checks the destination before the first render and while an inbox request is pending. It also checks cancellation, blocked messages, drafts and successful consumption.
+
+The packaged application and Worker were exercised separately with disposable local D1 data and simulated identity, device and push providers. For each case, expire the partner's web session, leave one enrolled installation and one unread alert, and send the fixed service worker message. Try foregrounding before the message on Home, after the message on Savings, and sending the message while already visible. Each returned through the sign-in screen, opened the inbox once, preserved the registration and kept the item unread after reload. Without a tap, sign-in returned to Savings. Signing in as the other partner exposed only that account's inbox and removed the old installation. The compact pilot uses a different login screen, so the full sign-in path still needs physical iPhone verification.
 
 ## Physical iPhone acceptance is outstanding
 

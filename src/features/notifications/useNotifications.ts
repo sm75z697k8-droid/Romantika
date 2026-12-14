@@ -3,7 +3,7 @@ import {parseInbox,parsePreferences,preferencePayload,redactInbox,type Inbox,typ
 import {syncBadge} from './badge.mjs';
 import {useBalancePrivacy} from '../finance/useFinance';
 type Status='loading'|'ready'|'disabled'|'unavailable'|'denied';
-type View={status:Status;inbox:Inbox|null};
+type View={status:Status;inbox:Inbox|null;sessionExpired?:boolean};
 const empty=(status:Status):View=>({status,inbox:null});
 const url='/api/notifications';
 export function useNotifications(){
@@ -22,7 +22,7 @@ export function useNotifications(){
    const r=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:c.signal});
    const raw=await r.json();if(!alive.current||pending.current!==c||generation!==epoch.current)return;
    if(r.status===503&&raw.error==='notifications_not_enabled'){publish(empty('disabled'));return;}
-   if(r.status===401||r.status===403){publish(empty('denied'));return;}
+   if(r.status===401||r.status===403){publish({...empty('denied'),sessionExpired:r.status===401});return;}
    const inbox=parseInbox(raw);if(!r.ok||!inbox)throw Error();
    last.current=Date.now();publish({status:'ready',inbox:privacy.current?redactInbox(inbox):inbox});window.clearTimeout(expiry.current);expiry.current=window.setTimeout(()=>{if(alive.current&&generation===epoch.current&&!mutation.current)publish(empty('unavailable'));},120000);
   }catch{if(alive.current&&pending.current===c&&generation===epoch.current)publish(empty('unavailable'));}

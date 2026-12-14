@@ -126,18 +126,48 @@ async function run(){
  history.replaceState(null,'','#savings');
  const beforeReads=reads;
  tap('bad');tap(undefined,'https://wrong.test');tap(undefined,location.origin,'/other.js');await pause();
- check(!dialog()&&reads===beforeReads,'invalid intent accepted');
+ check(!dialog()&&reads===beforeReads&&recoveryUrl()==='/login?session=ended#savings','invalid intent accepted');
  const editor=document.createElement('dialog');document.body.append(editor);editor.showModal();tap();await pause();
- check(reads===beforeReads&&editor.open&&!document.querySelector('#notification-centre[open]'),'notification interrupted an editor');
+ check(reads===beforeReads&&editor.open&&!document.querySelector('#notification-centre[open]')&&recoveryUrl()==='/login?session=ended#savings','notification interrupted an editor');
  editor.close();editor.remove();
+ // Profile and finance may ask for a login return URL before React renders
+ // or the inbox response arrives. Both must see the same fixed destination.
+ for(const foregroundFirst of [false,true]){
+  gate={promise:new Promise(r=>release=r)};
+  const foreground=()=>document.dispatchEvent(new Event('visibilitychange'));
+  if(foregroundFirst)foreground();
+  tap();
+  check(recoveryUrl()==='/login?session=ended#notifications','lost immediate warm login intent');
+  if(!foregroundFirst)foreground();
+  await pause();
+  check(recoveryUrl()==='/login?session=ended#notifications'&&location.hash==='#savings','lost pending warm intent');
+  check(recoveryUrl('#more')==='/login?session=ended#more','explicit destination overridden');
+  check(!dialog()&&writes.length===before,'opened or wrote before authorization');
+  window.dispatchEvent(new Event(foregroundFirst?'pagehide':'hashchange'));
+  check(recoveryUrl()==='/login?session=ended#savings','navigation did not cancel pending intent');
+  gate=null;release();await pause();
+  check(!dialog(),'cancelled tap opened late');
+ }
+ gate={promise:new Promise(r=>release=r)};tap();await pause();
+ root.render(<Fixture show={false}/>);await pause();
+ check(recoveryUrl()==='/login?session=ended#savings','unmount retained a pending login intent');
+ gate=null;release();
+ for(const unavailable of ['disabled','denied']){
+  await remount('#savings');
+  disabled=unavailable==='disabled';deny=unavailable==='denied';
+  tap();await pause();
+  check(!dialog()&&recoveryUrl()==='/login?session=ended#savings',unavailable+' left an inbox redirect');
+  disabled=false;deny=false;
+ }
+ await remount('#savings');
  gate={promise:new Promise(r=>release=r)};tap();await pause();
  check(!dialog()&&reads>beforeReads,'warm launch skipped revalidation');
  gate=null;release();await wait(()=>dialog()?.querySelector('.notification-unread'),'warm launch');
- check(writes.length===before&&location.hash==='#savings','warm launch changed tab or read status');
+ check(writes.length===before&&location.hash==='#savings'&&recoveryUrl()==='/login?session=ended#savings','warm launch changed tab, read status or later login');
  const seenReads=reads;tap();await wait(()=>reads>seenReads,'open inbox did not refresh');
  check(writes.length===before&&dialog()?.querySelector('.notification-unread'),'refresh marked alert read');
  await click('Notification preferences',dialog());switches()[0].click();await pause();tap();await pause();
- check(!switches()[0].checked&&document.querySelector('.notification-preferences'),'notification overwrote draft');
+ check(!switches()[0].checked&&document.querySelector('.notification-preferences')&&recoveryUrl()==='/login?session=ended#savings','notification overwrote draft');
  await click('Close',dialog());await click('Discard changes',dialog());await wait(()=>!dialog(),'discard before setup');
  configured=true;items=[];prefs={...prefs,contributions:false,corrections:false};
  await remount('#notifications');await click('Choose alerts');
