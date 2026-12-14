@@ -1,0 +1,12 @@
+#check{background:var(--surface,#fff);color:var(--text,#1f0b16);border-bottom:1px solid var(--border,#e5d9e3);padding:calc(env(safe-area-inset-top,0px) + 12px) max(18px,env(safe-area-inset-left,0px)) 12px;font:15px/1.45 system-ui;overflow-wrap:anywhere}
+#check>div{max-width:580px;margin:auto}
+#check strong{color:var(--accent,#650000);font-size:16px}
+#check p{margin:5px 0}
+#check small{display:block;color:var(--text-muted,#705c6d)}
+#check button{background:var(--gradient-brand,#650000);color:#fff;border:0;border-radius:16px;padding:11px 18px;font-size:16px;font-weight:600;min-height:46px;margin:5px 0;width:100%}
+#check button:disabled{opacity:.7}
+#check button[hidden],.check-install #root,.login-forgot,.login-invite,.login-footer,html:not(.check-ready) .login-form{display:none!important}
+.check-install #check{margin:12vh auto 0;max-width:460px;border-radius:24px;padding:26px 22px}
+.check-install #check strong{font-size:25px}
+.check-install #check p{font-size:17px;line-height:1.55;margin:16px 0}
+.check-install body{padding:18px;background:var(--bg,#f8f3f7)}
