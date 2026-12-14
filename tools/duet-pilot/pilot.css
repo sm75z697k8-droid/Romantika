@@ -1,0 +1,21 @@
+.pilot{max-width:480px;margin:auto;padding:26px 20px calc(28px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+.pilot .overline{font-weight:700;font-size:.7rem;letter-spacing:.1em;color:var(--accent);display:flex;align-items:center;gap:8px}
+.overline span{display:block;width:7px;height:7px;border-radius:50%;background:var(--accent-secondary)}
+.pilot h1,.pilot h2{font:italic 500 2.45rem/1.07 Georgia,serif;letter-spacing:-.03em;margin:12px 0 8px}
+.pilot h2{font-size:1.65rem;margin-top:8px}
+.pilot p,.pilot li{font-size:.94rem;line-height:1.5;color:var(--text-muted);margin:8px 0 12px}
+.pilot ol{padding-inline-start:22px;margin-bottom:0}
+.pilot section,.pilot form,.pilot details{background:var(--surface);border-radius:22px;padding:18px;margin:16px 0;border:1px solid var(--border)}
+.pilot button,.pilot summary,.pilot .check{display:flex;width:100%;min-height:46px;gap:10px;align-items:center;justify-content:center;color:var(--accent);font-weight:600;font-size:.93rem;padding:9px;border:none;background:none;cursor:pointer;border-radius:24px}
+.pilot .row{padding:0;justify-content:start;text-align:left;font-size:1rem}
+.pilot .row svg:last-child{margin-left:auto}
+.pilot .primary{background:var(--gradient-brand);color:var(--on-brand);margin-top:12px}
+.pilot .secondary,.pilot .symbol{background:var(--surface-soft);color:var(--accent);margin-top:10px}
+.pilot .symbol{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;margin:0 0 10px}
+.pilot button:disabled{background:var(--surface-soft);color:var(--text-muted);cursor:default}
+.pilot input[type=password]{display:block;width:100%;padding:12px;margin:8px 0 16px;min-height:48px;font:inherit;border-radius:13px;color:var(--text);border:1px solid var(--control-border);background:var(--surface)}
+.pilot summary{display:list-item;min-height:44px}
+.pilot input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--accent-secondary)}
+.pilot .status{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:.84rem;padding:8px 0;border-top:1px solid var(--border)}
+.pilot .status b{color:var(--accent)}
+.pilot p[role=alert]{position:sticky;bottom:32px;background:var(--surface);color:var(--danger);border:1px solid var(--control-border);border-radius:14px;padding:14px}
