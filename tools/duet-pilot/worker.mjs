@@ -41,7 +41,7 @@ export default {
     if(p==='/manifest.webmanifest')return asset(manifest,'application/manifest+json');
     if(p==='/pilot.css')return asset(css,'text/css; charset=utf-8');
     if(p==='/brand/app-icon-192.png')return asset(Uint8Array.from(atob(iconPng),c=>c.charCodeAt(0)),'image/png');
-    if(p==='/health')return json({pilot:true,build:'duet-continuity',expiresAt:Number(env.PILOT_END)});
+    if(p==='/health')return json({pilot:true,build:'duet-3a5f07d',expiresAt:Number(env.PILOT_END)});
    }
    if(!p.startsWith('/api/'))return json({error:'not_found'},404);
    if(req.method!=='GET'&&(req.headers.get('origin')!==env.PILOT_ORIGIN||!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')))return json({error:'forbidden'},403);

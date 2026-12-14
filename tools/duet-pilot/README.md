@@ -1,6 +1,6 @@
 # Duet Test for iPhone
 
-A temporary, isolated test of notifications from Duet commit `2af469809ec0219de19745a29216e37ae20c0dd9`. The install, access-code screen, test dashboard and session are pilot-specific. The inbox, preference and enrollment UI, service worker, D1 notification and contribution stores, registration handlers, Web Push transport and scheduled delivery runner come from the app. No Supabase, production login, real savings, or third-party assets. This pilot does not certify production login redirects or real partner separation.
+A temporary, isolated test of notifications from Duet commit `3a5f07de687e92f138f1b49b89965c02e62ddb26`. The install, access-code screen, test dashboard and session are pilot-specific. The inbox, preference and enrollment UI, service worker, D1 notification and contribution stores, registration handlers, Web Push transport and scheduled delivery runner come from the app. No Supabase, production login, real savings, or third-party assets. This pilot does not certify production login redirects or real partner separation.
 
 ## Build and verify
 
@@ -10,7 +10,7 @@ From the project root with frozen dependencies, run `node tools/duet-pilot/build
 
 Use only the dedicated test Worker named romantika-push-pilot. Never run the app's root deployment command for this bundle. The dedicated database is romantika-duet-pilot-2af4698. From empty, apply server migrations 001 through 009, then fixture.sql, then 010 through 012 and pilot.sql. Compare the preexisting schema and synthetic records and check foreign keys. No production database or shared secret should be present.
 
-The Worker requires PILOT_ONLY=true, its exact HTTPS PILOT_ORIGIN, PILOT_END as an epoch second, an HTTPS PUSH_CONTACT, and only PILOT_DB for data. Supply independent secret bindings for the SHA-256 digest PILOT_ACCESS_HASH of a random 128-bit temporary code, PUSH_VAULT_KEY as 32 random hex-encoded bytes, and PUSH_VAPID_PRIVATE_JWK as a fresh P-256 private JWK. Use the existing compatibility date 2026-11-29 with fetch_redirect_error. The dedicated one-minute schedule is separate from the live app. Public pages and private endpoints use no-store. Only the synthetic partner can sign in. Access expires after 48 hours. No push is triggered by visiting, signing in or opening settings.
+The Worker requires PILOT_ONLY=true, its exact HTTPS PILOT_ORIGIN, PILOT_END as an epoch second, an HTTPS PUSH_CONTACT, and only PILOT_DB for data. Supply independent secret bindings for the SHA-256 digest PILOT_ACCESS_HASH of a random 128-bit temporary code, PUSH_VAULT_KEY as 32 random hex-encoded bytes, and PUSH_VAPID_PRIVATE_JWK as a fresh P-256 private JWK. Use the main app’s compatibility date 2026-11-29 and empty compatibility flags. The transport uses manual redirect handling and discards redirects. The pilot health check identifies this build as `duet-3a5f07d`. Preserve the existing database, test expiry, credentials and one-minute schedule when updating this pilot. The dedicated one-minute schedule is separate from the live app. Public pages and private endpoints use no-store. Only the synthetic partner can sign in. Access expires after 48 hours. No push is triggered by visiting, signing in or opening settings.
 
 ## Acceptance
 

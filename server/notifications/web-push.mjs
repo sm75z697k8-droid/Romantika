@@ -40,8 +40,12 @@ export async function createPushTransport({privateJwk,contact,fetcher=fetch}){
   const sig=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},signing,utf(jwt)));
   // Always generic lock-screen payload. No names, IDs, amounts or financial type.
   const body=await encryptPush(s,{v:1,tag,badge:badge===true});
-  const r=await fetcher(s.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'vapid t='+jwt+'.'+sig+', k='+publicKey,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:String(ttl),Urgency:'normal',Topic:tag},body});
-  const retry=r.headers.get('retry-after');if(r.body)await r.body.cancel().catch(()=>{});
-  return {status:r.status,retryAfter:retry};
+  // The app's pinned Worker runtime supports manual redirects. Never follow
+  // Location or forward the signed request to another endpoint.
+  const r=await fetcher(s.endpoint,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{Authorization:'vapid t='+jwt+'.'+sig+', k='+publicKey,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:String(ttl),Urgency:'normal',Topic:tag},body});
+  if(r.body)await r.body.cancel().catch(()=>{});
+  // The delivery runner discards 3xx responses without retrying or revoking.
+  if(r.status>=300&&r.status<400)return {status:r.status,retryAfter:null};
+  return {status:r.status,retryAfter:r.headers.get('retry-after')};
  }};
 }

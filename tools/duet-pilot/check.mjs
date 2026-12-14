@@ -57,7 +57,7 @@ try{
  await seed();
  globalThis.fetch=async(req,init)=>{
   if(typeof req==='string'&&req.startsWith('https://web.push.apple.com/')){
-   assert.equal(req,'https://web.push.apple.com/synthetic-test');assert.equal(init.redirect,'error');
+   assert.equal(req,'https://web.push.apple.com/synthetic-test');assert.equal(init.redirect,'manual');
    assert.ok(init.body.byteLength>100);sent++;return new Response(null,{status:201});
   }
   throw Error('Unexpected network request');
