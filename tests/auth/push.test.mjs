@@ -55,11 +55,13 @@ test('Web Push payload decrypts independently; VAPID signature and audience veri
  await assert.rejects(createPushTransport({privateJwk:jwk,contact:'http://example.test/'}));
  const transport=await createPushTransport({privateJwk:jwk,contact:'mailto:synthetic@example.test',fetcher:async(url,opts)=>{sent={url,opts};return new Response(null,{status:201});}});
  assert.equal((await transport.send(sub,tag,now)).status,201);
- assert.equal(sent.url,sub.endpoint);assert.equal(sent.opts.redirect,'error');assert.equal(sent.opts.headers.Topic,tag);assert.equal(sent.opts.headers['Content-Encoding'],'aes128gcm');
+ assert.equal(sent.url,sub.endpoint);assert.equal(sent.opts.redirect,'manual');assert.equal(sent.opts.headers.Topic,tag);assert.equal(sent.opts.headers['Content-Encoding'],'aes128gcm');
  const [jwt,publicKey]=sent.opts.headers.Authorization.slice('vapid t='.length).split(', k=');
  assert.equal(publicKey,transport.publicKey);const [header,payload,sig]=jwt.split('.');
- assert.equal(JSON.parse(Buffer.from(payload,'base64url')).aud,'https://web.push.apple.com');
- assert.equal(JSON.parse(Buffer.from(payload,'base64url')).exp,now+3600);
+ // Random signature bytes can encode arbitrary digits. Check the actual
+ // claims and the complete cleartext header surface instead of substrings.
+ assert.deepEqual(JSON.parse(Buffer.from(payload,'base64url')),{aud:'https://web.push.apple.com',exp:now+3600,sub:'mailto:synthetic@example.test'});
+ assert.deepEqual(sent.opts.headers,{Authorization:'vapid t='+jwt+', k='+publicKey,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'3600',Urgency:'normal',Topic:tag});
  assert.ok(verify('sha256',Buffer.from(header+'.'+payload),{key:createPublicKey({key:await crypto.subtle.exportKey('jwk',vapid.publicKey),format:'jwk'}),dsaEncoding:'ieee-p1363'},Buffer.from(sig,'base64url')));
  const body=Buffer.from(sent.opts.body),salt=body.subarray(0,16),rs=body.readUInt32BE(16),size=body[20],sender=body.subarray(21,21+size),encrypted=body.subarray(21+size);
  assert.equal(rs,4096);assert.equal(size,65);
@@ -71,7 +73,34 @@ test('Web Push payload decrypts independently; VAPID signature and audience veri
  const decipher=createDecipheriv('aes-128-gcm',cek,nonce);decipher.setAuthTag(encrypted.subarray(-16));
  const plain=Buffer.concat([decipher.update(encrypted.subarray(0,-16)),decipher.final()]);assert.equal(plain.at(-1),2);
  assert.deepEqual(JSON.parse(plain.subarray(0,-1)),{v:1,tag,badge:false});
- await assert.rejects(transport.send({...sub,endpoint:'https://example.test/steal'},tag,now));assert.ok(!JSON.stringify(sent.opts.headers).includes('835'));
+ await assert.rejects(transport.send({...sub,endpoint:'https://example.test/steal'},tag,now));
+});
+test('a provider redirect cannot forward a signed push, count as delivery, or trigger a retry',async()=>{
+ const f=await fixture();
+ try{
+  const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),n=createNotificationStore(db),devices=createDeviceStore(db,vault);
+  const a=await setup(f),{sub}=await subscription(),h=f.hashes;
+  await n.updatePreferences('partner',h.partner,prefs(),now);
+  assert.equal((await devices.register('partner',h.partner,sub,now,key(4110),true)).status,'saved');
+  await createContributionStore(db).change('owner',h.owner,entry(a,4111,101),now);
+  const vapid=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const requests=[];
+  const transport=await createPushTransport({
+   privateJwk:await crypto.subtle.exportKey('jwk',vapid.privateKey),contact:origin+'/',
+   fetcher:async(url,options)=>{
+    const request=new Request(url,options);
+    requests.push([request.url,request.redirect]);
+    return new Response('Moved',{status:307,headers:{Location:'https://other.example.test/','Retry-After':'60'}});
+   }
+  });
+  let t=now;
+  const run=createDeliveryRunner({db,vault,transport,reconcile:time=>n.reconcileRecent(time),clock:()=>t});
+  assert.deepEqual(await run(),{accepted:0,retried:0,discarded:1});
+  t+=120;
+  assert.deepEqual(await run(),{accepted:0,retried:0,discarded:0});
+  assert.deepEqual(requests,[[sub.endpoint,'manual']]);
+  assert.equal((await devices.read('partner',h.partner,t)).length,1);
+ }finally{f.db.close();}
 });
 test('device ownership, private encrypted subscriptions, opt-in, bounded retry and revocation',async()=>{
  const f=await fixture();try{
