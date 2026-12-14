@@ -1,31 +1,49 @@
 import {syncBadge} from './badge.mjs';
-type Device={id:string;createdAt:number;expiresAt:number};
+type Device={id:string;createdAt:number;expiresAt:number;current:boolean};
+function parseDevice(value:unknown,enrolled=false):Device{
+ const d=value as Device;
+ if(!d||typeof d.id!=='string'||!/^[a-f0-9]{64}$/.test(d.id)||
+    !Number.isSafeInteger(d.createdAt)||d.createdAt<0||!Number.isSafeInteger(d.expiresAt)||
+    d.expiresAt<=d.createdAt||d.expiresAt>253402300799||(!enrolled&&typeof d.current!=='boolean')){
+  throw Error('Invalid device');
+ }
+ return {id:d.id,createdAt:d.createdAt,expiresAt:d.expiresAt,current:enrolled||d.current};
+}
 export type DeviceConfig={publicKey:string;devices:Device[]};
 const endpoint='/api/notifications/devices';
 const validKey=(key:string)=>/^[A-Za-z0-9_-]{87}$/.test(key);
 function keyBytes(key:string):Uint8Array<ArrayBuffer>{if(!validKey(key))throw Error('Invalid push configuration');return Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));}
 export function pushSupported(){return window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
 export function standalone(){return matchMedia('(display-mode: standalone)').matches||(navigator as Navigator&{standalone?:boolean}).standalone===true;}
-export async function loadDeviceConfig():Promise<DeviceConfig|null>{
- const r=await fetch(endpoint,{credentials:'same-origin',cache:'no-store'});
+export async function loadDeviceConfig(signal:AbortSignal):Promise<DeviceConfig|null>{
+ const r=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal});
  if(r.status===503){const body=await r.json();if(body?.error==='push_not_enabled')return null;}if(!r.ok)throw Error('Device settings unavailable');
- const d=await r.json();if(!validKey(d.publicKey)||!Array.isArray(d.devices)||!d.devices.every((x:Device)=>/^[a-f0-9]{64}$/.test(x.id)&&Number.isSafeInteger(x.createdAt)&&Number.isSafeInteger(x.expiresAt)))throw Error('Invalid device settings');
- return d;
+ const d=await r.json();
+ if(typeof d?.publicKey!=='string'||!validKey(d.publicKey)||!Array.isArray(d.devices)||d.devices.length>5)throw Error('Invalid device settings');
+ const devices:Device[]=d.devices.map((v:unknown)=>parseDevice(v));
+ if(devices.filter(x=>x.current).length>1||new Set(devices.map(x=>x.id)).size!==devices.length)throw Error('Ambiguous devices');
+ return {publicKey:d.publicKey,devices};
 }
 export async function preparePush(){if(!pushSupported())throw Error('Unsupported');await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});return await navigator.serviceWorker.ready;}
 // Called directly from a user gesture, with registration and key already ready.
 // Do not request permission on page load.
-export async function enablePush(registration:ServiceWorkerRegistration,publicKey:string){
- if(!pushSupported()||!standalone()||Notification.permission==='denied')throw Error('Permission unavailable');
+export async function enablePush(registration:ServiceWorkerRegistration,publicKey:string,signal:AbortSignal){
+ if(signal.aborted||!pushSupported()||!standalone()||Notification.permission==='denied')throw Error('Permission unavailable');
+ const previous=registration.pushManager.getSubscription().catch(()=>undefined);
  const sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(publicKey)});
  try{
-  const r=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(sub.toJSON())});
+  signal.throwIfAborted();
+  const r=await fetch(endpoint,{method:'POST',signal,credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(sub.toJSON())});
   if(!r.ok)throw Error('Registration not confirmed');
-  const d=await r.json();if(!/^[a-f0-9]{64}$/.test(d.device?.id))throw Error('Registration not confirmed');return d.device as Device;
- }catch(e){await sub.unsubscribe().catch(()=>false);throw e;}
+  return parseDevice((await r.json()).device,true);
+ }catch(e){
+  // A failed renewal must not tear down a previously authorized subscription.
+  if((await previous)===null)await sub.unsubscribe().catch(()=>false);
+  throw e;
+ }
 }
 export async function revokeDevice(id:string){
- const r=await fetch(endpoint,{method:'DELETE',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({deviceId:id})});if(!r.ok)throw Error('Revocation not confirmed');
+ const r=await fetch(endpoint,{method:'DELETE',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({deviceId:id})});if(!r.ok||(await r.json())?.saved!==true)throw Error('Revocation not confirmed');
 }
 export async function localPushProof():Promise<PushSubscriptionJSON|null>{
  if(!('serviceWorker' in navigator))return null;

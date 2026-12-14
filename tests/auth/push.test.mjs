@@ -108,14 +108,18 @@ test('session revocation, category opt-out and expiry stop queued delivery; disa
  const f=await fixture();try{
  const db=adapter(f.db),vault=await createVault('cd'.repeat(32)),n=createNotificationStore(db),d=createDeviceStore(db,vault),c=createContributionStore(db),h=f.hashes,a=await setup(f);
  await n.updatePreferences('partner',h.partner,prefs(),now);
- const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now,key(6001));assert.equal(device.status,'saved');
+ const {sub}=await subscription();const device=await d.register('partner',h.partner,sub,now,await digest(key(6001)));assert.equal(device.status,'saved');
  const options={origin,store:d,publicKey:'synthetic',sessions:{authenticate:async id=>id===f.ids.partner?{subject:'partner'}:null},now:()=>now};
  const req=(method='GET',body=null,headers={})=>new Request(origin+'/api/notifications/devices',{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids.partner+'; '+PUSH_COOKIE+'='+key(6001),...headers},...(method==='GET'?{}:{body:JSON.stringify(body)})});
  assert.equal((await createDeviceHandler(options)(req())).status,503);
  const handler=createDeviceHandler({...options,enabled:true});assert.equal((await handler(req('POST',sub,{origin:'https://other.test'}))).status,403);
  assert.equal((await handler(req('POST',{...sub,recipientId:'owner'}))).status,400);
  assert.equal((await handler(req('POST',sub,{cookie:COOKIE_NAME+'='+f.ids.partner}))).status,409);
- const read=await handler(req());assert.equal(read.status,200);assert.match(read.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);assert.match(read.headers.get('cache-control'),/no-store/);assert.ok(!(await read.text()).includes(sub.endpoint));
+ const read=await handler(req());assert.equal(read.status,200);assert.match(read.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);assert.match(read.headers.get('cache-control'),/no-store/);const listed=await read.json();
+ assert.deepEqual(listed.devices,[{...device.device,current:true}]);
+ assert.deepEqual((await (await handler(req('GET',null,{cookie:COOKIE_NAME+'='+f.ids.partner+'; '+PUSH_COOKIE+'='+key(6002)}))).json()).devices,[{...device.device,current:false}]);
+ assert.deepEqual((await (await handler(req('GET',null,{cookie:COOKIE_NAME+'='+f.ids.partner}))).json()).devices,[{...device.device,current:false}]);
+ for(const sensitive of [sub.endpoint,sub.keys.auth,key(6001),await digest(key(6001))])assert.ok(!JSON.stringify(listed).includes(sensitive));
  await c.change('owner',h.owner,entry(a,4100,500),now);
  let calls=0,t=now;
  const run=createDeliveryRunner({db,vault,transport:{async send(){calls++;return {status:503,retryAfter:null};}},reconcile:t=>n.reconcileRecent(t),clock:()=>t});
@@ -138,9 +142,26 @@ test('PWA worker contains no fetch/cache handler and notification navigation is 
  assert.equal(shown[0][0],'Romantika');assert.equal(shown[0][1].tag,tag);assert.equal(shown[0][1].body,'You have a new update in Romantika.');assert.deepEqual(badges,[['set']]);
  listeners.push({data:{json:()=>({v:1,tag,badge:false})},waitUntil:p=>pending=p});await pending;assert.deepEqual(badges,[['set'],['clear']]);
  listeners.push({data:{json:()=>({v:1,tag,url:'https://evil.test'})},waitUntil:()=>{throw Error('invalid payload');}});assert.equal(shown.length,2);
- listeners.notificationclick({notification:{close(){},data:{url:'https://evil.test'}},waitUntil:p=>pending=p});await pending;assert.deepEqual(opened,[origin+'/app#home']);
+ listeners.notificationclick({notification:{close(){},data:{url:'https://evil.test'}},waitUntil:p=>pending=p});await pending;assert.deepEqual(opened,[origin+'/app#notifications']);
  const manifest=JSON.parse(readFileSync(new URL('../../public/manifest.webmanifest',import.meta.url),'utf8'));assert.equal(manifest.start_url,'/app');assert.equal(manifest.display,'standalone');
  const png=brandPng(192);assert.equal(png.readUInt32BE(16),192);assert.equal(png.readUInt32BE(20),192);
+});
+
+test('a notification tap focuses one eligible app, posts only the inbox intent and safely handles closed windows',async()=>{
+ const calls=[],listeners={},app=origin+'/app';
+ const client=(url,extra={})=>({url,focus:async()=>calls.push('focus '+url),postMessage:value=>calls.push(value),...extra});
+ const gone=client(app,{focus:async()=>{throw Error('gone');}});
+ let windows=[client('https://other.example/app'),client(origin+'/login'),client(app,{frameType:'nested'}),gone,client(app+'#savings'),client(app+'#more')];
+ const self={location:{origin},addEventListener:(name,fn)=>listeners[name]=fn,
+  clients:{matchAll:async()=>windows,openWindow:async url=>calls.push(url)}};
+ runInNewContext(readFileSync(new URL('../../public/sw.js',import.meta.url),'utf8'),{self,URL});
+ const click=()=>{
+  let pending;
+  listeners.notificationclick({notification:{close:()=>calls.push('close'),data:{url:'https://other.example',eventId:'private'}},waitUntil:p=>pending=p});
+  return pending;
+ };
+ await click();assert.deepEqual(calls,['close','focus '+app+'#savings','romantika:open-inbox']);
+ calls.length=0;windows=[gone];await click();assert.deepEqual(calls,['close',app+'#notifications']);
 });
 
 test('delivery expires old events, stops after five attempts and clears expired device credentials',async()=>{

@@ -9,10 +9,10 @@ const allowed=" AND EXISTS(SELECT 1 FROM notification_preferences p WHERE p.work
 const projection="d.id,d.created_at AS createdAt,d.expires_at AS expiresAt";
 export function createDeviceStore(db,vault){
  return {
-  async read(subject,hash,now){
+  async read(subject,hash,now,browserHash=null){
    const args=[subject,hash,now,now];
-   const r=await db.batch([db.prepare(scope).bind(...args),db.prepare("SELECT "+projection+" FROM ("+scope+") a JOIN push_devices d ON d.workspace_id=a.workspace_id AND d.recipient_id=a.user_id AND d.joined_at=a.joined_at"+deviceJoin+" WHERE "+active+" ORDER BY d.created_at DESC").bind(...args,now)]);
-   return r[0].results.length===1?r[1].results.map(x=>({...x})):null;
+   const r=await db.batch([db.prepare(scope).bind(...args),db.prepare("SELECT "+projection+",CASE WHEN d.browser_hash=? THEN 1 ELSE 0 END AS is_current FROM ("+scope+") a JOIN push_devices d ON d.workspace_id=a.workspace_id AND d.recipient_id=a.user_id AND d.joined_at=a.joined_at"+deviceJoin+" WHERE "+active+" ORDER BY d.created_at DESC").bind(browserHash,...args,now)]);
+   return r[0].results.length===1?r[1].results.map(({id,createdAt,expiresAt,is_current})=>({id,createdAt,expiresAt,current:is_current===1})):null;
   },
   async register(subject,hash,raw,now,browserHash){
    if(!token(browserHash))return {status:'invalid'};
@@ -54,7 +54,13 @@ export function createDeviceHandler({enabled=false,origin,sessions,store,publicK
   const id=readCookie(request);if(!id)return json({error:'unauthorized'},401,true);
   const identity=await sessions.authenticate(id);if(!identity?.subject)return json({error:'unauthorized'},401,true);
   const hash=await digest(id),t=now();
-  if(request.method==='GET'){const devices=await store.read(identity.subject,hash,t);return devices?withBrowserCookie(json({publicKey,devices}),readPushCookie(request)||randomId()):json({error:'not_permitted'},403);}
+  if(request.method==='GET'){
+   // Identify this installation within the authorized list only. No browser
+   // credential, hash, or subscription material is sent in the response body.
+   const installation=readPushCookie(request)||randomId();
+   const devices=await store.read(identity.subject,hash,t,await digest(installation));
+   return devices?withBrowserCookie(json({publicKey,devices}),installation):json({error:'not_permitted'},403);
+  }
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
   const body=await readBody(request);
   const browser=readPushCookie(request);

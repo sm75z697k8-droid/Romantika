@@ -1,8 +1,10 @@
 /* Thinking of Us — native sheet with calm editorial hierarchy. */
 .notification-bell .theme-button-face{position:relative}
-.notification-badge{position:absolute;top:-3px;right:-5px;min-width:17px;height:17px;display:grid;place-items:center;padding-inline:3px;border:2px solid var(--bg);border-radius:999px;background:var(--brand-purple);color:var(--brand-pearl);font:600 9px/1 var(--font-ui);font-variant-numeric:tabular-nums}
+.notification-badge{position:absolute;top:-3px;right:-5px;min-width:18px;display:grid;place-items:center;padding:1px 3px;height:auto;min-height:18px;border:2px solid var(--bg);border-radius:999px;background:var(--brand-purple);color:var(--brand-pearl);font:600 .625rem/1.1 var(--font-ui);font-variant-numeric:tabular-nums}
 .notification-sheet{width:min(100%,490px);min-height:min(440px,80dvh);max-height:calc(100dvh - max(20px,env(safe-area-inset-top,0px)));padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 .notification-sheet[data-closing=true]{min-height:min(440px,80dvh)}
+.milestone-dialog.notification-sheet{padding-top:0}
+.notification-head{padding-top:14px;background:var(--surface)}
 .notification-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .notification-top h2{margin:8px 0 12px;overflow-wrap:anywhere;font-size:clamp(1.8rem,6vw,2.2rem)}
 .notification-top>div{min-width:0}
@@ -14,17 +16,25 @@
 .notification-icon-action{width:44px;border-radius:50%;background:var(--surface-soft)}
 .notification-body{min-width:0}
 .notification-intro{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.notification-intro p{margin:0;font-size:.8rem}
+.notification-intro p{margin:0;font-size:.85rem;overflow-wrap:anywhere}
 .notification-intro>div{display:flex;gap:4px;flex:none}
 .notification-list,.notification-preferences,.notification-confirm{display:grid;gap:10px;min-width:0}
-.notification-list>.notification-text-action{justify-self:end}
-.notification-day h3{font:500 .72rem/1.5 var(--font-ui);color:var(--text-muted);margin:12px 0 4px;text-transform:none;letter-spacing:normal}
+.notification-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:2px 0;border-block:1px solid var(--border)}
+.notification-summary span{font:600 var(--text-xs)/1.5 var(--font-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.notification-summary button{padding-inline:0}
+.notification-summary button svg{flex:none}
+.notification-list{gap:4px}
+@media(min-height:36rem){
+ .notification-sheet:has(.notification-list){scroll-padding-block-start:7rem}
+ .notification-sheet:has(.notification-list) .notification-head{position:sticky;top:0;z-index:1}
+}
+.notification-day h3{font:500 .72rem/1.5 var(--font-ui);color:var(--text-muted);margin:10px 0 0;text-transform:none;letter-spacing:normal}
 .notification-row{display:grid;grid-template-columns:40px minmax(0,1fr) 8px;align-items:start;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);min-width:0}
 .notification-row:last-child{border-bottom:0}
 .notification-emblem{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface-soft);color:var(--accent)}
 .notification-detail{min-width:0;overflow-wrap:anywhere;display:grid;gap:5px}
 .notification-detail>strong{font:600 .87rem/1.45 var(--font-ui)}
-.notification-detail p{font-size:.8rem;line-height:1.5;margin:0}
+.notification-detail p{font-size:.85rem;line-height:1.5;margin:0}
 .notification-detail .notification-amount{font-variant-numeric:tabular-nums;font-size:.8rem;color:var(--accent)}
 .notification-dot{width:7px;height:7px;border-radius:50%;background:var(--accent-secondary);margin-top:9px}
 .notification-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--text-muted);font-size:.7rem;min-height:24px}
@@ -36,7 +46,7 @@
 .notification-empty h3{font:italic 500 1.65rem/1.2 var(--font-display);margin:0}
 .notification-empty p{max-width:32ch;margin:0}
 .notification-preference{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border);min-height:64px;cursor:pointer}
-.notification-preference>span{display:grid;gap:4px;min-width:0}
+.notification-preference>span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .notification-preference strong{font-size:.875rem;font-weight:600}
 .notification-preference small{font:400 .75rem/1.5 var(--font-ui);color:var(--text-muted);text-transform:none;letter-spacing:normal}
 .notification-preference input{appearance:none;width:46px;height:28px;border-radius:999px;background:var(--surface-soft);border:1px solid var(--control-border);flex:none;position:relative;cursor:pointer;transition:background-color var(--duration-fast)}
@@ -45,13 +55,30 @@
 .notification-preference input:checked::after{transform:translateX(18px);background:var(--brand-pearl)}
 .notification-preference input:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
 .notification-preference input:disabled{opacity:.6;cursor:default}
-.notification-devices{border-top:1px solid var(--border);padding-top:14px;display:grid;gap:10px}
-.notification-devices h3{font-size:.9rem;margin:0}
-.notification-devices p{margin:0;font-size:.78rem}
-.notification-devices .more-panel{padding:0!important;background:transparent;border:0}
-.notification-devices .more-dialog-out,.notification-devices .more-dialog-stay{min-height:44px;border-radius:12px;padding:10px 14px;font:600 .8rem/1.4 var(--font-ui);cursor:pointer}
-.notification-devices .more-dialog-out{color:var(--on-brand);background:var(--gradient-brand);border:0}
-.notification-devices .more-dialog-stay{color:var(--accent);background:var(--surface-soft);border:1px solid var(--border)}
+.notification-opt-in{display:flex;align-items:flex-start;gap:12px;background:var(--surface-soft);border-radius:var(--radius-lg);padding:16px 16px 6px;overflow-wrap:anywhere}
+.notification-opt-in .notification-emblem{flex:none;background:var(--surface)}
+.notification-opt-in h3,.notification-devices h3{font:600 1rem/1.4 var(--font-ui);margin:0}
+.notification-opt-in p,.notification-devices p{margin:4px 0 0;font-size:var(--text-sm);line-height:1.55}
+.notification-opt-in button{padding:0;font-size:var(--text-sm)}
+.notification-devices{border-top:1px solid var(--border);margin-top:10px;padding-top:18px;display:grid;gap:10px;overflow-wrap:anywhere}
+.notification-devices h4{font:600 var(--text-sm)/1.5 var(--font-ui);margin:8px 0 0}
+.notification-devices>button{justify-self:start}
+.notification-setup{display:grid;gap:12px;border-radius:var(--radius-lg);background:var(--surface-soft);padding:14px}
+.notification-setup p{margin:0}
+.notification-device-action{min-height:var(--tap-min);border-radius:var(--radius-pill);padding:10px 14px;font:600 var(--text-sm)/1.4 var(--font-ui);cursor:pointer;background:var(--gradient-brand);color:var(--on-brand);border:0}
+.notification-device-action:disabled{background:var(--surface);color:var(--text-muted);cursor:default}
+.notification-device-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.notification-device-line>div{flex:1 1 8rem;min-width:0;display:grid;gap:3px;font-size:var(--text-sm)}
+.notification-device-line small{font-size:var(--text-xs);color:var(--text-muted);font-variant-numeric:tabular-nums}
+.notification-device-line button{max-width:100%;margin-inline-start:auto;overflow-wrap:anywhere}
+.notification-device-line>svg,.notification-back svg{flex:none;color:var(--accent)}
+.notification-revoke{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;margin-top:8px;border-top:1px solid var(--border);padding:8px 0}
+.notification-revoke p{flex-basis:100%}
+.notification-revoke button:last-child,.notification-device-line button{color:var(--danger)}
+.notification-sheet :is(h3,p,button){overflow-wrap:anywhere}
+.notification-sheet .notification-meta,.notification-sheet .notification-meta button,.notification-day h3{font-size:var(--text-xs)}
+.notification-sheet .notification-back{min-width:0}
+.notification-sheet :is(.notification-body,.notification-preferences,.notification-devices,.notification-setup,.notification-confirm,.notification-list){grid-template-columns:minmax(0,1fr)}
 .notification-loading .notification-row{align-items:center}
 @media(max-width:340px){.notification-row{grid-template-columns:34px minmax(0,1fr) 7px;gap:8px}.notification-emblem{width:34px;height:34px}.notification-top h2{font-size:1.8rem}}
 @media(prefers-reduced-motion:reduce){.notification-preference input,.notification-preference input::after{transition:none}}

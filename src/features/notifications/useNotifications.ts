@@ -12,11 +12,11 @@ export function useNotifications(){
  const alive=useRef(false),current=useRef(view),pending=useRef<AbortController|null>(null),mutation=useRef<AbortController|null>(null),epoch=useRef(0),last=useRef(0),expiry=useRef<number|undefined>(undefined);
  const publish=useCallback((v:View)=>{current.current=v;setView(v);if(v.status==='ready'&&v.inbox)void syncBadge(navigator,v.inbox.unread,v.inbox.preferences.badge);else if(v.status==='denied'||v.status==='disabled')void syncBadge(navigator,0);},[]);
  const clear=useCallback((status:Status='loading')=>{epoch.current++;window.clearTimeout(expiry.current);pending.current?.abort();pending.current=null;mutation.current?.abort();mutation.current=null;setBusy(false);setNotice(null);publish(empty(status));},[publish]);
- const refresh=useCallback(async()=>{
+ const refresh=useCallback(async(fresh=false)=>{
   if(!alive.current||document.visibilityState!=='visible'||mutation.current)return;
   last.current=Date.now();pending.current?.abort();const c=new AbortController();pending.current=c;const generation=epoch.current;
   if(!navigator.onLine){pending.current=null;publish(empty('unavailable'));return;}
-  if(!current.current.inbox)publish(empty('loading'));
+  if(fresh||!current.current.inbox)publish(empty('loading'));
   const timer=window.setTimeout(()=>c.abort(),12000);
   try{
    const r=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:c.signal});

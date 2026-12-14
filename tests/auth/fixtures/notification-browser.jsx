@@ -1,5 +1,6 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
+import {returnUrl,recoveryUrl} from '../../../src/features/auth/session-navigation';
 import {Header} from '../../../src/components/Header/Header';
 import {NotificationBell} from '../../../src/features/notifications/NotificationBell';
 import {useBalancePrivacy} from '../../../src/features/finance/useFinance';
@@ -8,8 +9,48 @@ import '../../../src/styles/base.css';
 const now=2000000000,first='a'.repeat(64),second='b'.repeat(64);
 let prefs={revision:1,contributions:true,corrections:true,showAmounts:true,badge:true},items=[{eventId:first,kind:'contribution',createdAt:now,readAt:null,amountSen:83500},{eventId:second,kind:'correction',createdAt:now-60,readAt:null,amountSen:40000}],disabled=false,deny=false,conflict=false,gate=null,writes=[],reads=0;
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+
+// Local doubles exercise the whole device flow without registering a worker,
+// contacting a provider or requesting permission from the test machine.
+const workers=new EventTarget(),deviceWrites=[];
+let permission='default',installed=false,configured=false,devices=[],subscriptions=0,unsubscribed=0,subscribed=false,failDevice=false;
+const subscription={toJSON:()=>({endpoint:'synthetic-only'}),unsubscribe:async()=>{unsubscribed++;subscribed=false;return true;}};
+const registration={pushManager:{
+ getSubscription:async()=>subscribed?subscription:null,
+ subscribe:async opts=>{
+  check(opts.userVisibleOnly&&opts.applicationServerKey.length===65,'wrong push parameters');
+  subscriptions++;subscribed=true;permission='granted';return subscription;
+ }
+}};
+workers.register=async url=>{check(url==='/sw.js','wrong service worker');return registration;};
+workers.ready=Promise.resolve(registration);
+Object.defineProperty(navigator,'serviceWorker',{value:workers});
+Object.defineProperty(navigator,'standalone',{get:()=>installed});
+Object.defineProperty(window,'Notification',{value:{get permission(){return permission;}}});
+Object.defineProperty(window,'PushManager',{value:class{}});
+function tap(data='romantika:open-inbox',origin=location.origin,script='/sw.js'){
+ const e=new MessageEvent('message',{data,origin});
+ Object.defineProperty(e,'source',{value:{scriptURL:new URL(script,location.href).href}});
+ workers.dispatchEvent(e);
+}
+const currentDevice={id:'d'.repeat(64),createdAt:now-600,expiresAt:now+1000,current:true};
+function deviceRequest(opts){
+ if(!configured)return response({error:'push_not_enabled'},503);
+ if(!opts.method)return response({publicKey:'A'.repeat(87),devices});
+ const body=JSON.parse(opts.body);deviceWrites.push([opts.method,body]);
+ if(failDevice)return response({error:'unavailable'},503);
+ if(opts.method==='POST'){
+  devices=[currentDevice,...devices.filter(x=>!x.current)];
+  return response({device:currentDevice});
+ }
+ if(opts.method==='DELETE'){
+  devices=devices.filter(x=>x.id!==body.deviceId);
+  return response({saved:true});
+ }
+ throw Error('Unexpected device mutation');
+}
 window.fetch=async(url,opts={})=>{
- if(url==='/api/notifications/devices')return response({error:'push_not_enabled'},503);
+ if(url==='/api/notifications/devices')return deviceRequest(opts);
  if(url!=='/api/notifications')throw Error('unexpected request');
  if(disabled)return response({error:'notifications_not_enabled'},503);
  if(deny)return response({error:'not_permitted'},403);
@@ -62,6 +103,70 @@ async function run(){
  const malay=document.querySelector('.notification-bell');malay.click();await wait(()=>dialog()?.textContent.includes('Selangkah lebih dekat.'),'Malay inbox missing');
  deny=true;await click('Muat semula pemberitahuan',dialog());await wait(()=>!document.querySelector('.notification-bell')&&!dialog(),'denied access retained');
  root.render(<Fixture show={false}/>);await pause();disabled=true;deny=false;root.render(<Fixture/>);await pause();await pause();check(!document.querySelector('.notification-bell'),'disabled bell shown');
+
+ check(returnUrl('#notifications')==='/app#notifications'&&recoveryUrl('#notifications')==='/login?session=ended#notifications','lost login intent');
+ for(const hash of ['#notifications?url=bad','#notifications/secret','#notifications#home','#notifications=private'])check(returnUrl(hash)==='/app','non-allowlisted intent');
+ // A disabled or denied launch cannot open an inbox or retain a later intent.
+ async function remount(hash,locale='en'){
+  root.render(<Fixture show={false}/>);await pause();
+  history.replaceState(null,'',hash);root.render(<Fixture locale={locale}/>);await pause();
+ }
+ await remount('#notifications');check(!dialog()&&location.hash==='#home','disabled intent retained');
+ disabled=false;deny=true;await remount('#notifications');check(!dialog()&&!document.querySelector('.notification-bell'),'denied launch');
+ deny=false;const before=writes.length;
+ items=[{...items[0],readAt:null}];
+ gate={promise:new Promise(r=>release=r)};
+ await remount('#notifications');check(!dialog(),'opened before authorized response');
+ gate=null;release();await wait(()=>dialog()?.querySelector('.notification-unread'),'cold launch did not open inbox');
+ check(location.hash==='#home'&&writes.length===before&&!dialog().textContent.includes('835.00'),'cold launch wrote data or exposed a hidden amount');
+ await click('Close',dialog());await wait(()=>!dialog(),'cold close');
+ check(document.activeElement===document.querySelector('.notification-bell'),'lost focus after closing');
+ history.replaceState(null,'','#savings');
+ const beforeReads=reads;
+ tap('bad');tap(undefined,'https://wrong.test');tap(undefined,location.origin,'/other.js');await pause();
+ check(!dialog()&&reads===beforeReads,'invalid intent accepted');
+ const editor=document.createElement('dialog');document.body.append(editor);editor.showModal();tap();await pause();
+ check(reads===beforeReads&&editor.open&&!document.querySelector('#notification-centre[open]'),'notification interrupted an editor');
+ editor.close();editor.remove();
+ gate={promise:new Promise(r=>release=r)};tap();await pause();
+ check(!dialog()&&reads>beforeReads,'warm launch skipped revalidation');
+ gate=null;release();await wait(()=>dialog()?.querySelector('.notification-unread'),'warm launch');
+ check(writes.length===before&&location.hash==='#savings','warm launch changed tab or read status');
+ const seenReads=reads;tap();await wait(()=>reads>seenReads,'open inbox did not refresh');
+ check(writes.length===before&&dialog()?.querySelector('.notification-unread'),'refresh marked alert read');
+ await click('Notification preferences',dialog());switches()[0].click();await pause();tap();await pause();
+ check(!switches()[0].checked&&document.querySelector('.notification-preferences'),'notification overwrote draft');
+ await click('Close',dialog());await click('Discard changes',dialog());await wait(()=>!dialog(),'discard before setup');
+ configured=true;items=[];prefs={...prefs,contributions:false,corrections:false};
+ await remount('#notifications');await click('Choose alerts');
+ await wait(()=>dialog()?.textContent.includes('Add to Home Screen'),'missing installation instructions');
+ check(!dialog().querySelector('.notification-device-action')&&subscriptions===0,'premature enrollment');
+ installed=true;await remount('#notifications');await click('Choose alerts');
+ await wait(()=>dialog()?.textContent.includes('Choose and save'),'no topic guidance');
+ check(button('Register this device')&&subscriptions===0,'device registration and topic consent are independent');
+ switches()[0].click();await pause();check(!button('Enable on this device')&&!button('Register this device'),'unsaved opt-in');
+ await click('Save preferences');await wait(()=>button('Enable on this device'),'missing opt-in');
+ check(subscriptions===0&&deviceWrites.length===0,'automatic permission prompt');
+ failDevice=true;await click('Enable on this device');
+ await wait(()=>unsubscribed===1,'failed new subscription not cleaned up');
+ failDevice=false;await click('Enable on this device');
+ await wait(()=>button('Renew on this device'),'unconfirmed registration');
+ check(deviceWrites.length===2&&deviceWrites.at(-1)[0]==='POST'&&dialog().textContent.includes('This device'),'device display');
+ failDevice=true;await click('Renew on this device');await wait(()=>dialog()?.textContent.includes('Couldn’t confirm'),'failed renewal not indicated');
+ check(unsubscribed===1&&subscribed,'failed renewal cancelled previous subscription');
+ failDevice=false;await click('Revoke · This device');await click('Keep device');
+ check(deviceWrites.length===3&&devices.length===1,'cancel revoked a device');
+ await click('Revoke · This device');await click('Revoke device');
+ await wait(()=>dialog()?.textContent.includes('Device revoked.'),'revocation confirmation');
+ check(devices.length===0&&deviceWrites.at(-1)[0]==='DELETE'&&deviceWrites.at(-1)[1].deviceId===currentDevice.id,'wrong revocation');
+ permission='denied';await remount('#notifications','ms');await click('Pilihan pemberitahuan');
+ await wait(()=>dialog()?.textContent.includes('Pemberitahuan disekat'),'denial guidance');
+ check(!dialog().querySelector('.notification-device-action')&&subscriptions===3,'permission re-prompt');
+ devices=[currentDevice,{...currentDevice,id:'e'.repeat(64)}];
+ await remount('#notifications');await click('Notification preferences');
+ await wait(()=>button('Try again'),'ambiguous registration not rejected');
+ devices=[];await click('Try again');await wait(()=>dialog()?.textContent.includes('Notifications are blocked'),'retry failed');
  result.textContent='INTERACTION_PASS';
+
 }
 run().catch(e=>{result.textContent='FAIL: '+e.message;});
