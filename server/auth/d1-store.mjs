@@ -5,11 +5,17 @@ export function createD1Store(db,{recoveryEnabled=false}={}) {
       return !!(await db.prepare('SELECT 1 AS ok FROM auth_allowed_users WHERE subject=? AND enabled=1').bind(subject).first());
     },
     find(hash) { return db.prepare('SELECT * FROM auth_sessions WHERE session_hash=?').bind(hash).first(); },
-    async replace(oldHash,row,authStartedAt=row.created_at) {
+    async replace(oldHash,row,authStartedAt=row.created_at,moveDevice=null) {
       const statements=[];
       if(oldHash) statements.push(db.prepare("UPDATE auth_sessions SET revoked_at=?,encrypted_credentials='' WHERE session_hash=? AND revoked_at IS NULL").bind(row.created_at,oldHash));
       if(recoveryEnabled){
         statements.push(db.prepare("INSERT INTO auth_sessions(session_hash,subject,encrypted_credentials,created_at,expires_at,idle_expires_at) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM auth_allowed_users WHERE subject=? AND enabled=1) AND NOT EXISTS(SELECT 1 FROM auth_password_resets WHERE subject=? AND (pending=1 OR cutoff>=?))").bind(row.session_hash,row.subject,row.encrypted_credentials,row.created_at,row.expires_at,row.idle_expires_at,row.subject,row.subject,authStartedAt));
+        if(moveDevice){
+         const insert=statements.pop();
+         const [session,device]=await db.batch([insert,moveDevice(row.session_hash,row.created_at),...statements]);
+         if(session.meta.changes!==1)return false;
+         return {pushRetained:device.results.length===1};
+        }
         const result=await db.batch(statements);return result.at(-1).meta.changes===1;
       }
       statements.push(db.prepare('INSERT INTO auth_sessions(session_hash,subject,encrypted_credentials,created_at,expires_at,idle_expires_at) VALUES(?,?,?,?,?,?)').bind(row.session_hash,row.subject,row.encrypted_credentials,row.created_at,row.expires_at,row.idle_expires_at));

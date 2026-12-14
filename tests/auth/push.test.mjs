@@ -1,7 +1,9 @@
 import test from 'node:test';
 import {createDecipheriv,hkdfSync,createPublicKey,verify} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
-import {createVault} from '../../server/auth/session.mjs';
+import {createD1Store} from '../../server/auth/d1-store.mjs';
+import {preparePushLogin} from '../../server/notifications/continuity.mjs';
+import {createVault,createSessions} from '../../server/auth/session.mjs';
 import {createDeviceStore,createDeviceHandler,createDeliveryRunner,revokeBrowserPush,revokeSubscriptionProof,PUSH_COOKIE} from '../../server/notifications/devices.mjs';
 import {validateSubscription,encryptPush,createPushTransport,b64,unb64} from '../../server/notifications/web-push.mjs';
 import {brandPng} from '../../tools/pwa/brand-png.mjs';
@@ -18,7 +20,7 @@ import {parseAmount,formatSen,formatProgress,isSummary,isContributionSummary,ini
 import {createManagementStore,createManagementHandler} from '../../server/finance/management.mjs';
 import {createContributionStore,createContributionHandler,validateContribution} from '../../server/finance/contributions.mjs';
 const now=2000000000,origin='https://example.test',key=n=>n.toString(16).padStart(64,'0');
-const adapter=db=>({prepare(q){return {bind(...args){return {q,args,async first(){return db.prepare(q).get(...args)??null;},async all(){return {results:db.prepare(q).all(...args)};}};}};},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=stmts.map(({q,args})=>{const s=db.prepare(q);return {results:s.all(...args)};});db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}});
+const adapter=db=>({prepare(q){return {bind(...args){return {q,args,async first(){return db.prepare(q).get(...args)??null;},async all(){return {results:db.prepare(q).all(...args)};}};}};},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=stmts.map(({q,args})=>{const s=db.prepare(q);const results=s.all(...args);return {results,meta:{changes:db.prepare('SELECT changes() n').get().n}};});db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}});
 async function fixture(connected=true){
  const db=createRehearsalDatabase({finance:true,contributions:true,notifications:true});
  db.exec("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1),('outsider',1); INSERT INTO profiles VALUES('owner','Synthetic Owner','en',1,100,101),('partner','Synthetic Partner','ms',1,100,101),('outsider','Synthetic Outsider','en',1,100,101); INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103); INSERT INTO workspace_invitations VALUES('space','invite','invite-hash','partner@example.test',104,86504,NULL,NULL,NULL); ");
@@ -253,4 +255,99 @@ test('Worker login and logout revoke installation after expired web cookie even 
  assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
  assert.equal((await worker.fetch(new Request(origin+'/api/notifications/devices'),env)).status,503);
  }finally{f.db.close();}
+});
+
+test('ongoing alerts survive a year of web inactivity without authorizing web access or replaying history',async()=>{
+ const f=await fixture();try{
+  const db=adapter(f.db),vault=await createVault('ca'.repeat(32)),d=createDeviceStore(db,vault);
+  const inbox=createNotificationStore(db),fund=await setup(f),browser=key(8001),hash=await digest(browser),{sub}=await subscription();
+  await inbox.updatePreferences('partner',f.hashes.partner,prefs(),now);
+  const handler=createDeviceHandler({enabled:true,origin,store:d,sessions:{authenticate:async()=>({subject:'partner'})},publicKey:'test',now:()=>now});
+  const req=(method='GET',body)=>new Request(origin+'/api/notifications/devices',{method,headers:{origin,'content-type':'application/json',cookie:COOKIE_NAME+'='+f.ids.partner+'; '+PUSH_COOKIE+'='+browser},body:body&&JSON.stringify(body)});
+  assert.equal((await handler(req('POST',{keepActive:true,subscription:sub,subject:'owner'}))).status,400);
+  const r=await handler(req('POST',{keepActive:true,subscription:sub}));
+  assert.equal(r.status,200);assert.equal((await r.json()).device.expiresAt,null);
+  assert.equal((await (await handler(req())).json()).devices[0].expiresAt,null);
+  const later=now+365*86400;
+  assert.equal(await d.read('partner',f.hashes.partner,later,hash),null);
+  assert.equal(await inbox.read('partner',f.hashes.partner,later),null);
+  const owner=key(8004);
+  f.db.prepare("INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)").run(owner,'owner','synthetic',later,later+3000,later+3000);
+  const event=await createContributionStore(db).change('owner',owner,entry(fund,8005,100),later);
+  assert.equal(event.status,'created');
+  let sent=0;
+  const run=createDeliveryRunner({db,vault,clock:()=>later,reconcile:t=>inbox.reconcileRecent(t),transport:{send:async()=>{sent++;return {status:201};}}});
+  await run();await run();assert.equal(sent,1);
+  assert.equal(f.db.prepare('SELECT balance_sen AS b FROM finance_account_balances').get().b,167100);
+  const finite=await subscription('finite');
+  const expiry=now+900;
+  assert.equal((await d.register('partner',f.hashes.partner,{...finite.sub,expirationTime:expiry*1000},now,key(8111),true)).device.expiresAt,expiry);
+  await run();assert.equal(f.db.prepare("SELECT COUNT(*) n FROM push_devices WHERE revoked_at IS NULL").get().n,1);
+ }finally{f.db.close();}
+});
+
+test('same-account credential login retains only the matching installation and preserves pending alerts',async()=>{
+ const f=await fixture();try{
+  const db=adapter(f.db),store=createD1Store(db,{recoveryEnabled:true}),vaultKey='db'.repeat(32),vault=await createVault(vaultKey);
+  const devices=createDeviceStore(db,vault),browser=key(8100),{sub}=await subscription();
+  const fund=await setup(f);
+  await createNotificationStore(db).updatePreferences('partner',f.hashes.partner,prefs(),now);
+  const device=await devices.register('partner',f.hashes.partner,sub,now,await digest(browser),true);
+  await createContributionStore(db).change('owner',f.hashes.owner,entry(fund,8101,500),now+1);
+  const read=()=>f.db.prepare('SELECT * FROM push_devices WHERE id=?').get(device.device.id);
+  const initial=read();const t=now+1900;
+  const sessions=createSessions({store,vault,now:()=>t,verifyIdentity:async()=>({subject:'partner'}),refreshIdentity:async()=>null});
+  const svc={store:{rate:async()=>1},sessions,verifyPassword:async({password})=>({subject:password,expiresIn:3600,accessToken:'mock',refreshToken:'mock'})};
+  const worker=createWorker({resolveServices:async()=>svc});
+  const env={APP_ORIGIN:origin,AUTH_DB:db,AUTH_ENABLED:'true',PUSH_SCHEMA_READY:'true',PUSH_VAULT_KEY:vaultKey};
+  const login=(subject,old)=>worker.fetch(new Request(origin+'/api/auth/login',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.1',cookie:PUSH_COOKIE+'='+browser+(old?'; '+COOKIE_NAME+'='+old:'')},body:JSON.stringify({email:'test@example.test',password:subject,pushSubscription:sub,keepDevice:true})}),env);
+  const signed=await login('partner',f.ids.partner);
+  assert.deepEqual(await signed.json(),{ok:true,pushRetained:true});
+  const cookies=signed.headers.getSetCookie();
+  assert.equal(cookies.length,2);assert.match(cookies[1],/Secure; HttpOnly; SameSite=Strict/);
+  assert.notEqual(read().session_hash,initial.session_hash);
+  assert.deepEqual({...read(),session_hash:initial.session_hash},{...initial});
+  assert.ok(f.db.prepare('SELECT revoked_at FROM auth_sessions WHERE session_hash=?').get(f.hashes.partner).revoked_at);
+  const second=await login('partner',null);assert.equal((await second.json()).pushRetained,true);
+  let sends=0;
+  const inbox=createNotificationStore(db);
+  const run=createDeliveryRunner({db,vault,clock:()=>t,reconcile:time=>inbox.reconcileRecent(time),transport:{send:async()=>{sends++;return {status:201};}}});
+  await run();await run();assert.equal(sends,1);
+  const switched=await login('owner',null);assert.deepEqual(await switched.json(),{ok:true});
+  assert.equal(read().sealed_subscription,null);assert.ok(read().revoked_at);
+  assert.deepEqual(await (await login('partner',null)).json(),{ok:true});
+  assert.equal(read().sealed_subscription,null);
+ }finally{f.db.close();}
+});
+
+test('an in-flight sign-in cannot restore a revoked device or cross the password reset fence',async()=>{
+ const f=await fixture();try{
+  const db=adapter(f.db),vault=await createVault('ef'.repeat(32)),devices=createDeviceStore(db,vault),store=createD1Store(db,{recoveryEnabled:true});
+  const browser=key(8200),hash=await digest(browser),{sub}=await subscription();
+  const request=new Request(origin+'/api/auth/login',{headers:{cookie:PUSH_COOKIE+'='+browser}});
+  const fresh=n=>({session_hash:key(n),subject:'partner',encrypted_credentials:'test',created_at:now+10,expires_at:now+90,idle_expires_at:now+60});
+  const register=()=>devices.register('partner',f.hashes.partner,sub,now,hash,true);
+  const prepare=()=>preparePushLogin(db,vault,request,sub,'partner',now+1,true);
+  const first=await register(),pending=await prepare();
+  await devices.revoke('partner',f.hashes.partner,first.device.id,now+2);
+  assert.deepEqual(await store.replace(null,fresh(8210),now,pending.move),{pushRetained:false});
+  assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+  await register();const race=await prepare();
+  assert.equal(await store.beginReset('partner','reset-claim',now+3),true);
+  assert.equal(await store.replace(null,fresh(8211),now,race.move),false);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM push_devices WHERE sealed_subscription IS NOT NULL').get().n,0);
+ }finally{f.db.close();}
+});
+
+test('retention requires matching local permission intent, browser cookie and subscription keys',async()=>{
+ for(const scenario of ['lost-cookie','changed-keys','permission-off','stale-provider']){
+  const f=await fixture();try{
+   const db=adapter(f.db),vault=await createVault('ab'.repeat(32)),d=createDeviceStore(db,vault),{sub}=await subscription();
+   const browser=key(8300),request=new Request(origin+'/api/auth/login',{headers:scenario==='lost-cookie'?{}:{cookie:PUSH_COOKIE+'='+browser}});
+   await d.register('partner',f.hashes.partner,sub,now,await digest(browser),true);
+   const proof=scenario==='changed-keys'?{...sub,keys:{...sub.keys,auth:b64(randomBytes(16))}}:scenario==='stale-provider'?{...sub,expirationTime:(now-1)*1000}:sub;
+   assert.equal(await preparePushLogin(db,vault,request,proof,'partner',now+1,scenario!=='permission-off'),null);
+   assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+  }finally{f.db.close();}
+ }
 });

@@ -1,6 +1,7 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {returnUrl,recoveryUrl} from '../../../src/features/auth/session-navigation';
+import {pushLoginProof,finishPushLogin} from '../../../src/features/notifications/device-client';
 import {Header} from '../../../src/components/Header/Header';
 import {NotificationBell} from '../../../src/features/notifications/NotificationBell';
 import {useBalancePrivacy} from '../../../src/features/finance/useFinance';
@@ -24,6 +25,7 @@ const registration={pushManager:{
 }};
 workers.register=async url=>{check(url==='/sw.js','wrong service worker');return registration;};
 workers.ready=Promise.resolve(registration);
+workers.getRegistration=async()=>registration;
 Object.defineProperty(navigator,'serviceWorker',{value:workers});
 Object.defineProperty(navigator,'standalone',{get:()=>installed});
 Object.defineProperty(window,'Notification',{value:{get permission(){return permission;}}});
@@ -152,6 +154,11 @@ async function run(){
  failDevice=false;await click('Enable on this device');
  await wait(()=>button('Renew on this device'),'unconfirmed registration');
  check(deviceWrites.length===2&&deviceWrites.at(-1)[0]==='POST'&&dialog().textContent.includes('This device'),'device display');
+ check(deviceWrites.at(-1)[1].keepActive===true&&deviceWrites.at(-1)[1].subscription.endpoint==='synthetic-only','missing ongoing enrollment consent');
+ const loginProof=await pushLoginProof();
+ check(loginProof.keepDevice&&loginProof.proof.endpoint==='synthetic-only','existing installation proof missing');
+ await finishPushLogin(loginProof.keepDevice,true);
+ check(subscribed&&subscriptions===2&&unsubscribed===1,'re-login changed OS subscription');
  failDevice=true;await click('Renew on this device');await wait(()=>dialog()?.textContent.includes('Couldn’t confirm'),'failed renewal not indicated');
  check(unsubscribed===1&&subscribed,'failed renewal cancelled previous subscription');
  failDevice=false;await click('Revoke · This device');await click('Keep device');
@@ -159,6 +166,14 @@ async function run(){
  await click('Revoke · This device');await click('Revoke device');
  await wait(()=>dialog()?.textContent.includes('Device revoked.'),'revocation confirmation');
  check(devices.length===0&&deviceWrites.at(-1)[0]==='DELETE'&&deviceWrites.at(-1)[1].deviceId===currentDevice.id,'wrong revocation');
+ devices=[{...currentDevice,expiresAt:null}];
+ await remount('#notifications');await click('Notification preferences');
+ await wait(()=>dialog()?.textContent.includes('Active until turned off'),'ongoing label missing');
+ check(!button('Renew on this device')&&!dialog().textContent.includes('9999'),'ongoing device solicited renewal');
+ await remount('#notifications','ms');await click('Pilihan pemberitahuan');
+ await wait(()=>dialog()?.textContent.includes('Aktif sehingga dimatikan'),'Malay ongoing label missing');
+ await finishPushLogin(true,false);
+ check(!subscribed&&unsubscribed===2,'unconfirmed re-login retained local subscription');
  permission='denied';await remount('#notifications','ms');await click('Pilihan pemberitahuan');
  await wait(()=>dialog()?.textContent.includes('Pemberitahuan disekat'),'denial guidance');
  check(!dialog().querySelector('.notification-device-action')&&subscriptions===3,'permission re-prompt');

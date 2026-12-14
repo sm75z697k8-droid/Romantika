@@ -9,22 +9,22 @@ const copy={
   title:'Device notifications',install:'On iPhone, open Romantika in Safari, tap Share, choose Add to Home Screen, then open the new icon.',
   unsupported:'This browser doesn’t support notifications.',blocked:'Notifications are blocked. On iPhone, check Settings → Notifications → Romantika.',
   enable:'Enable on this device',register:'Register this device',renew:'Renew on this device',preparing:'Preparing notifications…',pending:'Confirming…',
-  privacy:'Lock screen alerts say only that you have an update. Registration lasts up to 30 days. Signing out or signing in again ends it.',
+  privacy:'Lock screen alerts say only that you have an update. Alerts stay on when you sign back into the same account. Sign out, switch accounts or revoke this device to stop them.',
   unavailable:'Couldn’t confirm device registration.',retry:'Try again',active:'Device registration confirmed.',
   devices:'Registered devices',thisDevice:'This device',other:'Device',revoke:'Revoke',confirm:'Revoke device',cancel:'Keep device',
   question:'Stop future alerts on this device?',revoked:'Device revoked.',revokeFailed:'Couldn’t confirm revocation. Check your devices again.',
-  date:'Expires',paused:'Choose and save at least one alert above to receive updates.',saveFirst:'Save your choices above before enabling notifications.',
+  ongoing:'Active until turned off',date:'Expires',paused:'Choose and save at least one alert above to receive updates.',saveFirst:'Save your choices above before enabling notifications.',
   disabled:'Push delivery is not available yet.'
  },
  ms:{
   title:'Pemberitahuan peranti',install:'Pada iPhone, buka Romantika dalam Safari, ketik Kongsi, pilih Tambah ke Skrin Utama, kemudian buka ikon baharu.',
   unsupported:'Pelayar ini tidak menyokong pemberitahuan.',blocked:'Pemberitahuan disekat. Pada iPhone, semak Tetapan → Pemberitahuan → Romantika.',
   enable:'Dayakan pada peranti ini',register:'Daftar peranti ini',renew:'Perbaharui pada peranti ini',preparing:'Menyediakan pemberitahuan…',pending:'Mengesahkan…',
-  privacy:'Skrin kunci hanya menunjukkan bahawa ada kemas kini. Pendaftaran sah sehingga 30 hari dan tamat apabila anda log keluar atau log masuk semula.',
+  privacy:'Skrin kunci hanya menunjukkan bahawa ada kemas kini. Pemberitahuan kekal aktif apabila anda log masuk semula ke akaun yang sama. Log keluar, tukar akaun atau batalkan pendaftaran peranti untuk menghentikannya.',
   unavailable:'Pendaftaran peranti tidak dapat disahkan.',retry:'Cuba lagi',active:'Pendaftaran peranti disahkan.',
   devices:'Peranti berdaftar',thisDevice:'Peranti ini',other:'Peranti',revoke:'Batalkan',confirm:'Batalkan peranti',cancel:'Kekalkan peranti',
   question:'Hentikan pemberitahuan baharu pada peranti ini?',revoked:'Pendaftaran peranti dibatalkan.',revokeFailed:'Pembatalan tidak dapat disahkan. Semak peranti anda semula.',
-  date:'Tamat',paused:'Pilih dan simpan sekurang-kurangnya satu jenis pemberitahuan di atas.',saveFirst:'Simpan pilihan di atas sebelum mendayakan pemberitahuan.',
+  ongoing:'Aktif sehingga dimatikan',date:'Tamat',paused:'Pilih dan simpan sekurang-kurangnya satu jenis pemberitahuan di atas.',saveFirst:'Simpan pilihan di atas sebelum mendayakan pemberitahuan.',
   disabled:'Penghantaran push belum tersedia.'
  }
 };
@@ -100,9 +100,9 @@ export function DeviceSettings({locale,alerts,dirty}:{locale:Locale;alerts:boole
      {dirty||!alerts?<p>{dirty?c.saveFirst:c.paused}</p>:null}
      {(!dirty||alerts||current)&&<>
       <p>{c.privacy}</p>
-      <button type="button" className="notification-device-action" onClick={()=>void enable()} disabled={busy||dirty||!registration}>
+      {(!current||current.renewable||permission!=='granted')&&<button type="button" className="notification-device-action" onClick={()=>void enable()} disabled={busy||dirty||!registration}>
        {busy&&!confirm?c.pending:current?c.renew:alerts?c.enable:c.register}
-      </button>
+      </button>}
      </>}
     </>}
    </div>}
@@ -114,7 +114,7 @@ export function DeviceSettings({locale,alerts,dirty}:{locale:Locale;alerts:boole
     return <div className="notification-device" key={device.id}>
      <div className="notification-device-line">
       <Smartphone size={19} aria-hidden="true"/>
-      <div><strong>{name}</strong><small>{c.date} · {dates.format(device.expiresAt*1000)}</small></div>
+      <div><strong>{name}</strong><small>{device.expiresAt===null?c.ongoing:c.date+' · '+dates.format(device.expiresAt*1000)}</small></div>
       <button type="button" className="notification-text-action" disabled={busy} aria-expanded={confirm===device.id} aria-label={c.revoke+' · '+name} onClick={()=>{setNotice(null);setConfirm(confirm===device.id?null:device.id);}}>{c.revoke}</button>
      </div>
      {confirm===device.id&&<div className="notification-revoke">

@@ -1,6 +1,9 @@
 # V0.10.3 — Delivered with Care · Phase D release candidate
 
 ## Release gate: HOLD
+
+The [Duet device policy](duet.md#ongoing-device-notifications) supersedes the original 30-day limit and automatic revocation on same-account login for new ongoing enrollments. The notes below describe the original Phase D implementation. All activation and recovery checks still apply.
+
 NOTIFICATIONS_ENABLED, PUSH_ENABLED and PUSH_SCHEMA_READY remain false. Do not apply production migrations or activate delivery until the final device-session tests and real installed-iPhone tests pass. An independently revocable, explicit 30-day push installation lease is now staged: short web-session expiry does not authorize web access or cancel an otherwise valid push lease. A dedicated HttpOnly Secure SameSite=Strict cookie binds the browser installation; sign-in and sign-out revoke existing browser registrations even after the web cookie expires. On sign-in, possession of the current subscription endpoint and both key values provides a revocation-only fallback if the installation cookie was lost. This cannot grant account access or transfer an endpoint to another account. Explicit session revocation, password recovery and session deletion trigger immediate credential erasure. If both cookie and local subscription proof are lost, server-side revocation cannot identify that installation: the lease remains bounded and messages contain generic copy only; revoke it manually from device settings. Provider-accepted messages cannot be recalled, and a previously accepted push may still set a stale generic badge. Test sign-out, account switching, expired sessions, badge off, background and multiple devices in real Safari before activation.
 
 ## Schema and recovery
