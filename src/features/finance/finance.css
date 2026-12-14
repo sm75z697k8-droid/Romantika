@@ -324,6 +324,7 @@
  .duet-cta{min-height:calc(16px + 2.7em)}
 }
 @container fund-card (max-width:12rem){
+ .finance-fund-header h2{letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
  .duet-goal{min-height:calc(18px + 9.8em)}
  .duet-cta{min-height:calc(16px + 4.05em)}
 }
