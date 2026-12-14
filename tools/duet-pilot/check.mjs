@@ -44,7 +44,7 @@ async function localBrowser(){
   const chunks=[];for await(const c of req)chunks.push(c);
   const headers=new Headers({'content-type':'application/json',cookie:req.headers.cookie||'',origin});
   const response=await worker.fetch(new Request(origin+req.url,{headers,method:req.method,body:chunks.length?Buffer.concat(chunks):undefined}),env);
-  res.writeHead(response.status,Object.fromEntries(response.headers));res.end(new Uint8Array(await response.arrayBuffer()));
+  res.writeHead(response.status,{...Object.fromEntries(response.headers),'set-cookie':response.headers.getSetCookie()});res.end(new Uint8Array(await response.arrayBuffer()));
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  // Pipe the ephemeral code directly to the local browser harness.
@@ -82,6 +82,7 @@ try{
   const sub={endpoint:'https://web.push.apple.com/synthetic-test',expirationTime:null,keys:{auth:randomBytes(16).toString('base64url'),p256dh:Buffer.from(await crypto.subtle.exportKey('raw',keys.publicKey)).toString('base64url')}};
   await call(devices,'POST',sub);
   const device=(await call(devices)).devices[0];assert.equal(device.current,true);
+  assert.equal(device.expiresAt,Number(env.PILOT_END));assert.equal(device.renewable,false);
   const job={kind:'contribution',expireSession:false};
   assert.ok((await call(queue,'POST',job)).dueAt>=now()+89);
   await call(queue,'POST',job,409);await worker.scheduled({},env);assert.equal(sent,0);
@@ -94,6 +95,14 @@ try{
   await call(devices,'DELETE',{deviceId:device.id});await call(queue,'POST',job);await run();assert.equal(sent,2);
   await call(devices,'POST',sub);await call(queue,'POST',{...job,expireSession:true});
   await call(endpoint,'GET',undefined,401);await run();assert.equal(sent,3);
+  const before=await db.prepare('SELECT id,after_seq,sealed_subscription FROM push_devices WHERE revoked_at IS NULL').first();
+  const restored=await call('/api/pilot/login','POST',{code,subscription:sub,keepDevice:true});
+  assert.equal(restored.pushRetained,true);
+  assert.deepEqual(await db.prepare('SELECT id,after_seq,sealed_subscription FROM push_devices WHERE revoked_at IS NULL').first(),before);
+  assert.equal((await call(devices)).devices[0].current,true);
+  // A second rotation with a still-present session cookie exercises the old-session trigger.
+  assert.equal((await call('/api/pilot/login','POST',{code,subscription:sub,keepDevice:true})).pushRetained,true);
+  await call(queue,'POST',job);await run();assert.equal(sent,4);
   await call('/api/pilot/login','POST',{code});assert.equal((await call(devices)).devices.length,0);
   await call(devices,'POST',sub);await call('/api/pilot/logout','POST',{});await call(endpoint,'GET',undefined,401);
   await call('/api/pilot/login','POST',{code});await call(devices,'POST',sub);

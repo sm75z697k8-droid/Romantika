@@ -43,9 +43,13 @@ export function createAuthHandler({enabled=false,origin,sessions,verifyPassword,
       const authStartedAt=now();
       const identity=await verifyPassword({email:body.email,password:body.password});
       stage='AUTH-SESSION';
-      if(identity?.subject&&beforeSession)await beforeSession(request,body,now());
-      const created=await sessions.start(identity,id,authStartedAt);
-      return created?json({ok:true},200,sessionCookie(created.id,created.maxAge)):json({error:'invalid_credentials'},401);
+      const device=identity?.subject&&beforeSession?await beforeSession(request,body,now(),identity.subject):null;
+      const created=await sessions.start(identity,id,authStartedAt,device?.move);
+      if(!created)return json({error:'invalid_credentials'},401);
+      const retained=device&&created.pushRetained===true;
+      const response=json(retained?{ok:true,pushRetained:true}:{ok:true},200,sessionCookie(created.id,created.maxAge));
+      if(retained)response.headers.append('set-cookie',device.cookie);
+      return response;
     }catch(error){
       if(error instanceof AuthFailure){
         if(error.code==='invalid_credentials')return json({error:'invalid_credentials'},401);

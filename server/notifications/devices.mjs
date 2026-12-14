@@ -7,6 +7,9 @@ const deviceJoin=" JOIN workspace_members m ON m.workspace_id=d.workspace_id AND
 const active="d.revoked_at IS NULL AND d.expires_at>?";
 const allowed=" AND EXISTS(SELECT 1 FROM notification_preferences p WHERE p.workspace_id=d.workspace_id AND p.recipient_id=d.recipient_id AND p.joined_at=d.joined_at AND (p.contributions=1 OR p.corrections=1))";
 const projection="d.id,d.created_at AS createdAt,d.expires_at AS expiresAt";
+// The existing non-null integer column uses a reserved upper bound for a
+// subscription with no provider expiry. Never display it as a calendar date.
+const UNTIL_REVOKED=253402300799;
 export function createDeviceStore(db,vault){
  return {
   async read(subject,hash,now,browserHash=null){
@@ -14,11 +17,14 @@ export function createDeviceStore(db,vault){
    const r=await db.batch([db.prepare(scope).bind(...args),db.prepare("SELECT "+projection+",CASE WHEN d.browser_hash=? THEN 1 ELSE 0 END AS is_current FROM ("+scope+") a JOIN push_devices d ON d.workspace_id=a.workspace_id AND d.recipient_id=a.user_id AND d.joined_at=a.joined_at"+deviceJoin+" WHERE "+active+" ORDER BY d.created_at DESC").bind(browserHash,...args,now)]);
    return r[0].results.length===1?r[1].results.map(({id,createdAt,expiresAt,is_current})=>({id,createdAt,expiresAt,current:is_current===1})):null;
   },
-  async register(subject,hash,raw,now,browserHash){
+  async register(subject,hash,raw,now,browserHash,keepActive=false){
    if(!token(browserHash))return {status:'invalid'};
    const sub=validateSubscription(raw);if(!sub)return {status:'invalid'};
    try{await crypto.subtle.importKey('raw',unb64(sub.keys.p256dh),{name:'ECDH',namedCurve:'P-256'},false,[]);}catch{return {status:'invalid'};}
-   const expires=Math.min(now+30*86400,sub.expirationTime===null?Number.MAX_SAFE_INTEGER:Math.floor(sub.expirationTime/1000));if(expires<=now)return {status:'invalid'};
+   const providerEnd=sub.expirationTime===null?UNTIL_REVOKED:Math.floor(sub.expirationTime/1000);
+   if(providerEnd<=now||providerEnd>UNTIL_REVOKED)return {status:'invalid'};
+   // Legacy direct requests keep their original 30-day consent.
+   const expires=keepActive===true?providerEnd:Math.min(now+30*86400,providerEnd);
    const endpointHash=await digest(sub.endpoint),id=randomId(),args=[subject,hash,now,now],sealed=await vault.seal(sub,'push:'+endpointHash+':'+subject);
    // An endpoint is never reassigned to another account, even after revocation.
    // Renewals require the current membership and a valid session. All enrollments
@@ -39,12 +45,18 @@ export function createDeviceStore(db,vault){
 const json=(data,status=200,clear=false)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer',...(clear?{'set-cookie':clearCookie()}:{})}});
 export const PUSH_COOKIE='__Host-romantika_push';
 export function readPushCookie(request){const values=(request.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(PUSH_COOKIE+'='));const value=values.length===1?values[0].slice(PUSH_COOKIE.length+1):null;return token(value)?value:null;}
-const pushCookie=id=>PUSH_COOKIE+'='+id+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000';
+// This random installation identifier is never a login credential. Refresh
+// only on device setup or verified continuity, independently of web access.
+export const pushCookie=id=>PUSH_COOKIE+'='+id+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=34560000';
 export async function revokeBrowserPush(db,request,now){const browser=readPushCookie(request);if(browser)await db.batch([db.prepare("UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE browser_hash=? AND revoked_at IS NULL").bind(now,await digest(browser))]);}
 // A valid browser subscription is a revocation-only proof, never an account or enrollment credential.
 export async function revokeSubscriptionProof(db,vault,raw,now){const sub=validateSubscription(raw);if(!sub)return;const hash=await digest(sub.endpoint),row=await db.prepare('SELECT id,recipient_id,sealed_subscription FROM push_devices WHERE endpoint_hash=? AND revoked_at IS NULL').bind(hash).first();if(!row)return;const stored=await vault.open(row.sealed_subscription,'push:'+hash+':'+row.recipient_id);if(stored.endpoint!==sub.endpoint||stored.keys.auth!==sub.keys.auth||stored.keys.p256dh!==sub.keys.p256dh)return;await db.batch([db.prepare('UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE id=? AND sealed_subscription=? AND revoked_at IS NULL').bind(now,row.id,row.sealed_subscription)]);}
 function withBrowserCookie(response,id){response.headers.append('set-cookie',pushCookie(id));return response;}
-export function createDeviceHandler({enabled=false,origin,sessions,store,publicKey,now=()=>Math.floor(Date.now()/1000)}){
+export function createDeviceHandler({enabled=false,origin,sessions,store,publicKey,availableUntil=null,now=()=>Math.floor(Date.now()/1000)}){
+ const presentDevice=device=>{
+  if(availableUntil!==null&&device.expiresAt>=availableUntil)return {...device,expiresAt:availableUntil,renewable:false};
+  return {...device,expiresAt:device.expiresAt===UNTIL_REVOKED?null:device.expiresAt};
+ };
  return async request=>{try{
   const u=new URL(request.url);
   if(u.origin!==origin||u.pathname!=='/api/notifications/devices'||u.search||request.headers.get('sec-fetch-site')==='cross-site')return json({error:'forbidden'},403);
@@ -59,14 +71,15 @@ export function createDeviceHandler({enabled=false,origin,sessions,store,publicK
    // credential, hash, or subscription material is sent in the response body.
    const installation=readPushCookie(request)||randomId();
    const devices=await store.read(identity.subject,hash,t,await digest(installation));
-   return devices?withBrowserCookie(json({publicKey,devices}),installation):json({error:'not_permitted'},403);
+   return devices?withBrowserCookie(json({publicKey,devices:devices.map(presentDevice)}),installation):json({error:'not_permitted'},403);
   }
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
   const body=await readBody(request);
   const browser=readPushCookie(request);
   if(request.method==='POST'&&!browser)return json({error:'device_cookie_required'},409);
-  const r=request.method==='POST'?await store.register(identity.subject,hash,body,t,await digest(browser)):body&&Object.keys(body).length===1?await store.revoke(identity.subject,hash,body.deviceId,t):{status:'invalid'};
-  return r.status==='saved'?(r.device?withBrowserCookie(json({device:r.device}),browser):json({saved:true})):json({error:r.status==='denied'?'not_permitted':r.status==='missing'?'not_found':r.status==='conflict'?'device_conflict':'invalid_request'},r.status==='denied'?403:r.status==='missing'?404:r.status==='conflict'?409:400);
+  const keepActive=body?.keepActive===true&&Object.keys(body).length===2&&Object.hasOwn(body,'subscription');
+  const r=request.method==='POST'?await store.register(identity.subject,hash,keepActive?body.subscription:body,t,await digest(browser),keepActive):body&&Object.keys(body).length===1?await store.revoke(identity.subject,hash,body.deviceId,t):{status:'invalid'};
+  return r.status==='saved'?(r.device?withBrowserCookie(json({device:presentDevice(r.device)}),browser):json({saved:true})):json({error:r.status==='denied'?'not_permitted':r.status==='missing'?'not_found':r.status==='conflict'?'device_conflict':'invalid_request'},r.status==='denied'?403:r.status==='missing'?404:r.status==='conflict'?409:400);
  }catch{return json({error:'unavailable'},503);}};
 }
 const deliveryJoin=" FROM push_deliveries q JOIN push_devices d ON d.id=q.device_id AND d.workspace_id=q.workspace_id AND d.recipient_id=q.recipient_id AND d.joined_at=q.joined_at"+deviceJoin+" JOIN notification_inbox n ON n.workspace_id=q.workspace_id AND n.recipient_id=q.recipient_id AND n.joined_at=q.joined_at AND n.event_id=q.event_id JOIN notification_eligible_events e ON e.workspace_id=q.workspace_id AND e.event_id=q.event_id JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at JOIN auth_allowed_users su ON su.subject=sender.user_id AND su.enabled=1 JOIN notification_preferences p ON p.workspace_id=q.workspace_id AND p.recipient_id=q.recipient_id AND p.joined_at=q.joined_at";

@@ -5,7 +5,7 @@ import '../../src/styles/tokens.css';
 import '../../src/styles/base.css';
 import {Header} from '../../src/components/Header/Header';
 import {NotificationBell} from '../../src/features/notifications/NotificationBell';
-import {clearLocalPush,localPushProof,standalone} from '../../src/features/notifications/device-client';
+import {clearLocalPush,pushLoginProof,finishPushLogin,standalone} from '../../src/features/notifications/device-client';
 import {useBalancePrivacy} from '../../src/features/finance/useFinance';
 import './pilot.css';
 
@@ -51,8 +51,9 @@ function Pilot(){
   e.currentTarget.reset();
   void run(async()=>{
    if(!/^[0-9a-f]{32}$/.test(code))throw Error('invalid_code');
-   await api('login',{code,subscription:await localPushProof()});
-   await clearLocalPush();await refresh();
+   const {proof,keepDevice}=await pushLoginProof();
+   const result=await api('login',{code,subscription:proof,keepDevice});
+   await finishPushLogin(keepDevice,result.pushRetained);await refresh();
   });
  }
  const schedule=kind=>run(async()=>{
@@ -83,7 +84,7 @@ function Pilot(){
     <p>Try a partner alert with a sample RM1.00 contribution. No money moves.</p>
     <section>
      <button className="row" onClick={showBell}><Bell size={21}/>Notification settings<ChevronRight size={18}/></button>
-     <p>Tap the bell, then <b>Choose alerts</b> or the settings icon. Turn on partner contributions and corrections, save, then tap <b>Enable on this device</b> and allow notifications.</p>
+     <p>This pilot ends after 48 hours. Tap the bell, then <b>Choose alerts</b> or the settings icon. Turn on partner contributions and corrections, save, then tap <b>Enable on this device</b> and allow notifications.</p>
      <div className="status"><span>Contributions</span><b>{data.alerts.contributions?'On':'Off'}</b></div>
      <div className="status"><span>Corrections</span><b>{data.alerts.corrections?'On':'Off'}</b></div>
      <div className="status"><span>Registered devices</span><b>{data.devices}</b></div>
@@ -102,7 +103,7 @@ function Pilot(){
      <button className="quiet" onClick={toggle}>{hidden?'Show sample amounts':'Hide sample amounts'}</button>
      <button className="quiet" onClick={()=>setLocale(x=>x==='en'?'ms':'en')}>{locale==='en'?'Bahasa Melayu inbox':'English inbox'}</button>
      <label className="check"><input type="checkbox" checked={expire} onChange={e=>setExpire(e.target.checked)}/>Expire the test session after scheduling</label>
-     <p>Test sessions last 30 minutes. Signing in again revokes this registration. Enable it again to continue.</p>
+     <p>The test sign-in lasts 30 minutes. Alerts can continue between sign-ins on this device until the pilot ends. Sign out to stop them.</p>
      <p>Test ends {new Date(data.expiresAt*1000).toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'})} MYT.</p>
     </details>
     <button className="quiet" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});setData(null);await clearLocalPush();})}>Sign out of Duet Test</button>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, Heart, LockKeyhole, Mail, Info, ShieldCheck } from 'lucide-react';
 import { Header } from '../../components/Header/Header';
 import './login.css';
-import {localPushProof,clearLocalPush} from '../notifications/device-client';
+import {pushLoginProof,finishPushLogin} from '../notifications/device-client';
 import {returnUrl} from './session-navigation';
 
 export function LoginScreen() {
@@ -30,9 +30,14 @@ export function LoginScreen() {
     submitting.current=true;
     setBusy(true);setMessage('');
     try{
-      const pushSubscription=await Promise.race([localPushProof(),new Promise<null>(resolve=>window.setTimeout(()=>resolve(null),750))]);
-      const r=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({email,password,...(pushSubscription?{pushSubscription}:{})})});
-      if(r.ok){setPassword('');await Promise.race([clearLocalPush(),new Promise<void>(resolve=>window.setTimeout(resolve,750))]);window.location.replace(returnUrl());return;}
+      const {proof:pushSubscription,keepDevice}=await pushLoginProof();
+      const r=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({email,password,...(pushSubscription?{pushSubscription,keepDevice}:{})})});
+      if(r.ok){
+        setPassword('');
+        const result=await r.json().catch(()=>null);
+        await finishPushLogin(keepDevice,result?.pushRetained);
+        window.location.replace(returnUrl());return;
+      }
       let reference='';
       if(r.status>=500){try{const data=await r.json();if(typeof data.reference==='string'&&/^AUTH-[A-Z]+$/.test(data.reference))reference=' ('+data.reference+')';}catch{/* generic failure */}}
       setMessage(r.status===429?'Too many attempts. Try again later.':r.status===401?'Unable to sign in. Check your email and password.':'Sign-in is unavailable. Please try again.'+reference);

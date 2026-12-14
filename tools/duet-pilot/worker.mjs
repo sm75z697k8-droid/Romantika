@@ -2,7 +2,8 @@
 import {digest,randomId,readCookie,sessionCookie,clearCookie,createVault} from '../../server/auth/session.mjs';
 import {readBody} from '../../server/profile/handler.mjs';
 import {createNotificationHandler,createNotificationStore} from '../../server/notifications/handler.mjs';
-import {createDeviceHandler,createDeviceStore,createDeliveryRunner,revokeBrowserPush,revokeSubscriptionProof} from '../../server/notifications/devices.mjs';
+import {preparePushLogin} from '../../server/notifications/continuity.mjs';
+import {createDeviceHandler,createDeviceStore,createDeliveryRunner,revokeBrowserPush} from '../../server/notifications/devices.mjs';
 import {createPushTransport} from '../../server/notifications/web-push.mjs';
 import {createContributionStore} from '../../server/finance/contributions.mjs';
 import {html,client,sw,manifest,css,iconPng} from './assets.mjs';
@@ -40,22 +41,27 @@ export default {
     if(p==='/manifest.webmanifest')return asset(manifest,'application/manifest+json');
     if(p==='/pilot.css')return asset(css,'text/css; charset=utf-8');
     if(p==='/brand/app-icon-192.png')return asset(Uint8Array.from(atob(iconPng),c=>c.charCodeAt(0)),'image/png');
-    if(p==='/health')return json({pilot:true,build:'2af4698',expiresAt:Number(env.PILOT_END)});
+    if(p==='/health')return json({pilot:true,build:'duet-continuity',expiresAt:Number(env.PILOT_END)});
    }
    if(!p.startsWith('/api/'))return json({error:'not_found'},404);
    if(req.method!=='GET'&&(req.headers.get('origin')!==env.PILOT_ORIGIN||!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||'')))return json({error:'forbidden'},403);
    if(!await marked(db))return json({error:'pilot_unavailable'},503);
    if(p==='/api/pilot/login'&&req.method==='POST'){
-    const body=await readBody(req);if(!body||typeof body.code!=='string'||!/^[a-f0-9]{32}$/.test(body.code)||Object.keys(body).some(k=>!['code','subscription'].includes(k)))return json({error:'invalid_code'},401);
+    const body=await readBody(req);if(!body||typeof body.code!=='string'||!/^[a-f0-9]{32}$/.test(body.code)||Object.keys(body).some(k=>!['code','subscription','keepDevice'].includes(k)))return json({error:'invalid_code'},401);
     const ip=req.headers.get('cf-connecting-ip')||'unknown',bucket=await digest('pilot:'+ip);
     const rate=await db.prepare("INSERT INTO auth_rate_limits(bucket,attempts,expires_at) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END,expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING attempts").bind(bucket,t+300,t,t).first();
     if(rate.attempts>10)return json({error:'rate_limited'},429);
     if(await digest(body.code)!==env.PILOT_ACCESS_HASH)return json({error:'invalid_code'},401);
-    await revokeBrowserPush(db,req,t);if(body.subscription)await revokeSubscriptionProof(db,await createVault(env.PUSH_VAULT_KEY),body.subscription,t);
+    const device=await preparePushLogin(db,await createVault(env.PUSH_VAULT_KEY),req,body.subscription,PARTNER,t,body.keepDevice);
     const old=readCookie(req),id=randomId(),hash=await digest(id),end=Math.min(t+28800,Number(env.PILOT_END));
-    const batch=[];if(old)batch.push(db.prepare("UPDATE auth_sessions SET revoked_at=? WHERE session_hash=? AND revoked_at IS NULL").bind(t,await digest(old)));
-    batch.push(db.prepare("INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)").bind(hash,PARTNER,'synthetic-pilot-only',t,end,Math.min(t+1800,end)));await db.batch(batch);
-    return json({ok:true},200,sessionCookie(id,end-t));
+    const batch=[db.prepare("INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)").bind(hash,PARTNER,'synthetic-pilot-only',t,end,Math.min(t+1800,end))];
+    if(device)batch.push(device.move(hash,t));
+    if(old)batch.push(db.prepare("UPDATE auth_sessions SET revoked_at=? WHERE session_hash=? AND revoked_at IS NULL").bind(t,await digest(old)));
+    const results=await db.batch(batch);
+    const retained=device&&results[1].results.length===1;
+    const response=json(retained?{ok:true,pushRetained:true}:{ok:true},200,sessionCookie(id,end-t));
+    if(retained)response.headers.append('set-cookie',device.cookie);
+    return response;
    }
    if(p==='/api/pilot/logout'&&req.method==='POST'){
     await revokeBrowserPush(db,req,t);const id=readCookie(req);if(id)await db.prepare("UPDATE auth_sessions SET revoked_at=? WHERE session_hash=? AND subject=? AND revoked_at IS NULL").bind(t,await digest(id),PARTNER).run();
@@ -64,7 +70,7 @@ export default {
    const id=readCookie(req);if(!(await session(db,id,t)))return json({error:'sign_in_required'},401,clearCookie());
    const hash=await digest(id),sessions={authenticate:async id=>session(db,id,now())},store=createNotificationStore(db);
    if(p==='/api/notifications')return createNotificationHandler({enabled:true,origin:env.PILOT_ORIGIN,sessions,store})(req);
-   if(p==='/api/notifications/devices'){const v=await createVault(env.PUSH_VAULT_KEY),tr=await transport(env);return createDeviceHandler({enabled:true,origin:env.PILOT_ORIGIN,sessions,store:createDeviceStore(db,v),publicKey:tr.publicKey})(req);}
+   if(p==='/api/notifications/devices'){const v=await createVault(env.PUSH_VAULT_KEY),tr=await transport(env);return createDeviceHandler({enabled:true,availableUntil:Number(env.PILOT_END),origin:env.PILOT_ORIGIN,sessions,store:createDeviceStore(db,v),publicKey:tr.publicKey})(req);}
    if(p==='/api/pilot/status'&&req.method==='GET')return json({...await status(db),expiresAt:Number(env.PILOT_END)});
    if(p==='/api/pilot/queue'&&req.method==='POST'){
     const body=await readBody(req);if(!body||Object.keys(body).length!==2||!['contribution','correction'].includes(body.kind)||typeof body.expireSession!=='boolean')return json({error:'invalid_request'},400);

@@ -1,13 +1,14 @@
 import {syncBadge} from './badge.mjs';
-type Device={id:string;createdAt:number;expiresAt:number;current:boolean};
+type Device={id:string;createdAt:number;expiresAt:number|null;current:boolean;renewable?:boolean};
 function parseDevice(value:unknown,enrolled=false):Device{
  const d=value as Device;
  if(!d||typeof d.id!=='string'||!/^[a-f0-9]{64}$/.test(d.id)||
-    !Number.isSafeInteger(d.createdAt)||d.createdAt<0||!Number.isSafeInteger(d.expiresAt)||
-    d.expiresAt<=d.createdAt||d.expiresAt>253402300799||(!enrolled&&typeof d.current!=='boolean')){
+    !Number.isSafeInteger(d.createdAt)||d.createdAt<0||
+    (d.renewable!==undefined&&typeof d.renewable!=='boolean')||
+    (d.expiresAt!==null&&(!Number.isSafeInteger(d.expiresAt)||d.expiresAt<=d.createdAt||d.expiresAt>253402300799))||(!enrolled&&typeof d.current!=='boolean')){
   throw Error('Invalid device');
  }
- return {id:d.id,createdAt:d.createdAt,expiresAt:d.expiresAt,current:enrolled||d.current};
+ return {id:d.id,createdAt:d.createdAt,expiresAt:d.expiresAt,current:enrolled||d.current,renewable:d.renewable!==false&&d.expiresAt!==null};
 }
 export type DeviceConfig={publicKey:string;devices:Device[]};
 const endpoint='/api/notifications/devices';
@@ -33,7 +34,7 @@ export async function enablePush(registration:ServiceWorkerRegistration,publicKe
  const sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(publicKey)});
  try{
   signal.throwIfAborted();
-  const r=await fetch(endpoint,{method:'POST',signal,credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(sub.toJSON())});
+  const r=await fetch(endpoint,{method:'POST',signal,credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({keepActive:true,subscription:sub.toJSON()})});
   if(!r.ok)throw Error('Registration not confirmed');
   return parseDevice((await r.json()).device,true);
  }catch(e){
@@ -48,6 +49,17 @@ export async function revokeDevice(id:string){
 export async function localPushProof():Promise<PushSubscriptionJSON|null>{
  if(!('serviceWorker' in navigator))return null;
  try{const r=await navigator.serviceWorker.getRegistration('/');const sub=await r?.pushManager.getSubscription();return sub?.toJSON()??null;}catch{return null;}
+}
+// Only inspect a subscription the user previously enabled. Never request
+// permission, subscribe, or restore from saved credentials during login.
+export async function pushLoginProof(){
+ const proof=await Promise.race([localPushProof(),new Promise<null>(resolve=>window.setTimeout(()=>resolve(null),3000))]);
+ const keepDevice=!!proof&&pushSupported()&&standalone()&&Notification.permission==='granted';
+ return {proof,keepDevice};
+}
+export async function finishPushLogin(keepDevice:boolean,retained:unknown){
+ if(keepDevice&&retained===true)return;
+ await Promise.race([clearLocalPush(),new Promise<void>(resolve=>window.setTimeout(resolve,750))]);
 }
 export async function clearLocalPush(){
  void syncBadge(navigator,0);
