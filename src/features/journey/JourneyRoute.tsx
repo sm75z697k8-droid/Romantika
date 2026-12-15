@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {RefreshCw,X,ImagePlus} from 'lucide-react';
+import {RefreshCw,ImagePlus} from 'lucide-react';
 import {JourneyPage,type JourneyDay,type JourneyPhoto} from './JourneyPage';
 import {prepareJourneyPhoto,uploadJourneyPhoto,type PreparedPhoto} from './upload';
 import './journey.css';
@@ -39,7 +39,7 @@ async function patchJourney(body:object,signal:AbortSignal){
  if(!data?.saved||!int(data.saved.revision))throw Error('unconfirmed');
 }
 type Item={file:File;prepared?:PreparedPhoto;state:'ready'|'working'|'done'|'failed'};
-function UploadEditor({date:initial,c,onFinish,onClose,onChanged,onDenied}:{date?:string;c:Copy;onFinish:()=>void;onClose:()=>void;onChanged:()=>void;onDenied:()=>void}){
+function UploadEditor({date:initial,c,onFinish,onClose,onDenied}:{date?:string;c:Copy;onFinish:()=>void;onClose:()=>void;onDenied:()=>void}){
  const [date,setDate]=useState(initial??today()),[items,setItems]=useState<Item[]>([]),[busy,setBusy]=useState(false),[started,setStarted]=useState(false),[error,setError]=useState('');
  const running=useRef(false),abort=useRef<AbortController|null>(null);
  useEffect(()=>()=>{abort.current?.abort()},[]);
@@ -49,7 +49,7 @@ function UploadEditor({date:initial,c,onFinish,onClose,onChanged,onDenied}:{date
   running.current=true;setBusy(true);setStarted(true);setError('');
   const controller=new AbortController();abort.current=controller;
   const update=(i:number,item:Item)=>setItems(list=>list.map((p,j)=>i===j?item:p));
-  let changed=false,failed=false;
+  let failed=false;
   try{
    for(let i=0;i<items.length;i++){
     if(controller.signal.aborted)break;
@@ -62,10 +62,10 @@ function UploadEditor({date:initial,c,onFinish,onClose,onChanged,onDenied}:{date
      update(i,{...item,prepared,state:'working'});
      await uploadJourneyPhoto(prepared,date,controller.signal);
      if(controller.signal.aborted)break;
-     changed=true;update(i,{...item,prepared:undefined,state:'done'});
-    }catch(e){if(controller.signal.aborted)break;failed=true;update(i,{...item,prepared,state:'failed'});if(e instanceof Error&&e.message==='unauthorized'){onDenied();break}}
+     update(i,{...item,prepared:undefined,state:'done'});
+    }catch(e){if(controller.signal.aborted)break;failed=true;update(i,{...item,prepared,state:'failed'});if(e instanceof Error&&['unauthorized','not_permitted'].includes(e.message)){onDenied();break}}
    }
-   if(!controller.signal.aborted){if(failed)setError(c.uploadError);if(changed)onChanged()}
+   if(!controller.signal.aborted){if(failed)setError(c.uploadError)}
   }finally{running.current=false;if(!controller.signal.aborted)setBusy(false)}
  }
  return <form className="journey-form" onSubmit={e=>{e.preventDefault();void run()}}>
@@ -124,7 +124,7 @@ export function JourneyRoute({locale}:{locale:Locale}){
    <JourneyPage locale={locale} photos={snapshot?.photos??[]} days={snapshot?.days??[]} loading={!snapshot} onAdd={snapshot?date=>open({kind:'upload',date}):undefined} onEditDay={snapshot?(day,photos)=>open({kind:'day',day,photos}):undefined} onEditCaption={snapshot?photo=>open({kind:'caption',photo}):undefined}/>
   </>}
   <dialog className="journey-editor" ref={dialog} aria-label={editor?.kind==='upload'?c.add:editor?.kind==='day'?c.edit:c.caption} onCancel={e=>e.preventDefault()}>
-   {editor&&<><h2>{editor.kind==='upload'?c.add:editor.kind==='day'?c.edit:c.caption}</h2>{editor.kind==='upload'?<UploadEditor c={c} date={editor.date} onFinish={finish} onClose={finish} onChanged={()=>void refresh()} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
+   {editor&&<><h2>{editor.kind==='upload'?c.add:editor.kind==='day'?c.edit:c.caption}</h2>{editor.kind==='upload'?<UploadEditor c={c} date={editor.date} onFinish={finish} onClose={finish} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
   </dialog>
  </div>
 }
