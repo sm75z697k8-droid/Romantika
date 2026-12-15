@@ -1,6 +1,6 @@
-import {digest,randomId,readCookie,clearCookie} from '../auth/session.mjs';
+import {createVault,digest,randomId,readCookie,clearCookie} from '../auth/session.mjs';
 import {readBody} from '../profile/handler.mjs';
-import {validateSubscription,unb64} from './web-push.mjs';
+import {createPushTransport,validateSubscription,unb64} from './web-push.mjs';
 import {reconcileRecentStatement} from './handler.mjs';
 const token=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const scope="SELECT m.workspace_id,m.user_id,m.joined_at FROM workspace_members m JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1 JOIN auth_sessions s ON s.subject=m.user_id WHERE m.user_id=? AND s.session_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.idle_expires_at>?";
@@ -86,49 +86,88 @@ export function createDeviceHandler({enabled=false,origin,sessions,store,publicK
 const deliveryJoin=" FROM push_deliveries q JOIN push_devices d ON d.id=q.device_id AND d.workspace_id=q.workspace_id AND d.recipient_id=q.recipient_id AND d.joined_at=q.joined_at"+deviceJoin+" JOIN notification_inbox n ON n.workspace_id=q.workspace_id AND n.recipient_id=q.recipient_id AND n.joined_at=q.joined_at AND n.event_id=q.event_id JOIN notification_eligible_events e ON e.workspace_id=q.workspace_id AND e.event_id=q.event_id JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at JOIN auth_allowed_users su ON su.subject=sender.user_id AND su.enabled=1 JOIN notification_preferences p ON p.workspace_id=q.workspace_id AND p.recipient_id=q.recipient_id AND p.joined_at=q.joined_at";
 const eligible="d.revoked_at IS NULL AND d.expires_at>? AND e.created_at>? AND n.read_at IS NULL AND e.sender_id<>d.recipient_id AND e.event_seq>d.after_seq AND ((e.kind='contribution' AND p.contributions=1 AND e.event_seq>p.contribution_after) OR (e.kind='reversal' AND p.corrections=1 AND e.event_seq>p.correction_after))";
 const retryDelay=(attempt,header,now)=>{const parsed=header&&(/^\d+$/.test(header)?Number(header):Math.ceil(Date.parse(header)/1000-now));return Math.min(3600,Math.max(60*2**(attempt-1),Number.isFinite(parsed)?parsed:0));};
-export function createDeliveryRunner({db,vault,transport,openSender=()=>({vault,transport}),maxJobs=10,clock=()=>Math.floor(Date.now()/1000)}){
+const dueJobs=" FROM push_deliveries q JOIN finance_events e ON e.workspace_id=q.workspace_id AND e.id=q.event_id WHERE q.attempts<5 AND ((q.state='pending' AND q.next_at<=?) OR (q.state='sending' AND q.lease_until<=?)) ORDER BY q.next_at,e.event_seq,q.device_id";
+const claimJob="UPDATE push_deliveries SET state='sending',attempts=attempts+1,lease=?,lease_until=? WHERE ";
+const verifyJob="SELECT q.device_id,q.event_id,d.sealed_subscription,d.endpoint_hash,d.recipient_id,e.created_at,p.badge"+deliveryJoin+" WHERE q.state='sending' AND q.lease=? AND q.lease_until>? AND "+eligible;
+const verify=(db,lease,t)=>db.prepare(verifyJob).bind(lease,t,t,t-86400);
+const emptyRun=()=>({accepted:0,retried:0,discarded:0});
+export function createDeliveryRunner({db,vault,transport,openSender,senderKeys,maxJobs=10,clock=()=>Math.floor(Date.now()/1000)}){
  if(!Number.isSafeInteger(maxJobs)||maxJobs<1||maxJobs>10)throw Error('invalid delivery limit');
  return async()=>{
   const now=clock(),cutoff=now-86400;
-  // Reconcile missed events, erase stale subscriptions, maintain the queue
-  // and select only opaque IDs in one transaction, including on idle ticks.
-  const batch=await db.batch([
+  const maintenance=[
    reconcileRecentStatement(db,now),
    db.prepare("UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE revoked_at IS NULL AND (expires_at<=? OR NOT EXISTS(SELECT 1 FROM auth_sessions s WHERE s.session_hash=push_devices.session_hash AND s.subject=push_devices.recipient_id AND s.revoked_at IS NULL) OR NOT EXISTS(SELECT 1 FROM workspace_members m JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1 WHERE m.workspace_id=push_devices.workspace_id AND m.user_id=push_devices.recipient_id AND m.joined_at=push_devices.joined_at))").bind(now,now),
    db.prepare("UPDATE push_deliveries SET state='discarded',lease=NULL,lease_until=NULL WHERE state IN ('pending','sending') AND (state='pending' OR lease_until<=?) AND (attempts>=5 OR NOT EXISTS(SELECT 1"+deliveryJoin+" WHERE q.device_id=push_deliveries.device_id AND q.event_id=push_deliveries.event_id AND "+eligible+"))").bind(now,now,cutoff),
-   db.prepare("INSERT INTO push_deliveries(workspace_id,recipient_id,joined_at,event_id,device_id,state,next_at) SELECT n.workspace_id,n.recipient_id,n.joined_at,n.event_id,d.id,'pending',? FROM notification_inbox n JOIN push_devices d ON d.workspace_id=n.workspace_id AND d.recipient_id=n.recipient_id AND d.joined_at=n.joined_at"+deviceJoin+" JOIN notification_eligible_events e ON e.workspace_id=n.workspace_id AND e.event_id=n.event_id JOIN notification_preferences p ON p.workspace_id=n.workspace_id AND p.recipient_id=n.recipient_id AND p.joined_at=n.joined_at JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at JOIN auth_allowed_users su ON su.subject=sender.user_id AND su.enabled=1 WHERE "+eligible+" ON CONFLICT(device_id,event_id) DO NOTHING").bind(now,now,cutoff),
-   db.prepare("SELECT q.device_id,q.event_id FROM push_deliveries q JOIN finance_events e ON e.workspace_id=q.workspace_id AND e.id=q.event_id WHERE q.attempts<5 AND ((q.state='pending' AND q.next_at<=?) OR (q.state='sending' AND q.lease_until<=?)) ORDER BY q.next_at,e.event_seq,q.device_id LIMIT ?").bind(now,now,maxJobs)
-  ]);
-  const candidates=batch.at(-1).results;
-  if(!candidates.length)return {accepted:0,retried:0,discarded:0};
-  // Open keys once per non-empty run. Setup failures leave attempts untouched.
-  const sender=await openSender();
+   db.prepare("INSERT INTO push_deliveries(workspace_id,recipient_id,joined_at,event_id,device_id,state,next_at) SELECT n.workspace_id,n.recipient_id,n.joined_at,n.event_id,d.id,'pending',? FROM notification_inbox n JOIN push_devices d ON d.workspace_id=n.workspace_id AND d.recipient_id=n.recipient_id AND d.joined_at=n.joined_at"+deviceJoin+" JOIN notification_eligible_events e ON e.workspace_id=n.workspace_id AND e.event_id=n.event_id JOIN notification_preferences p ON p.workspace_id=n.workspace_id AND p.recipient_id=n.recipient_id AND p.joined_at=n.joined_at JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at JOIN auth_allowed_users su ON su.subject=sender.user_id AND su.enabled=1 WHERE "+eligible+" ON CONFLICT(device_id,event_id) DO NOTHING").bind(now,now,cutoff)
+  ];
+  // The scheduled path takes one job. Select it in ledger order, claim it
+  // and check consent under that same lease in a single D1 transaction.
+  // Concurrent runs cannot claim the same unexpired job.
+  // A custom opener may perform arbitrary I/O, including revocation.
+  // Keep that path's separate claim after the opener has finished.
+  const single=maxJobs===1&&!openSender,firstLease=single?randomId():null;
+  const batch=await db.batch([...maintenance,...(single?[
+   db.prepare(claimJob+"rowid=(SELECT q.rowid"+dueJobs+" LIMIT 1) RETURNING device_id,event_id,attempts").bind(firstLease,now+60,now,now),
+   verify(db,firstLease,now)
+  ]:[
+   db.prepare("SELECT q.device_id,q.event_id"+dueJobs+" LIMIT ?").bind(now,now,maxJobs)
+  ])]);
+  const candidates=batch.at(single?-2:-1).results;
+  if(!candidates.length)return emptyRun();
+  // Opening the sender only imports local keys. An invalid configuration
+  // must not burn an attempt or disturb a newer owner's lease.
+  let sender;
+  try{
+   if(openSender)sender=await openSender();
+   else if(senderKeys)sender={
+    vault:await createVault(senderKeys.vaultKey),
+    transport:await createPushTransport({privateJwk:senderKeys.privateJwk,contact:senderKeys.contact})
+   };
+   else sender={vault,transport};
+  }
+  catch(error){
+   if(single)await db.batch([db.prepare("UPDATE push_deliveries SET state='pending',attempts=attempts-1,lease=NULL,lease_until=NULL WHERE device_id=? AND event_id=? AND state='sending' AND lease=?").bind(candidates[0].device_id,candidates[0].event_id,firstLease)]);
+   throw error;
+  }
   let accepted=0,retried=0,discarded=0;
   for(const candidate of candidates){
-   const t=clock(),lease=randomId(),args=[candidate.device_id,candidate.event_id];
-   // Claim one job at a time and recheck consent under that exact lease.
-   // Never prefetch a second device's credentials while awaiting a send.
-   const [claimed,verified]=await db.batch([
-    db.prepare("UPDATE push_deliveries SET state='sending',attempts=attempts+1,lease=?,lease_until=? WHERE device_id=? AND event_id=? AND attempts<5 AND ((state='pending' AND next_at<=?) OR (state='sending' AND lease_until<=?)) RETURNING attempts").bind(lease,t+60,...args,t,t),
-    db.prepare("SELECT d.sealed_subscription,d.endpoint_hash,d.recipient_id,e.created_at,p.badge"+deliveryJoin+" WHERE q.device_id=? AND q.event_id=? AND q.lease=? AND "+eligible).bind(...args,lease,t,t-86400)
-   ]);
-   const claim=claimed.results[0];
-   if(!claim)continue;
-   const row=verified.results[0];
+   const t=clock(),lease=firstLease??randomId(),args=[candidate.device_id,candidate.event_id];
+   let claim=candidate,row;
+   if(single){
+    // A slow batch or key import may cross a deadline. Never use a stale
+    // snapshot after a clock change or send after losing the lease.
+    if(t>=now+60)continue;
+    const verified=t===now?batch.at(-1):(await db.batch([verify(db,lease,t)]))[0];
+    row=verified.results[0];
+   }else{
+    // Only one device's credentials may be opened at a time.
+    const [claimed,verified]=await db.batch([
+     db.prepare(claimJob+"device_id=? AND event_id=? AND attempts<5 AND ((state='pending' AND next_at<=?) OR (state='sending' AND lease_until<=?)) RETURNING attempts").bind(lease,t+60,...args,t,t),
+     verify(db,lease,t)
+    ]);
+    claim=claimed.results[0];
+    if(!claim)continue;
+    row=verified.results[0];
+   }
    let state='discarded',next=t,revoked=false;
-   if(row&&row.created_at<=t){
+   if(row&&row.device_id===candidate.device_id&&row.event_id===candidate.event_id&&row.created_at<=t){
     try{
      const sub=await sender.vault.open(row.sealed_subscription,'push:'+row.endpoint_hash+':'+row.recipient_id);
      const tag=(await digest(candidate.event_id+':'+candidate.device_id)).slice(0,32);
+     if(clock()>=(single?now:t)+60)continue;
      const result=await sender.transport.send(sub,tag,t,Math.min(3600,86400-(t-row.created_at)),row.badge===1);
      if(result.status>=200&&result.status<300)state='accepted';
      else if(result.status===404||result.status===410)revoked=true;
      else if((result.status===429||result.status===408||result.status>=500)&&claim.attempts<5){state='pending';next=t+retryDelay(claim.attempts,result.retryAfter,t);}
     }catch{if(claim.attempts<5){state='pending';next=t+retryDelay(claim.attempts,null,t);}}
    }
-   const statements=[db.prepare("UPDATE push_deliveries SET state=?,next_at=?,lease=NULL,lease_until=NULL WHERE device_id=? AND event_id=? AND lease=?").bind(state,next,...args,lease)];
-   if(revoked&&row)statements.push(db.prepare("UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE id=? AND sealed_subscription=? AND revoked_at IS NULL").bind(t,candidate.device_id,row.sealed_subscription));
-   await db.batch(statements);
+   // A late 410 must not revoke a renewed device or a newer lease owner's
+   // registration. Check ownership in the very same transaction as completion.
+   const statements=[];
+   if(revoked&&row)statements.push(db.prepare("UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE id=? AND sealed_subscription=? AND revoked_at IS NULL AND EXISTS(SELECT 1 FROM push_deliveries WHERE device_id=? AND event_id=? AND state='sending' AND lease=?)").bind(t,candidate.device_id,row.sealed_subscription,...args,lease));
+   statements.push(db.prepare("UPDATE push_deliveries SET state=?,next_at=?,lease=NULL,lease_until=NULL WHERE device_id=? AND event_id=? AND state='sending' AND lease=? RETURNING state").bind(state,next,...args,lease));
+   if(!(await db.batch(statements)).at(-1).results.length)continue;
    if(state==='accepted')accepted++;else if(state==='pending')retried++;else discarded++;
   }
   return {accepted,retried,discarded};

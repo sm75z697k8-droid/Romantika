@@ -152,6 +152,156 @@ test('idle runs take one database trip, sender setup failures preserve queued wo
  }finally{f.db.close();}
 });
 
+async function oneJob(f){
+ const db=adapter(f.db),vault=await createVault('64'.repeat(32)),fund=await setup(f);
+ const h=f.hashes,n=createNotificationStore(db),devices=createDeviceStore(db,vault);
+ await n.updatePreferences('partner',h.partner,prefs(),now);
+ const {sub}=await subscription('single-claim');
+ const d=await devices.register('partner',h.partner,sub,now,key(9440),true);
+ const add=async(i=1)=>createContributionStore(db).change('owner',h.owner,entry(fund,9440+i,101),now);
+ const job=()=>f.db.prepare('SELECT state,attempts,lease,next_at FROM push_deliveries').get();
+ return {db,vault,n,devices,id:d.device.id,add,job};
+}
+
+test('single scheduled delivery opens keys only on demand and releases a failed setup without spending an attempt',async()=>{
+ const f=await fixture();
+ try{
+  const {db:base,vault,add,job}=await oneJob(f);
+  let trips=0;
+  const db={prepare:base.prepare,batch(s){trips++;return base.batch(s);}};
+  const config={db,maxJobs:1,clock:()=>now};
+  const broken=createDeliveryRunner({...config,senderKeys:{vaultKey:'invalid'}});
+  assert.equal((await broken()).accepted,0);
+  assert.equal(trips,1);
+  await add();
+  await assert.rejects(broken(),/Invalid session encryption key/);
+  assert.deepEqual({...job()},{state:'pending',attempts:0,lease:null,next_at:now});
+  trips=0;
+  const send=createDeliveryRunner({...config,vault,transport:{send:async()=>({status:201})}});
+  assert.equal((await send()).accepted,1);
+  assert.equal(trips,2);
+  assert.equal((await send()).accepted,0);
+  assert.equal(trips,3);
+  assert.equal(job().attempts,1);
+  assert.equal((await f.summary.read('owner',f.hashes.owner,now)).balanceSen,167101);
+ }finally{f.db.close();}
+});
+
+test('overlapping ticks and a 429 retry produce one successful handoff with the original tag',async()=>{
+ const f=await fixture();
+ try{
+  const {db,vault,add,job}=await oneJob(f);await add();
+  let t=now;
+  const tags=[];
+  const tick=createDeliveryRunner({db,vault,maxJobs:1,clock:()=>t,transport:{async send(_,tag){
+   tags.push(tag);
+   return tags.length===1?{status:429,retryAfter:'180'}:{status:201};
+  }}});
+  const race=()=>Promise.all(Array.from({length:8},()=>tick()));
+  assert.equal((await race()).filter(r=>r.retried===1).length,1);
+  assert.equal(job().next_at,now+180);
+  t+=179;await race();assert.equal(tags.length,1);
+  t++;assert.equal((await race()).filter(r=>r.accepted===1).length,1);
+  assert.deepEqual(tags,[tags[0],tags[0]]);
+  assert.deepEqual({...job()},{state:'accepted',attempts:2,lease:null,next_at:t});
+ }finally{f.db.close();}
+});
+
+test('parallel ticks claim different items, with bounded retries and no lost inbox records',async()=>{
+ const f=await fixture();
+ try{
+  const {db,vault,add,id,n}=await oneJob(f);
+  const remaining=new Map(),attempts=new Map(),success=new Set();
+  const count=20;
+  for(let i=1;i<=count;i++){
+   const event=await add(i);
+   const tag=(await digest(event.receipt.eventId+':'+id)).slice(0,32);
+   remaining.set(tag,(i-1)%5);
+  }
+  let t=now;
+  const tick=createDeliveryRunner({db,vault,maxJobs:1,clock:()=>t,transport:{async send(_,tag){
+   if(!remaining.has(tag)||success.has(tag))throw Error('duplicate or unexpected tag');
+   attempts.set(tag,(attempts.get(tag)??0)+1);
+   if(remaining.get(tag)>0){
+    remaining.set(tag,remaining.get(tag)-1);
+    return {status:503};
+   }
+   success.add(tag);return {status:201};
+  }}});
+  // Four simultaneous handlers must each take one distinct job while
+  // respecting the backoff set by earlier rounds.
+  for(let round=0;round<5;round++){
+   for(let i=0;i<count-4*round;i+=4){
+    const results=await Promise.all(Array.from({length:4},()=>tick()));
+    for(const result of results)assert.equal(result.accepted+result.retried,1);
+   }
+   assert.equal(success.size,4*(round+1));
+   assert.deepEqual(await tick(),{accepted:0,retried:0,discarded:0});
+   t+=60*2**round;
+  }
+  const rows=f.db.prepare('SELECT state,attempts,lease FROM push_deliveries').all();
+  assert.equal(rows.length,count);
+  assert.ok(rows.every(r=>r.state==='accepted'&&r.lease===null));
+  assert.equal(rows.reduce((sum,r)=>sum+r.attempts,0),60);
+  assert.equal([...attempts.values()].reduce((sum,x)=>sum+x,0),60);
+  assert.equal((await n.read('partner',f.hashes.partner,now)).unread,count);
+  assert.equal((await f.summary.read('owner',f.hashes.owner,now)).balanceSen,167000+101*count);
+ }finally{f.db.close();}
+});
+
+test('slow claim rechecks consent and cannot deliver after revocation',async()=>{
+ const f=await fixture();
+ try{
+  const {db:base,vault,devices,id,add,job}=await oneJob(f);await add();
+  let t=now,sends=0;
+  const db={prepare:base.prepare,async batch(s){
+   const result=await base.batch(s);
+   if(t===now)await devices.revoke('partner',f.hashes.partner,id,++t);
+   return result;
+  }};
+  const tick=createDeliveryRunner({db,vault,maxJobs:1,clock:()=>t,transport:{async send(){sends++;return {status:201};}}});
+  assert.equal((await tick()).discarded,1);
+  assert.equal(sends,0);
+  assert.equal(job().state,'discarded');
+ }finally{f.db.close();}
+});
+
+test('an expired claim cannot send and its next owner can safely resume',async()=>{
+ const f=await fixture();
+ try{
+  const {db,vault,add,job}=await oneJob(f);await add();
+  let t=now,sends=0;
+  const tick=createDeliveryRunner({db,maxJobs:1,clock:()=>t,vault:{async open(...args){
+   if(t===now)t+=60;
+   return vault.open(...args);
+  }},transport:{async send(){sends++;return {status:201};}}});
+  assert.equal((await tick()).accepted,0);
+  assert.equal(sends,0);
+  assert.equal((await tick()).accepted,1);
+  assert.equal(sends,1);
+  assert.equal(job().attempts,2);
+ }finally{f.db.close();}
+});
+
+test('late provider rejection cannot revoke a device after a replacement lease succeeds',async()=>{
+ const f=await fixture();
+ try{
+  const {db,vault,add,job}=await oneJob(f);await add();
+  let t=now,calls=0,second;
+  const tick=createDeliveryRunner({db,vault,maxJobs:1,clock:()=>t,transport:{async send(){
+   if(++calls===1){
+    t+=61;second=await tick();return {status:410};
+   }
+   return {status:201};
+  }}});
+  const stale=await tick();
+  assert.equal(stale.discarded,0);
+  assert.equal(second.accepted,1);
+  assert.equal(job().state,'accepted');
+  assert.equal(f.db.prepare('SELECT count(*) n FROM push_devices WHERE revoked_at IS NULL AND sealed_subscription IS NOT NULL').get().n,1);
+ }finally{f.db.close();}
+});
+
 test('one-job runs expose all inbox entries, preserve ledger order and let due work pass a backed-off job',async()=>{
  const f=await fixture();
  try{
