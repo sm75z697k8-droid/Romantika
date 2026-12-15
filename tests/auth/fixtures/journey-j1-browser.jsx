@@ -38,12 +38,12 @@ async function run(){
  check(document.activeElement===all('.journey-postcard')[1],'postcard return focus');
  let cases=0;
  for(const locale of ['en','ms'])for(const width of [280,335,390,560,760])for(const scale of [1,2])for(const theme of ['light','dark']){
-  configure(s=>({...s,locale}));host.style.width=width+'px';document.documentElement.style.fontSize=16*scale+'px';document.documentElement.dataset.theme=theme;await pause();
+  configure(s=>({...s,locale}));frameElement.style.width=width+'px';host.style.width='100%';document.documentElement.style.fontSize=16*scale+'px';document.documentElement.dataset.theme=theme;await pause();
   const section=q('.journey-page'),ctx=[locale,width,scale,theme].join('/');
-  check(section.scrollWidth<=section.clientWidth+1,'trail overflow '+ctx);
-  for(const e of all('.journey-postcard')){check(e.getBoundingClientRect().height>=44,'tap '+ctx);check(e.scrollWidth<=e.clientWidth+1,'postcard overflow '+ctx)}
+  check(window.innerWidth===width,'viewport '+ctx);check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'page overflow '+ctx);check(section.scrollWidth<=section.clientWidth+1,'trail overflow '+ctx);
+  for(const e of all('.journey-postcard')){check(e.getBoundingClientRect().height>=44,'tap '+ctx);check(e.scrollWidth<=e.clientWidth+1,'postcard overflow '+ctx);const a=e.getBoundingClientRect(),b=e.querySelector('.journey-print').getBoundingClientRect();check(b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1,'rotated print clearance '+ctx)}
   all('.journey-postcard')[1].click();await wait(()=>all('.journey-thumb').length===6,'album '+ctx);
-  check(section.scrollWidth<=section.clientWidth+1,'album overflow '+ctx);
+  check(section.scrollWidth<=section.clientWidth+1,'album overflow '+ctx);check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'album page overflow '+ctx);
   q('.journey-back').click();await wait(()=>all('.journey-postcard').length===2,'return '+ctx);cases++;
  }
  configure(s=>({...s,mode:'empty'}));await wait(()=>q('.journey-empty'),'empty state');check(!q('.journey-postcard'),'empty has fake posts');
