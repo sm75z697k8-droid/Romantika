@@ -5,7 +5,7 @@ import {mkdir,open,readdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createCipheriv,createDecipheriv,randomBytes,createHash} from 'node:crypto';
 import {sanitizeJpeg} from '../../server/journey/image.mjs';
-const JOURNEY_VERSION='romantika-durable-v6',JOURNEY_LIMIT=32*1024*1024,JOURNEY_METADATA_LIMIT=128*1024*1024,ARCHIVE_MEDIA_LIMIT=5000000000;
+const JOURNEY_CORE_VERSION='romantika-durable-v7',JOURNEY_VERSION='romantika-durable-v6',JOURNEY_LIMIT=32*1024*1024,JOURNEY_METADATA_LIMIT=128*1024*1024,ARCHIVE_MEDIA_LIMIT=5000000000;
 const STAGED=new URL('../../server/journey/staged-migrations/',import.meta.url),JOURNEY_MIGRATIONS=['013_journey_photos.sql','014_journey_editing.sql','015_journey_lifecycle.sql','016_journey_maintenance.sql'];
 const VERSION='romantika-durable-v1',FINANCE_VERSION='romantika-durable-v2',MANAGEMENT_VERSION='romantika-durable-v3',CONTRIBUTION_VERSION='romantika-durable-v4',NOTIFICATION_VERSION='romantika-durable-v5',LIMIT=1024*1024;
 const DIR=new URL('../../server/migrations/',import.meta.url);
@@ -33,9 +33,10 @@ const journeyDatabases=new WeakSet();
 const DURABLE=['auth_allowed_users','profiles','workspaces','workspace_members'];
 const EPHEMERAL=Object.keys(COLUMNS).filter(t=>!DURABLE.includes(t));
 const financeDatabases=new WeakSet(),managementDatabases=new WeakSet(),contributionDatabases=new WeakSet(),notificationDatabases=new WeakSet();
-const formatOf=db=>journeyDatabases.has(db)?JOURNEY_VERSION:notificationDatabases.has(db)?NOTIFICATION_VERSION:contributionDatabases.has(db)?CONTRIBUTION_VERSION:managementDatabases.has(db)?MANAGEMENT_VERSION:financeDatabases.has(db)?FINANCE_VERSION:VERSION;
-const columnsOf=format=>format===JOURNEY_VERSION?{...columnsOf(NOTIFICATION_VERSION),...JOURNEY_COLUMNS,...JOURNEY_EPHEMERAL}:format===NOTIFICATION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS,...NOTIFICATION_COLUMNS,...PUSH_COLUMNS}:format===CONTRIBUTION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS}:format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
-const durableOf=format=>format===JOURNEY_VERSION?[...durableOf(NOTIFICATION_VERSION),...Object.keys(JOURNEY_COLUMNS)]:format===NOTIFICATION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS),...Object.keys(NOTIFICATION_COLUMNS)]:format===CONTRIBUTION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS)]:format===MANAGEMENT_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS)]:format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
+const isJourneyFormat=f=>f===JOURNEY_VERSION||f===JOURNEY_CORE_VERSION;
+const formatOf=db=>journeyDatabases.has(db)?(notificationDatabases.has(db)?JOURNEY_VERSION:JOURNEY_CORE_VERSION):notificationDatabases.has(db)?NOTIFICATION_VERSION:contributionDatabases.has(db)?CONTRIBUTION_VERSION:managementDatabases.has(db)?MANAGEMENT_VERSION:financeDatabases.has(db)?FINANCE_VERSION:VERSION;
+const columnsOf=format=>format===JOURNEY_CORE_VERSION?{...columnsOf(CONTRIBUTION_VERSION),...JOURNEY_COLUMNS,...JOURNEY_EPHEMERAL}:format===JOURNEY_VERSION?{...columnsOf(NOTIFICATION_VERSION),...JOURNEY_COLUMNS,...JOURNEY_EPHEMERAL}:format===NOTIFICATION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS,...NOTIFICATION_COLUMNS,...PUSH_COLUMNS}:format===CONTRIBUTION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS}:format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
+const durableOf=format=>format===JOURNEY_CORE_VERSION?[...durableOf(CONTRIBUTION_VERSION),...Object.keys(JOURNEY_COLUMNS)]:format===JOURNEY_VERSION?[...durableOf(NOTIFICATION_VERSION),...Object.keys(JOURNEY_COLUMNS)]:format===NOTIFICATION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS),...Object.keys(NOTIFICATION_COLUMNS)]:format===CONTRIBUTION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS)]:format===MANAGEMENT_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS)]:format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
 const ORDER={journey_photos:'id',journey_days:'workspace_id,memory_date',notification_preferences:'workspace_id,recipient_id,joined_at',notification_inbox:'workspace_id,recipient_id,joined_at,event_id',finance_contribution_attributions:'event_id',finance_account_changes:'change_seq',finance_accounts:'id',finance_events:'event_seq',finance_goals:'workspace_id,revision',auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=()=>{throw new Error('Backup or restore validation failed');};
@@ -60,7 +61,7 @@ function schema(db){
  if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').all().length)fail();
 }
 export function createRehearsalDatabase({finance=false,management=finance,contributions=false,notifications=false,journey=false}={}){
- if(contributions&&(!finance||!management)||notifications&&!contributions||journey&&!notifications)fail();
+ if(contributions&&(!finance||!management)||notifications&&!contributions||journey&&!contributions)fail();
  const files=readdirSync(DIR).filter(x=>x.endsWith('.sql')).sort();
  if(!identical(files,MIGRATIONS))fail(); // new migrations must receive an explicit backup review
  const db=new DatabaseSync(':memory:');
@@ -88,8 +89,8 @@ function durableSnapshot(db){
 function keyCheck(key){if(!Buffer.isBuffer(key)||key.length!==32)fail();}
 export function sealSnapshot(payload,key){
  keyCheck(key);
- if(![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION,JOURNEY_VERSION].includes(payload?.format))fail();
- const plain=Buffer.from(JSON.stringify(payload),'utf8');if(plain.length>(payload.format===JOURNEY_VERSION?JOURNEY_METADATA_LIMIT:LIMIT))fail();
+ if(![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION,JOURNEY_VERSION,JOURNEY_CORE_VERSION].includes(payload?.format))fail();
+ const plain=Buffer.from(JSON.stringify(payload),'utf8');if(plain.length>(isJourneyFormat(payload.format)?JOURNEY_METADATA_LIMIT:LIMIT))fail();
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
  cipher.setAAD(Buffer.from(payload.format));
  const encrypted=Buffer.concat([cipher.update(plain),cipher.final()]);
@@ -102,8 +103,8 @@ function decode(s,max){
 export function openSnapshot(envelope,key){
  try{
   keyCheck(key);
-  if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION,JOURNEY_VERSION].includes(envelope.format))fail();
-  const iv=decode(envelope.iv,12),tag=decode(envelope.tag,16),ciphertext=decode(envelope.ciphertext,envelope.format===JOURNEY_VERSION?JOURNEY_METADATA_LIMIT:LIMIT);
+  if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION,JOURNEY_VERSION,JOURNEY_CORE_VERSION].includes(envelope.format))fail();
+  const iv=decode(envelope.iv,12),tag=decode(envelope.tag,16),ciphertext=decode(envelope.ciphertext,isJourneyFormat(envelope.format)?JOURNEY_METADATA_LIMIT:LIMIT);
   if(iv.length!==12||tag.length!==16)fail();
   const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(Buffer.from(envelope.format));d.setAuthTag(tag);
   const plain=Buffer.concat([d.update(ciphertext),d.final()]);
@@ -112,7 +113,7 @@ export function openSnapshot(envelope,key){
   if(!payload||payload.format!==format||!identical(Object.keys(payload).sort(),['data','format'])||!payload.data||!identical(Object.keys(payload.data).sort(),[...durable].sort()))fail();
   for(const t of durable){
    const rows=payload.data[t],cols=t==='auth_allowed_users'?['subject']:columns[t];
-   if(!Array.isArray(rows)||rows.length>(format===JOURNEY_VERSION&&['journey_photos','journey_days'].includes(t)?20000:10000))fail();
+   if(!Array.isArray(rows)||rows.length>(isJourneyFormat(format)&&['journey_photos','journey_days'].includes(t)?20000:10000))fail();
    for(const row of rows){
     if(!row||!identical(Object.keys(row).sort(),[...cols].sort()))fail();
     for(const col of cols){
@@ -135,7 +136,7 @@ export function openSnapshot(envelope,key){
 export function restoreSnapshot(envelope,key){return restoreDurable(envelope,key,false);}
 function restoreDurable(envelope,key,withJourney){
  // No target path, D1 binding, network transport or production credential can be supplied.
- const payload=openSnapshot(envelope,key),journey=payload.format===JOURNEY_VERSION;if(journey!==withJourney)fail();const finance=payload.format!==VERSION,notifications=payload.format===NOTIFICATION_VERSION||journey,contributions=payload.format===CONTRIBUTION_VERSION||notifications,management=payload.format===MANAGEMENT_VERSION||contributions,db=createRehearsalDatabase({finance,management,contributions,notifications,journey}),data=payload.data,columns=columnsOf(payload.format),durable=durableOf(payload.format);
+ const payload=openSnapshot(envelope,key),journey=isJourneyFormat(payload.format);if(journey!==withJourney)fail();const finance=payload.format!==VERSION,notifications=payload.format===NOTIFICATION_VERSION||payload.format===JOURNEY_VERSION,contributions=payload.format===CONTRIBUTION_VERSION||notifications||journey,management=payload.format===MANAGEMENT_VERSION||contributions,db=createRehearsalDatabase({finance,management,contributions,notifications,journey}),data=payload.data,columns=columnsOf(payload.format),durable=durableOf(payload.format);
  try{
   db.exec('BEGIN IMMEDIATE');
   for(const r of data.auth_allowed_users)db.prepare('INSERT INTO auth_allowed_users(subject,enabled) VALUES(?,0)').run(r.subject);
@@ -210,7 +211,7 @@ function mediaCheck(row,bytes){
  const parsed=sanitizeJpeg(bytes);if(!parsed||parsed.width!==row.width||parsed.height!==row.height||!Buffer.from(parsed.bytes).equals(bytes))fail();
 }
 const activeMedia=payload=>payload.data.journey_photos.filter(p=>p.deleted_at===null);
-const mediaAAD=(row,checkpoint)=>Buffer.from(JOURNEY_VERSION+':'+checkpoint+':'+row.id+':'+row.sha256);
+const mediaAAD=(row,checkpoint,format)=>Buffer.from(format+':'+checkpoint+':'+row.id+':'+row.sha256);
 // Offline bounded rehearsal, not a production-scale export/import tool.
 // Require all object bytes and complete durable metadata in one authenticated bundle.
 export function sealJourneyBundle(db,objects,key){
@@ -220,15 +221,15 @@ export function sealJourneyBundle(db,objects,key){
  const metadata=sealSnapshot(payload,key),checkpoint=metadata.iv,media=[];
  for(const row of rows){
   const bytes=objects.get(row.object_key);mediaCheck(row,bytes);
-  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(mediaAAD(row,checkpoint));
+  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(mediaAAD(row,checkpoint,payload.format));
   const ciphertext=Buffer.concat([cipher.update(bytes),cipher.final()]);
   media.push({id:row.id,iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),ciphertext:ciphertext.toString('base64')});
  }
- return {format:JOURNEY_VERSION,metadata,media};
+ return {format:payload.format,metadata,media};
 }
 export function restoreJourneyBundle(bundle,key){
  let db;try{
-  keyCheck(key);if(!bundle||!identical(Object.keys(bundle).sort(),['format','media','metadata'])||bundle.format!==JOURNEY_VERSION||bundle.metadata?.format!==JOURNEY_VERSION||!Array.isArray(bundle.media))fail();
+  keyCheck(key);if(!bundle||!identical(Object.keys(bundle).sort(),['format','media','metadata'])||!isJourneyFormat(bundle.format)||bundle.metadata?.format!==bundle.format||!Array.isArray(bundle.media))fail();
   const payload=openSnapshot(bundle.metadata,key),rows=activeMedia(payload);
   if(rows.length!==bundle.media.length||rows.reduce((n,r)=>n+r.byte_size,0)>JOURNEY_LIMIT)fail();
   const objects=new Map();
@@ -236,7 +237,7 @@ export function restoreJourneyBundle(bundle,key){
    const row=rows[i],entry=bundle.media[i];if(!entry||!identical(Object.keys(entry).sort(),['ciphertext','id','iv','tag'])||entry.id!==row.id)fail();
    const iv=decode(entry.iv,12),tag=decode(entry.tag,16),encrypted=decode(entry.ciphertext,2000000);
    if(iv.length!==12||tag.length!==16)fail();
-   const decipher=createDecipheriv('aes-256-gcm',key,iv);decipher.setAAD(mediaAAD(row,bundle.metadata.iv));decipher.setAuthTag(tag);
+   const decipher=createDecipheriv('aes-256-gcm',key,iv);decipher.setAAD(mediaAAD(row,bundle.metadata.iv,bundle.format));decipher.setAuthTag(tag);
    const bytes=Buffer.concat([decipher.update(encrypted),decipher.final()]);mediaCheck(row,bytes);
    if(objects.has(row.object_key))fail();objects.set(row.object_key,bytes);
   }
@@ -277,15 +278,15 @@ async function safeRead(directory,name,max){
  const handle=await open(join(directory,name),fsFlags.O_RDONLY|fsFlags.O_NOFOLLOW);
  try{const stat=await handle.stat();if(!stat.isFile()||stat.size<1||stat.size>max)fail();const data=await handle.readFile();if(data.length!==stat.size)fail();return data}finally{await handle.close()}
 }
-function encodeMediaFile(row,bytes,key,checkpoint){
- const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(mediaAAD(row,checkpoint));
+function encodeMediaFile(row,bytes,key,checkpoint,format){
+ const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(mediaAAD(row,checkpoint,format));
  const ciphertext=Buffer.concat([cipher.update(bytes),cipher.final()]);
  return Buffer.concat([iv,cipher.getAuthTag(),ciphertext]);
 }
-async function readMediaFile(directory,row,key,checkpoint){
+async function readMediaFile(directory,row,key,checkpoint,format){
  const encrypted=await safeRead(directory,archiveName(row),row.byte_size+28);
  if(encrypted.length!==row.byte_size+28)fail();
- const d=createDecipheriv('aes-256-gcm',key,encrypted.subarray(0,12));d.setAAD(mediaAAD(row,checkpoint));d.setAuthTag(encrypted.subarray(12,28));
+ const d=createDecipheriv('aes-256-gcm',key,encrypted.subarray(0,12));d.setAAD(mediaAAD(row,checkpoint,format));d.setAuthTag(encrypted.subarray(12,28));
  const bytes=Buffer.concat([d.update(encrypted.subarray(28)),d.final()]);mediaCheck(row,bytes);return bytes;
 }
 async function archiveInventory(directory,rows){
@@ -301,7 +302,7 @@ export async function exportJourneyArchive({db,source,directory,key}){
  await mkdir(directory,{mode:0o700});
  for(const row of rows){
   const bytes=await readMedia(source,row);
-  await writeFile(join(directory,archiveName(row)),encodeMediaFile(row,bytes,key,metadata.iv),{flag:'wx',mode:0o600});
+  await writeFile(join(directory,archiveName(row)),encodeMediaFile(row,bytes,key,metadata.iv,metadata.format),{flag:'wx',mode:0o600});
  }
  assertInventory(await inventory(source),rows);
  if(!identical(durableSnapshot(db),payload))fail();
@@ -313,15 +314,15 @@ export async function restoreJourneyArchive({directory,target,key}){
  try{
   keyCheck(key);
   const metadata=JSON.parse((await safeRead(directory,metadataName,Math.ceil(JOURNEY_METADATA_LIMIT/3)*4+4096)).toString('utf8'));
-  if(metadata?.format!==JOURNEY_VERSION)fail();
+  if(!isJourneyFormat(metadata?.format))fail();
   const payload=openSnapshot(metadata,key),rows=archiveRows(payload);
   await archiveInventory(directory,rows);
   // Validate metadata, foreign keys and every image before the first target write.
   db=restoreDurable(metadata,key,true);
-  for(const row of rows)await readMediaFile(directory,row,key,metadata.iv);
+  for(const row of rows)await readMediaFile(directory,row,key,metadata.iv,metadata.format);
   if((await inventory(target)).length!==0)fail();
   for(const row of rows){
-   const bytes=await readMediaFile(directory,row,key,metadata.iv);
+   const bytes=await readMediaFile(directory,row,key,metadata.iv,metadata.format);
    const saved=await target.put(row.object_key,bytes,{onlyIf:{etagDoesNotMatch:'*'},sha256:row.sha256,httpMetadata:{contentType:'image/jpeg',cacheControl:'no-store, private'},customMetadata:{sha256:row.sha256}});
    if(!saved)fail();
    await readMedia(target,row);
@@ -335,10 +336,10 @@ export async function restoreJourneyArchive({directory,target,key}){
 // J5.1: capture from a frozen, read-only D1 snapshot. No user-supplied SQL,
 // no session secrets, no writes to the source. Caller must ensure ALL app
 // mutations are stopped for the entire capture (not just Journey).
-export async function captureDurableSnapshot({query,journey=false,quiescent=false}){
+export async function captureDurableSnapshot({query,journey=false,notifications=true,quiescent=false}){
  if(quiescent!==true||typeof query!=='function')fail();
- const format=journey?JOURNEY_VERSION:NOTIFICATION_VERSION;
- const reference=createRehearsalDatabase({finance:true,management:true,contributions:true,notifications:true,journey});
+ const format=journey?(notifications?JOURNEY_VERSION:JOURNEY_CORE_VERSION):(notifications?NOTIFICATION_VERSION:CONTRIBUTION_VERSION);
+ const reference=createRehearsalDatabase({finance:true,management:true,contributions:true,notifications,journey});
  const schemaQuery="SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT IN ('_cf_KV','d1_migrations') AND tbl_name NOT IN ('_cf_KV','d1_migrations') ORDER BY type,name";
  const normalize=rows=>rows.map(r=>({type:r.type,name:r.name,tbl_name:r.tbl_name,sql:r.sql}));
  try{
@@ -347,9 +348,18 @@ export async function captureDurableSnapshot({query,journey=false,quiescent=fals
   // Accept only these two complete reviewed schemas, never normalize arbitrary SQL.
   const reviewedComment=' -- Shared/private boundaries are deliberately not crossed by transfers in this first scope.\n';
   const withoutComment=expected.map(row=>row.type==='trigger'&&row.name==='finance_event_rules'&&row.tbl_name==='finance_events'?{...row,sql:row.sql.replace(reviewedComment,'')}:row);
+  // Actual production has four explicitly reviewed formatting-only variants.
+  const compactNames=new Set(['auth_activations','auth_password_resets','workspace_invitation_accepted','workspace_owner_created']);
+  const compactReviewed=rows=>rows.map(row=>{
+   if(!compactNames.has(row.name))return row;
+   let sql=row.sql.replace(/\n +/g,' ').replace(/\n/g,' ');
+   if(row.type==='table')sql=sql.replace('( ','(').replace(' )',')');
+   return {...row,sql};
+  });
+  const accepted=[expected,withoutComment,compactReviewed(expected),compactReviewed(withoutComment)];
   async function read(){
    const observed=normalize(await query(schemaQuery));
-   if(!identical(observed,expected)&&!identical(observed,withoutComment))fail();
+   if(!accepted.some(reviewed=>identical(observed,reviewed)))fail();
    if(journey){
     const locks=await query('SELECT singleton,lock_id FROM journey_maintenance ORDER BY singleton');
     const leases=await query('SELECT count(*) AS n FROM journey_mutations');

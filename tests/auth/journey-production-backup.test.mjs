@@ -28,7 +28,7 @@ test('J5.1 secret descriptor: permissions, exact length, error-path zeroing',asy
   await chmod(file,0o600);await writeFile(file,'a'.repeat(65));fd=openSync(file,'r');assert.throws(()=>readArchiveKey(fd),/Invalid archive key/);
  }finally{if(fd!==undefined)closeSync(fd);await rm(dir,{recursive:true,force:true})}
 });
-test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archives, R2 reads, schema and access guards',async()=>{
+for(const notifications of [true,false])test('J5.2 read-only production-shaped capture: exact D1 finances, '+(notifications?'V5/V6':'V4/V7')+' archives, R2 reads, schema and access guards',async()=>{
  const proxy=await getPlatformProxy({configPath:fileURLToPath(new URL('./fixtures/journey-d1-r2.json',import.meta.url)),persist:false,remoteBindings:false,envFiles:[]});
  const targetProxy=await getPlatformProxy({configPath:fileURLToPath(new URL('./fixtures/journey-d1-r2.json',import.meta.url)),persist:false,remoteBindings:false,envFiles:[]});
  const root=await mkdtemp(join(tmpdir(),'romantika-capture-')),keyFile=join(root,'key');let fd,restored;
@@ -36,6 +36,7 @@ test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archive
   const db=proxy.env.DB,bucket=proxy.env.MEDIA,now=2000000000;
   async function migrate(dir){
    for(const file of readdirSync(dir).filter(x=>x.endsWith('.sql')).sort()){
+    if(!notifications&&['011_notifications.sql','012_push.sql'].includes(file))continue;
     const statements=[];let buf='',trigger=false;
     for(const line of readFileSync(new URL(file,dir),'utf8').split('\n')){
      const l=line.trim();if(!l||l.startsWith('--'))continue;
@@ -67,16 +68,23 @@ test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archive
    if(u.pathname.endsWith('/query')){
     assert.equal(opts.method,'POST');const {sql}=JSON.parse(opts.body);assert.match(sql,/^SELECT /);
     assert.ok(!/encrypted_credentials|SELECT \* FROM auth_sessions/.test(sql));
-    const result=await db.prepare(sql).all();return reply({success:true,result:[{success:true,results:result.results,meta:{changed_db:false}}]});
+    const result=await db.prepare(sql).all();
+    const rows=!notifications&&sql.includes('sqlite_schema')?result.results.map(row=>{
+     if(!['auth_activations','auth_password_resets','workspace_invitation_accepted','workspace_owner_created'].includes(row.name))return row;
+     let sql=row.sql.replace(/\n +/g,' ').replace(/\n/g,' ');
+     if(row.type==='table')sql=sql.replace('( ','(').replace(' )',')');
+     return {...row,sql};
+    }):result.results;
+    return reply({success:true,result:[{success:true,results:rows,meta:{changed_db:false}}]});
    }
    assert.equal(opts.method,'GET');
-   if(u.pathname.endsWith('/objects')){const listed=await bucket.list({limit:1000});return reply({success:true,result:listed.objects,result_info:{is_truncated:listed.truncated,cursor:listed.cursor}})}
-   const object=await bucket.get(u.pathname.split('/objects/')[1]);return object?new Response(await object.arrayBuffer()):new Response(null,{status:404});
+   if(u.pathname.endsWith('/objects')){const listed=await bucket.list({limit:1000,...(u.searchParams.has('start_after')?{startAfter:u.searchParams.get('start_after')}:{})});const rows=listed.objects.filter(o=>!u.searchParams.has('start_after')||o.key>u.searchParams.get('start_after'));return reply(notifications?{success:true,result:rows,result_info:{is_truncated:listed.truncated,cursor:listed.cursor}}:{success:true,result:rows})}
+   const object=await bucket.get(decodeURIComponent(u.pathname.split('/objects/')[1]));return object?new Response(await object.arrayBuffer()):new Response(null,{status:404});
   };
   // Diagnostic restricted to synthetic local databases. Keep the strict production
   // comparison unchanged and identify the exact provider schema difference.
   async function compareSyntheticSchema(journey){
-   const expectedDb=createRehearsalDatabase({finance:true,management:true,contributions:true,notifications:true,journey});
+   const expectedDb=createRehearsalDatabase({finance:true,management:true,contributions:true,notifications,journey});
    const sql="SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT IN ('_cf_KV','d1_migrations') AND tbl_name NOT IN ('_cf_KV','d1_migrations') ORDER BY type,name";
    try{
     const expected=expectedDb.prepare(sql).all().map(r=>({...r})),observed=(await db.prepare(sql).all()).results.map(r=>({...r}));
@@ -87,11 +95,12 @@ test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archive
     }
    }finally{expectedDb.close()}
   }
-  await compareSyntheticSchema(false);
-  const cfg={accountId:account,databaseId:database,d1Token:token,r2Token:token,bucketName:'test-journey',quiescent:true,fetcher};
+  if(notifications)await compareSyntheticSchema(false);
+  const cfg={notifications,accountId:account,databaseId:database,d1Token:token,r2Token:token,bucketName:'test-journey',quiescent:true,fetcher};
   await writeFile(keyFile,'a'.repeat(64)+'\n',{mode:0o600});
   fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,directory:join(root,'v5'),keyFd:fd});closeSync(fd);fd=undefined;
-  const v5=restoreSnapshot(JSON.parse(await readFile(join(root,'v5','metadata.json'),'utf8')),Buffer.alloc(32,170));
+  const v5Envelope=JSON.parse(await readFile(join(root,'v5','metadata.json'),'utf8'));assert.equal(v5Envelope.format,notifications?'romantika-durable-v5':'romantika-durable-v4');
+  const v5=restoreSnapshot(v5Envelope,Buffer.alloc(32,170));
   try{assert.equal(v5.prepare('SELECT count(*) n FROM finance_events').get().n,2);assert.equal(v5.prepare('SELECT sum(amount_sen) n FROM finance_events').get().n,6234);assert.equal(v5.prepare('SELECT count(*) n FROM auth_sessions').get().n,0)}finally{v5.close()}
   await migrate(new URL('../../server/journey/staged-migrations/',import.meta.url));
   const id=key(9),obj='journey/v1/'+id+'.jpg',hash=createHash('sha256').update(sample).digest('hex');
@@ -99,15 +108,17 @@ test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archive
   await bucket.put(obj,sample);
   const query=createD1ReadTransport({accountId:account,databaseId:database,token,fetcher});
   await assert.rejects(query('DELETE FROM profiles'),/Read-only/);
-  await assert.rejects(captureDurableSnapshot({query,journey:true}),/validation failed/);
+  await assert.rejects(captureDurableSnapshot({query,notifications,journey:true}),/validation failed/);
   await db.prepare("CREATE TABLE unexpected_schema(x TEXT)").run();
-  await assert.rejects(captureDurableSnapshot({query,journey:true,quiescent:true}),/validation failed/);
+  await assert.rejects(captureDurableSnapshot({query,notifications,journey:true,quiescent:true}),/validation failed/);
   await db.prepare('DROP TABLE unexpected_schema').run();
   // The exact reviewed comment variant is permitted, but actual trigger changes are not.
-  await assert.rejects(captureDurableSnapshot({journey:true,quiescent:true,query:async sql=>{const rows=await query(sql);return sql.includes('sqlite_schema')?rows.map(r=>r.name==='finance_event_rules'?{...r,sql:r.sql.replace('finance membership','altered membership')}:r):rows}}),/validation failed/);
-  await compareSyntheticSchema(true);
+  await assert.rejects(captureDurableSnapshot({journey:true,notifications,quiescent:true,query:async sql=>{const rows=await query(sql);return sql.includes('sqlite_schema')?rows.map(r=>r.name==='finance_event_rules'?{...r,sql:r.sql.replace('finance membership','altered membership')}:r):rows}}),/validation failed/);
+  if(notifications)await compareSyntheticSchema(true);
   fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,journey:true,directory:join(root,'v6'),keyFd:fd});closeSync(fd);fd=undefined;
+  assert.equal(JSON.parse(await readFile(join(root,'v6','metadata.json'),'utf8')).format,notifications?'romantika-durable-v6':'romantika-durable-v7');
   restored=await restoreJourneyArchive({directory:join(root,'v6'),target:targetProxy.env.MEDIA,key:Buffer.alloc(32,170)});
+  assert.equal(restored.db.prepare("SELECT count(*) n FROM sqlite_schema WHERE name='notification_inbox'").get().n,notifications?1:0);
   assert.equal(restored.photos,1);assert.equal(restored.bytes,sample.length);
   for(const table of ['profiles','workspaces','workspace_members','finance_accounts','finance_events','finance_goals','finance_contribution_attributions','journey_photos']){
    const original=(await db.prepare('SELECT * FROM '+table+' ORDER BY 1').all()).results;
