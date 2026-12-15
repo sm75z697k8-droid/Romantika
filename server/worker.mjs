@@ -81,7 +81,13 @@ export function createWorker({resolveServices=services}={}){
         if(path==='/api/finance/manage')return createManagementHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createManagementStore(env.AUTH_DB,{contributions:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true'})})(request);
         if(path==='/api/finance/setup')return createSetupHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSetupStore(env.AUTH_DB)})(request);
         if(path==='/api/finance/summary')return createSummaryHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSummaryStore(env.AUTH_DB,{contributions:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true'})})(request);
-        if(path==='/api/profile')return createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
+        if(path==='/api/profile'){
+          const response=await createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
+          if(request.method==='GET'&&response.ok&&env.JOURNEY_ENABLED==='true'&&env.JOURNEY_SCHEMA_READY==='true'&&env.JOURNEY_MEDIA){
+            const data=await response.json();return json({...data,journeyEnabled:true});
+          }
+          return response;
+        }
         if(path==='/api/workspace')return createWorkspaceHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/invitation'||path.startsWith('/api/invitation/'))return createInvitationHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createInvitationStore(env.AUTH_DB),rateStore:svc.store,emailProvider:env.ACTIVATION_ENABLED==='true'&&env.INVITATION_EMAIL_ENABLED==='true'?createInviteEmailProvider({projectUrl:env.SUPABASE_URL,secretKey:env.SUPABASE_INVITE_SECRET,origin:env.APP_ORIGIN}):null})(request);
         // Once migrated, cleanup remains active even when delivery is paused.

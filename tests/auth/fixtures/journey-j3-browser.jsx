@@ -1,0 +1,69 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {JourneyRoute} from '../../../src/features/journey/JourneyRoute';
+import '../../../src/styles/tokens.css';
+import '../../../src/styles/base.css';
+const result=window.parent.document.getElementById('result'),root=document.getElementById('root'),q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+const check=(v,m)=>{if(!v)throw Error(m)},pause=()=>new Promise(r=>setTimeout(r,25));
+async function wait(fn,msg){for(let i=0;i<200;i++){const v=fn();if(v)return v;await pause()}throw Error(msg)}
+const key=n=>n.toString(16).padStart(64,'0'),date='2025-03-28';
+let rows=[{id:key(1),date,author:'Synthetic partner',caption:'',revision:0,canEdit:0,title:'',note:'',coverId:null,dayRevision:0}],seen=new Map(),attempts=[],patches=[],failOnce=true,conflictOnce=true;
+const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+window.fetch=async(url,options={})=>{
+ if(!String(url).startsWith('/api/journey'))throw Error('unexpected network');
+ const method=options.method??'GET';
+ if(method==='GET')return reply({photos:rows,next:null});
+ if(method==='POST'){
+  const requestKey=options.headers['x-journey-request'];attempts.push(requestKey);
+  check(options.body.type==='image/jpeg','real canvas conversion');check(options.body.size>0,'jpeg bytes');
+  if(attempts.length===2&&failOnce){failOnce=false;return reply({error:'upload_unconfirmed'},503)}
+  if(!seen.has(requestKey)){const id=key(rows.length+1);seen.set(requestKey,id);rows.push({...rows[0],id,author:'Synthetic owner',canEdit:1})}
+  return reply({id:seen.get(requestKey),date},201);
+ }
+ if(method==='PATCH'){
+  const p=JSON.parse(options.body);patches.push(p);
+  if(p.action==='day'){
+   if(conflictOnce){conflictOnce=false;rows=rows.map(r=>({...r,title:'Partner update',dayRevision:1}));return reply({error:'memory_changed_or_not_permitted'},409)}
+   check(p.expectedRevision===1,'fresh revision');rows=rows.map(r=>({...r,title:p.title,note:p.note,coverId:p.coverId,dayRevision:2}));return reply({saved:{revision:2}})
+  }
+  check(p.action==='caption'&&p.id===key(2)&&p.expectedRevision===0,'own caption');rows=rows.map(r=>r.id===p.id?{...r,caption:p.caption,revision:1}:r);return reply({saved:{revision:1}});
+ }
+ throw Error('unexpected method');
+};
+createRoot(root).render(<JourneyRoute locale="en"/>);
+function inputValue(input,value){const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input),'value').set;setter.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))}
+async function run(){
+ await wait(()=>q('.journey-postcard'),'initial postcard');q('.journey-postcard').click();
+ await wait(()=>q('.journey-thumb'),'album');check(all('.journey-edit-caption').length===0,'partner caption hidden');
+ q('.journey-add').click();await wait(()=>q('.journey-editor[open] input[type=file]'),'picker');
+ check(q('input[type=file]').multiple,'multiple picker');check(q('input[type=date]').value===date&&q('input[type=date]').disabled,'same date fixed');
+ const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24;const ctx=canvas.getContext('2d');ctx.fillStyle='#9a6981';ctx.fillRect(0,0,32,24);
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));const dt=new DataTransfer();dt.items.add(new File([blob],'one.png',{type:'image/png'}));dt.items.add(new File([blob],'two.png',{type:'image/png'}));
+ const picker=q('input[type=file]');picker.files=dt.files;picker.dispatchEvent(new Event('change',{bubbles:true}));
+ await wait(()=>all('.journey-upload-list li').length===2,'queue');
+ q('.journey-editor button[type=submit]').click();
+ await wait(()=>q('.journey-editor [role=alert]')&&!q('.journey-editor button[type=submit]').disabled,'partial failure');
+ check(attempts.length===2,'sequential attempts');check(q('.journey-editor [role=status]').textContent.includes('1 / 2'),'confirmed count only');
+ q('.journey-editor button[type=submit]').click();
+ await wait(()=>q('.journey-editor [role=status]')?.textContent.includes('2 / 2'),'retry success');
+ check(attempts.length===3&&attempts[2]===attempts[1],'retry key retained');
+ q('.journey-editor .journey-add').click();await wait(()=>!q('.journey-editor[open]')&&all('.journey-thumb').length===3,'refresh confirmed album');
+ check(all('.journey-edit-caption').length===2,'own captions only');
+ q('.journey-edit-day').click();await wait(()=>q('.journey-editor[open] input:not([type])'),'day editor');
+ inputValue(q('.journey-editor input'),'My stale draft');await pause();q('.journey-editor button[type=submit]').click();
+ await wait(()=>q('.journey-editor [role=alert]'),'conflict');check(q('.journey-editor input').value==='My stale draft','draft retained');check(!q('.journey-editor button[type=submit]'),'cannot overwrite stale');
+ q('.journey-editor .journey-add').click();await wait(()=>!q('.journey-editor[open]')&&q('#section-title').textContent==='Partner update','review partner update');
+ q('.journey-edit-day').click();await wait(()=>q('.journey-editor[open] input'),'reopen editor');
+ inputValue(q('.journey-editor input'),'Shared title');inputValue(q('.journey-editor select'),key(2));await pause();q('.journey-editor button[type=submit]').click();
+ await wait(()=>!q('.journey-editor[open]')&&q('#section-title').textContent==='Shared title','saved album');
+ q('.journey-edit-caption').click();await wait(()=>q('.journey-editor[open] textarea'),'caption editor');
+ inputValue(q('.journey-editor textarea'),'My caption');await pause();q('.journey-editor button[type=submit]').click();
+ await wait(()=>!q('.journey-editor[open]')&&all('.journey-caption').some(x=>x.textContent==='My caption'),'saved caption');
+ q('.journey-back:not(.journey-edit-day):not(.journey-edit-caption)').closest('.journey-album-head')?.querySelector('button')?.click();
+ // The sync control precedes the album back button, select within the album explicitly.
+ if(q('.journey-album-head'))q('.journey-album-head button').click();
+ await wait(()=>q('.journey-postcard'),'trail restored');
+ check(q('.journey-cover img').alt==='My caption','updated cover');
+ result.textContent='J3_PASS';
+}
+run().catch(e=>{result.textContent='ERROR: '+e.message});

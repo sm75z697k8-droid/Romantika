@@ -8,7 +8,7 @@ import {sanitizeJpeg,readBounded} from '../../server/journey/image.mjs';
 import {createJourneyHandler,createJourneyStore} from '../../server/journey/handler.mjs';
 import {createWorker} from '../../server/worker.mjs';
 import {createRehearsalDatabase,snapshot} from '../../tools/data-assurance/rehearsal.mjs';
-const staged=new URL('../../server/journey/staged-migrations/013_journey_photos.sql',import.meta.url);
+const staged=new URL('../../server/journey/staged-migrations/013_journey_photos.sql',import.meta.url),stagedJ3=new URL('../../server/journey/staged-migrations/014_journey_editing.sql',import.meta.url);
 test('J2 staged schema preserves legacy backup fail-closed protection',()=>{const db=createRehearsalDatabase();try{assert.ok(snapshot(db));db.exec(readFileSync(staged,'utf8'));assert.throws(()=>snapshot(db),/validation failed/)}finally{db.close()}});
 
 // Synthetic 16x12 grayscale JPEG, generated with Pillow and decoded after sanitization, no private photograph.
@@ -39,7 +39,7 @@ test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed wri
  try{
  const db=mf.env.DB,bucket=mf.env.MEDIA;
  const dir=new URL('../../server/migrations/',import.meta.url);
- for(const source of [...readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(file=>new URL(file,dir)),staged]){
+ for(const source of [...readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(file=>new URL(file,dir)),staged,stagedJ3]){
   const statements=[];let buf='',trigger=false;
   for(const line of readFileSync(source,'utf8').split('\n')){
    const l=line.trim();if(!l||l.startsWith('--'))continue;
@@ -95,7 +95,26 @@ test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed wri
  assert.equal((await bucket.list()).objects.length,4);
  assert.equal((await call('/api/journey?after=bad')).status,400);
  const firstPage=(await (await call('/api/journey')).json()).photos;const cursor=firstPage[1].date+':'+firstPage[1].id;const remaining=await (await call('/api/journey?after='+encodeURIComponent(cursor))).json();assert.deepEqual(remaining.photos.map(p=>p.id),firstPage.slice(2).map(p=>p.id));
+ const patch=(who,body,extra={})=>call('/api/journey',who,{method:'PATCH',body:JSON.stringify(body),headers:{origin,'content-type':'application/json',...extra}});
+ const day={action:'day',date:'2026-12-12',title:'Our day',note:'Together',coverId:b.id,expectedRevision:0};
+ assert.equal((await patch(3,day)).status,409);
+ assert.equal((await patch(1,{...day,coverId:key(999)})).status,409);
+ assert.equal((await patch(1,day,{origin:'https://evil.test'})).status,403);
+ const saves=await Promise.all([patch(1,day),patch(2,{...day,title:'Partner day'})]);
+ assert.deepEqual(saves.map(r=>r.status).sort(),[200,409]);
+ assert.equal((await patch(2,{...day,expectedRevision:1,title:'Shared day'})).status,200);
+ const caption={action:'caption',id:a.id,caption:'My photo',expectedRevision:0};
+ assert.equal((await patch(2,caption)).status,409);
+ assert.equal((await patch(1,caption)).status,200);
+ assert.equal((await patch(1,caption)).status,409);
+ assert.equal((await patch(1,{...caption,expectedRevision:1,caption:'x'.repeat(501)})).status,400);
+ for(const who of [1,2]){
+  const items=(await (await call('/api/journey',who)).json()).photos;
+  assert.ok(items.every(p=>p.title==='Shared day'&&p.dayRevision===2&&p.coverId===b.id));
+  const p=items.find(p=>p.id===a.id);assert.equal(p.caption,'My photo');assert.equal(p.revision,1);assert.equal(p.canEdit,who===1?1:0);
+ }
  await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
+ assert.equal((await patch(2,{...day,expectedRevision:2})).status,403);
  assert.equal((await call('/api/journey',2)).status,403);assert.equal((await call('/api/journey/photo/'+a.id,2)).status,403);
  assert.equal((await upload(2,14)).status,403);
  assert.equal((await db.prepare('PRAGMA foreign_key_check').all()).results.length,0);

@@ -1,0 +1,130 @@
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {RefreshCw,X,ImagePlus} from 'lucide-react';
+import {JourneyPage,type JourneyDay,type JourneyPhoto} from './JourneyPage';
+import {prepareJourneyPhoto,uploadJourneyPhoto,type PreparedPhoto} from './upload';
+import './journey.css';
+type Locale='en'|'ms';
+const words={
+ en:{refresh:'Refresh memories',refreshing:'Checking for memories…',error:'Could not verify our memories. Please try again.',retry:'Try again',add:'Capture a memory',date:'Memory date',pick:'Choose photographs',limit:'Choose up to 12 photographs at a time. Each original must be 20 MB or smaller.',upload:'Upload photographs',working:'Uploading…',done:'Confirmed',pending:'Not uploaded',failed:'Not confirmed — retry',ready:'Ready to upload',finish:'Done',cancel:'Cancel',discard:'Discard remaining selections',edit:'Edit album',caption:'Edit caption',title:'Album title',note:'Our story',cover:'Cover photograph',defaultCover:'Automatic cover',save:'Save changes',saving:'Saving…',conflict:'This memory has changed or you no longer have permission. Your draft has not overwritten anything.',review:'Discard draft and refresh',saveError:'Changes were not confirmed. Try again or refresh to check.',selectionError:'Select between 1 and 12 photographs.',auth:'Your private session is no longer available.',photo:'Photograph',uploadError:'Some photographs could not be confirmed. Retry without selecting them again.',selectCover:'Photo',close:'Close editor'},
+ ms:{refresh:'Muat semula kenangan',refreshing:'Menyemak kenangan…',error:'Kenangan tidak dapat disahkan. Sila cuba lagi.',retry:'Cuba lagi',add:'Simpan kenangan',date:'Tarikh kenangan',pick:'Pilih gambar',limit:'Pilih sehingga 12 gambar sekali gus. Setiap fail asal mestilah 20 MB atau kurang.',upload:'Muat naik gambar',working:'Memuat naik…',done:'Disahkan',pending:'Belum dimuat naik',failed:'Belum disahkan — cuba lagi',ready:'Sedia untuk dimuat naik',finish:'Selesai',cancel:'Batal',discard:'Buang pilihan yang berbaki',edit:'Sunting album',caption:'Sunting kapsyen',title:'Tajuk album',note:'Kisah kita',cover:'Gambar muka depan',defaultCover:'Muka depan automatik',save:'Simpan perubahan',saving:'Menyimpan…',conflict:'Kenangan ini telah berubah atau kebenaran anda telah tamat. Draf anda tidak menindih perubahan.',review:'Buang draf dan muat semula',saveError:'Perubahan belum disahkan. Cuba lagi atau muat semula.',selectionError:'Pilih antara 1 hingga 12 gambar.',auth:'Sesi peribadi anda tidak lagi tersedia.',photo:'Gambar',uploadError:'Sesetengah gambar belum disahkan. Cuba lagi tanpa memilih semula.',selectCover:'Gambar',close:'Tutup penyunting'}
+};
+type Copy=typeof words.en;
+type Snapshot={photos:JourneyPhoto[];days:JourneyDay[]};
+type Editor={kind:'upload';date?:string}|{kind:'day';day:JourneyDay;photos:readonly JourneyPhoto[]}|{kind:'caption';photo:JourneyPhoto};
+const idPattern=/^[a-f0-9]{64}$/;
+function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=(k:string)=>parts.find(p=>p.type===k)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
+function validDate(value:unknown):value is string{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const t=new Date(value+'T00:00:00Z');return Number.isFinite(t.getTime())&&t.toISOString().slice(0,10)===value}
+function int(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=0}
+class JourneyError extends Error{constructor(public status:number){super('journey_request_failed')}}
+async function responseJson(r:Response){if(!r.ok)throw new JourneyError(r.status);return r.json()}
+export async function readJourney(signal:AbortSignal,locale:Locale):Promise<Snapshot>{
+ const photos:JourneyPhoto[]=[],days=new Map<string,JourneyDay>(),seen=new Set<string>();let cursor:string|null=null;
+ for(let page=0;page<201;page++){
+  const data=await responseJson(await fetch('/api/journey'+(cursor?'?after='+encodeURIComponent(cursor):''),{credentials:'same-origin',cache:'no-store',signal}));
+  if(!data||!Array.isArray(data.photos)||data.photos.length>100||!(data.next===null||typeof data.next==='string'))throw Error('invalid_journey');
+  for(const p of data.photos){
+   if(!p||typeof p.id!=='string'||!idPattern.test(p.id)||!validDate(p.date)||typeof p.author!=='string'||typeof p.caption!=='string'||typeof p.title!=='string'||typeof p.note!=='string'||!int(p.revision)||!int(p.dayRevision)||![0,1].includes(p.canEdit)||!(p.coverId===null||typeof p.coverId==='string'&&idPattern.test(p.coverId)))throw Error('invalid_journey');
+   if(seen.has(p.id))throw Error('invalid_journey');seen.add(p.id);
+   photos.push({id:p.id,date:p.date,src:'/api/journey/photo/'+p.id,alt:p.caption||words[locale].photo+' · '+p.author,author:p.author,caption:p.caption,revision:p.revision,canEdit:p.canEdit===1});
+   const old=days.get(p.date);if(!old||(old.revision??0)<p.dayRevision)days.set(p.date,{date:p.date,title:p.title,note:p.note,coverId:p.coverId??undefined,revision:p.dayRevision});
+  }
+  if(data.next===null)return {photos,days:[...days.values()]};
+  if(data.next===cursor||!/^\d{4}-\d{2}-\d{2}:[a-f0-9]{64}$/.test(data.next))throw Error('invalid_cursor');
+  cursor=data.next;
+ }
+ throw Error('journey_limit');
+}
+async function patchJourney(body:object,signal:AbortSignal){
+ const data=await responseJson(await fetch('/api/journey',{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal}));
+ if(!data?.saved||!int(data.saved.revision))throw Error('unconfirmed');
+}
+type Item={file:File;prepared?:PreparedPhoto;state:'ready'|'working'|'done'|'failed'};
+function UploadEditor({date:initial,c,onFinish,onClose,onChanged,onDenied}:{date?:string;c:Copy;onFinish:()=>void;onClose:()=>void;onChanged:()=>void;onDenied:()=>void}){
+ const [date,setDate]=useState(initial??today()),[items,setItems]=useState<Item[]>([]),[busy,setBusy]=useState(false),[started,setStarted]=useState(false),[error,setError]=useState('');
+ const running=useRef(false),abort=useRef<AbortController|null>(null);
+ useEffect(()=>()=>{abort.current?.abort()},[]);
+ const confirmed=items.filter(x=>x.state==='done').length;
+ async function run(){
+  if(running.current||!validDate(date)||date>today()||!items.length)return;
+  running.current=true;setBusy(true);setStarted(true);setError('');
+  const controller=new AbortController();abort.current=controller;
+  const update=(i:number,item:Item)=>setItems(list=>list.map((p,j)=>i===j?item:p));
+  let changed=false,failed=false;
+  try{
+   for(let i=0;i<items.length;i++){
+    if(controller.signal.aborted)break;
+    const item=items[i];if(item.state==='done')continue;
+    let prepared=item.prepared;
+    update(i,{...item,state:'working'});
+    try{
+     prepared??=await prepareJourneyPhoto(item.file);
+     if(controller.signal.aborted)break;
+     update(i,{...item,prepared,state:'working'});
+     await uploadJourneyPhoto(prepared,date,controller.signal);
+     if(controller.signal.aborted)break;
+     changed=true;update(i,{...item,prepared:undefined,state:'done'});
+    }catch(e){if(controller.signal.aborted)break;failed=true;update(i,{...item,prepared,state:'failed'});if(e instanceof Error&&e.message==='unauthorized'){onDenied();break}}
+   }
+   if(!controller.signal.aborted){if(failed)setError(c.uploadError);if(changed)onChanged()}
+  }finally{running.current=false;if(!controller.signal.aborted)setBusy(false)}
+ }
+ return <form className="journey-form" onSubmit={e=>{e.preventDefault();void run()}}>
+  <label>{c.date}<input type="date" required min="1900-01-01" max={today()} value={date} disabled={!!initial||started||busy} onChange={e=>setDate(e.target.value)}/></label>
+  <label>{c.pick}<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple disabled={started||busy} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>12||!files.length){setError(c.selectionError);setItems([]);e.target.value='';return}setItems(files.map(file=>({file,state:'ready'})));setError('')}}/></label><p>{c.limit}</p>
+  {items.length>0&&<><p role="status">{confirmed} / {items.length} · {c.done}</p><ul className="journey-upload-list">{items.map((item,i)=><li key={i}><span>{item.file.name}</span><span>{item.state==='done'?c.done:item.state==='failed'?c.failed:item.state==='working'?c.working:c.ready}</span></li>)}</ul></>}
+  {error&&<p role="alert">{error}</p>}
+  {confirmed===items.length&&confirmed>0?<button type="button" className="journey-add" onClick={onFinish}>{c.finish}</button>:<button type="submit" className="journey-add" disabled={busy||!items.length||!validDate(date)}><ImagePlus size={18} aria-hidden="true"/>{busy?c.working:started?c.retry:c.upload}</button>}
+  <button type="button" className="journey-back" disabled={busy} onClick={onClose}>{started&&confirmed<items.length?c.discard:c.cancel}</button>
+ </form>
+}
+function EditEditor({editor,c,onFinish,onClose,onDenied}:{editor:Exclude<Editor,{kind:'upload'}>;c:Copy;onFinish:()=>void;onClose:()=>void;onDenied:()=>void}){
+ const [title,setTitle]=useState(editor.kind==='day'?editor.day.title??'':''),[note,setNote]=useState(editor.kind==='day'?editor.day.note??'':''),[cover,setCover]=useState(editor.kind==='day'?editor.day.coverId??'':''),[caption,setCaption]=useState(editor.kind==='caption'?editor.photo.caption??'':''),[busy,setBusy]=useState(false),[conflict,setConflict]=useState(false),[error,setError]=useState('');
+ const running=useRef(false),abort=useRef<AbortController|null>(null);useEffect(()=>()=>abort.current?.abort(),[]);
+ async function save(){
+  if(running.current||conflict)return;running.current=true;setBusy(true);setError('');
+  const controller=new AbortController();abort.current=controller;
+  try{
+   await patchJourney(editor.kind==='day'?{action:'day',date:editor.day.date,title,note,coverId:cover||null,expectedRevision:editor.day.revision??0}:{action:'caption',id:editor.photo.id,caption,expectedRevision:editor.photo.revision??0},controller.signal);
+   if(!controller.signal.aborted)onFinish();
+  }catch(e){if(controller.signal.aborted)return;if(e instanceof JourneyError&&[401,403].includes(e.status)){onDenied();return}if(e instanceof JourneyError&&e.status===409){setConflict(true);setError(c.conflict)}else setError(c.saveError)}
+  finally{running.current=false;if(!controller.signal.aborted)setBusy(false)}
+ }
+ return <form className="journey-form" onSubmit={e=>{e.preventDefault();void save()}}>
+  {editor.kind==='day'?<><label>{c.title}<input value={title} maxLength={100} disabled={busy} onChange={e=>setTitle(e.target.value)}/></label><label>{c.note}<textarea value={note} maxLength={2000} rows={4} disabled={busy} onChange={e=>setNote(e.target.value)}/></label><label>{c.cover}<select value={cover} disabled={busy} onChange={e=>setCover(e.target.value)}><option value="">{c.defaultCover}</option>{editor.photos.map((p,i)=><option key={p.id} value={p.id}>{c.selectCover} {i+1} · {p.author}{p.caption?' · '+p.caption:''}</option>)}</select></label></>:<label>{c.caption}<textarea value={caption} maxLength={500} rows={4} disabled={busy} onChange={e=>setCaption(e.target.value)}/></label>}
+  {error&&<p role="alert">{error}</p>}
+  {conflict?<button className="journey-add" type="button" onClick={onFinish}>{c.review}</button>:<button className="journey-add" type="submit" disabled={busy}>{busy?c.saving:c.save}</button>}
+  <button type="button" className="journey-back" disabled={busy} onClick={onClose}>{c.cancel}</button>
+ </form>
+}
+export function JourneyRoute({locale}:{locale:Locale}){
+ const c=words[locale],[snapshot,setSnapshot]=useState<Snapshot|null>(null),[refreshing,setRefreshing]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState<Editor|null>(null);
+ const pending=useRef<AbortController|null>(null),dialog=useRef<HTMLDialogElement>(null),source=useRef<HTMLElement|null>(null),lastActivity=useRef(Date.now());
+ const refresh=useCallback(async()=>{
+  pending.current?.abort();const controller=new AbortController();pending.current=controller;setRefreshing(true);setError('');
+  const timeout=window.setTimeout(()=>controller.abort(),30000);
+  try{const data=await readJourney(controller.signal,locale);if(pending.current===controller&&!controller.signal.aborted)setSnapshot(data)}
+  catch(e){if(pending.current===controller){setSnapshot(null);setError(e instanceof JourneyError&&[401,403].includes(e.status)?words[locale].auth:words[locale].error);setEditor(null)}}
+  finally{window.clearTimeout(timeout);if(pending.current===controller){pending.current=null;setRefreshing(false)}}
+ },[locale]);
+ useEffect(()=>{void refresh();return()=>{const old=pending.current;pending.current=null;old?.abort()}},[refresh]);
+ useEffect(()=>{
+  const activity=()=>{lastActivity.current=Date.now()},visible=()=>{if(document.visibilityState==='visible'&&!editor)void refresh()};
+  const timer=window.setInterval(()=>{if(!editor&&document.visibilityState==='visible'&&Date.now()-lastActivity.current<120000&&!pending.current)void refresh()},30000);
+  document.addEventListener('visibilitychange',visible);window.addEventListener('pointerdown',activity);window.addEventListener('keydown',activity);
+  return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',visible);window.removeEventListener('pointerdown',activity);window.removeEventListener('keydown',activity)}
+ },[editor,refresh]);
+ function open(e:Editor){source.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setEditor(e)}
+ function close(){setEditor(null)}
+ function finish(){close();void refresh()}
+ function deny(){setSnapshot(null);setError(c.auth);close()}
+ useEffect(()=>{const d=dialog.current;if(!d)return;if(editor&&!d.open)d.showModal();else if(!editor&&d.open){d.close();source.current?.focus({preventScroll:true});source.current=null}},[editor]);
+ return <div className="journey-route">
+  {error&&!snapshot?<section className="journey-page journey-empty"><h1 id="section-title" tabIndex={-1}>{locale==='ms'?'Kisah kita, bersama.':'The story of us.'}</h1><p role="alert">{error}</p><button type="button" className="journey-add" onClick={()=>void refresh()} disabled={refreshing}>{c.retry}</button></section>:<>
+   <div className="journey-sync"><button className="journey-back" type="button" disabled={refreshing||!!editor} onClick={()=>void refresh()}><RefreshCw size={16} aria-hidden="true"/>{refreshing?c.refreshing:c.refresh}</button></div>
+   <JourneyPage locale={locale} photos={snapshot?.photos??[]} days={snapshot?.days??[]} loading={!snapshot} onAdd={snapshot?date=>open({kind:'upload',date}):undefined} onEditDay={snapshot?(day,photos)=>open({kind:'day',day,photos}):undefined} onEditCaption={snapshot?photo=>open({kind:'caption',photo}):undefined}/>
+  </>}
+  <dialog className="journey-editor" ref={dialog} aria-label={editor?.kind==='upload'?c.add:editor?.kind==='day'?c.edit:c.caption} onCancel={e=>e.preventDefault()}>
+   {editor&&<><h2>{editor.kind==='upload'?c.add:editor.kind==='day'?c.edit:c.caption}</h2>{editor.kind==='upload'?<UploadEditor c={c} date={editor.date} onFinish={finish} onClose={finish} onChanged={()=>void refresh()} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
+  </dialog>
+ </div>
+}

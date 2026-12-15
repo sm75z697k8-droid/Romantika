@@ -60,3 +60,26 @@
  .journey-gallery{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.journey-print{transition:none}}
+
+/* J3 — private album editors, native controls, no fabricated upload progress. */
+.journey-route{max-width:660px;margin-inline:auto;min-width:0}
+.journey-sync{display:flex;justify-content:flex-end;margin-bottom:12px}
+.journey-sync button,.journey-edit-day,.journey-edit-caption{font-size:.75rem;min-height:44px}
+.journey-edit-day{margin:0 auto 18px}
+.journey-edit-caption{width:100%;margin-top:6px}
+.journey-editor{width:min(92%,480px);max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;border:1px solid var(--border);border-radius:24px;background:var(--surface);color:var(--text);padding:clamp(16px,4vw,24px);overflow-wrap:anywhere}
+.journey-editor::backdrop{background:rgba(31,11,22,.66)}
+.journey-editor h2{font:italic 600 2rem/1.1 var(--font-display);color:var(--accent);margin:0 0 20px}
+.journey-form{display:grid;gap:12px;min-width:0}
+.journey-form label{display:grid;gap:6px;font-size:.875rem;font-weight:600;min-width:0}
+.journey-form input,.journey-form textarea,.journey-form select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--control-border);border-radius:12px;min-height:44px;padding:10px;max-width:100%;width:100%;min-width:0}
+.journey-form input[type=date]{appearance:none;-webkit-appearance:none;min-width:0}
+.journey-form input[type=file]{font-size:.875rem}
+.journey-form textarea{resize:vertical}
+.journey-form p{max-width:none;margin:0;color:var(--text-muted);font-size:.875rem}
+.journey-form [role=alert]{color:var(--danger)}
+.journey-form .journey-add,.journey-form .journey-back{width:100%;margin:0}
+.journey-form button:disabled,.journey-sync button:disabled{opacity:.55;cursor:default}
+.journey-upload-list{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.journey-upload-list li{display:grid;gap:2px;padding:8px;border-radius:8px;background:var(--surface-soft);font-size:.75rem;overflow-wrap:anywhere}
+.journey-upload-list li span:last-child{color:var(--text-muted)}
