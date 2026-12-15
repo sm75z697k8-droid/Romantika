@@ -9,7 +9,7 @@ import {getPlatformProxy} from 'wrangler';
 import {createHash} from 'node:crypto';
 import {createSetupStore} from '../../server/finance/setup.mjs';
 import {createContributionStore} from '../../server/finance/contributions.mjs';
-import {captureDurableSnapshot,restoreSnapshot,restoreJourneyArchive} from '../../tools/data-assurance/rehearsal.mjs';
+import {createRehearsalDatabase,captureDurableSnapshot,restoreSnapshot,restoreJourneyArchive} from '../../tools/data-assurance/rehearsal.mjs';
 import {createCloudflareBackup} from '../../tools/data-assurance/cloudflare-backup.mjs';
 import {createD1ReadTransport} from '../../tools/data-assurance/d1-read.mjs';
 import {readArchiveKey,withArchiveKey} from '../../tools/data-assurance/archive-key.mjs';
@@ -73,6 +73,21 @@ test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archive
    if(u.pathname.endsWith('/objects')){const listed=await bucket.list({limit:1000});return reply({success:true,result:listed.objects,result_info:{is_truncated:listed.truncated,cursor:listed.cursor}})}
    const object=await bucket.get(u.pathname.split('/objects/')[1]);return object?new Response(await object.arrayBuffer()):new Response(null,{status:404});
   };
+  // Diagnostic restricted to synthetic local databases. Keep the strict production
+  // comparison unchanged and identify the exact provider schema difference.
+  async function compareSyntheticSchema(journey){
+   const expectedDb=createRehearsalDatabase({finance:true,management:true,contributions:true,notifications:true,journey});
+   const sql="SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT IN ('_cf_KV','d1_migrations') AND tbl_name NOT IN ('_cf_KV','d1_migrations') ORDER BY type,name";
+   try{
+    const expected=expectedDb.prepare(sql).all().map(r=>({...r})),observed=(await db.prepare(sql).all()).results.map(r=>({...r}));
+    const byKey=rows=>new Map(rows.map(r=>[r.type+':'+r.name,r]));
+    const a=byKey(expected),b=byKey(observed);
+    for(const k of new Set([...a.keys(),...b.keys()])){
+     if(JSON.stringify(a.get(k))!==JSON.stringify(b.get(k)))console.log('J5.1 SYNTHETIC_SCHEMA_DIFF',JSON.stringify({name:k,expected:a.get(k),observed:b.get(k)}));
+    }
+   }finally{expectedDb.close()}
+  }
+  await compareSyntheticSchema(false);
   const cfg={accountId:account,databaseId:database,d1Token:token,r2Token:token,bucketName:'test-journey',quiescent:true,fetcher};
   await writeFile(keyFile,'a'.repeat(64)+'\n',{mode:0o600});
   fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,directory:join(root,'v5'),keyFd:fd});closeSync(fd);fd=undefined;
@@ -88,6 +103,7 @@ test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archive
   await db.prepare("CREATE TABLE unexpected_schema(x TEXT)").run();
   await assert.rejects(captureDurableSnapshot({query,journey:true,quiescent:true}),/validation failed/);
   await db.prepare('DROP TABLE unexpected_schema').run();
+  await compareSyntheticSchema(true);
   fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,journey:true,directory:join(root,'v6'),keyFd:fd});closeSync(fd);fd=undefined;
   restored=await restoreJourneyArchive({directory:join(root,'v6'),target:targetProxy.env.MEDIA,key:Buffer.alloc(32,170)});
   assert.equal(restored.photos,1);assert.equal(restored.bytes,sample.length);

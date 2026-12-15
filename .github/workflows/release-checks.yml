@@ -27,5 +27,5 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
 
       - name: Journey full byte and object-count recovery rehearsal (synthetic only)
-        if: github.head_ref == 'feat/journey-postcards'
+        if: ${{ !cancelled() && github.head_ref == 'feat/journey-postcards' }}
         run: node tests/capacity/journey-archive.mjs
