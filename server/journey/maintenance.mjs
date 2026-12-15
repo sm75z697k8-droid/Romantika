@@ -1,7 +1,10 @@
 // Maintenance-only. Caller must disable Journey and drain all in-flight requests
 // before providing a private binding. Never run alongside active uploads.
+import {acquireMaintenance,releaseMaintenance} from './gate.mjs';
 export async function sweepJourney({db,bucket,now,quiescent=false,limit=25}){
  if(quiescent!==true||!Number.isSafeInteger(now)||now<86400||!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('Journey maintenance requires a quiescent workspace');
+ const lock=await acquireMaintenance(db);if(!lock)throw Error('Journey mutation or maintenance in progress');
+ try{
  // Bounded tombstoning; no ready photograph is ever selected as abandoned.
  await db.prepare(`UPDATE journey_photos SET deleted_at=?,revision=revision+1 WHERE id IN
  (SELECT id FROM journey_photos WHERE state='pending' AND deleted_at IS NULL AND created_at<=? ORDER BY created_at,id LIMIT ?)`).bind(now,now-86400,limit).run();
@@ -14,4 +17,5 @@ export async function sweepJourney({db,bucket,now,quiescent=false,limit=25}){
   }catch{failed++}
  }
  return {selected:results.length,purged,failed};
+ }finally{await releaseMaintenance(db,lock)}
 }

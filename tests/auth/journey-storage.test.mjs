@@ -6,10 +6,11 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {digest} from '../../server/auth/session.mjs';
 import {sanitizeJpeg,readBounded} from '../../server/journey/image.mjs';
 import {createJourneyHandler,createJourneyStore} from '../../server/journey/handler.mjs';
+import {acquireMaintenance,releaseMaintenance,beginMutation,endMutation} from '../../server/journey/gate.mjs';
 import {sweepJourney} from '../../server/journey/maintenance.mjs';
 import {createWorker} from '../../server/worker.mjs';
 import {createRehearsalDatabase,snapshot} from '../../tools/data-assurance/rehearsal.mjs';
-const staged=new URL('../../server/journey/staged-migrations/013_journey_photos.sql',import.meta.url),stagedJ3=new URL('../../server/journey/staged-migrations/014_journey_editing.sql',import.meta.url),stagedJ4=new URL('../../server/journey/staged-migrations/015_journey_lifecycle.sql',import.meta.url);
+const staged=new URL('../../server/journey/staged-migrations/013_journey_photos.sql',import.meta.url),stagedJ3=new URL('../../server/journey/staged-migrations/014_journey_editing.sql',import.meta.url),stagedJ4=new URL('../../server/journey/staged-migrations/015_journey_lifecycle.sql',import.meta.url),stagedGate=new URL('../../server/journey/staged-migrations/016_journey_maintenance.sql',import.meta.url);
 test('J2 staged schema preserves legacy backup fail-closed protection',()=>{const db=createRehearsalDatabase();try{assert.ok(snapshot(db));db.exec(readFileSync(staged,'utf8'));assert.throws(()=>snapshot(db),/validation failed/)}finally{db.close()}});
 
 // Synthetic 16x12 grayscale JPEG, generated with Pillow and decoded after sanitization, no private photograph.
@@ -40,7 +41,7 @@ test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed wri
  try{
  const db=mf.env.DB,bucket=mf.env.MEDIA;
  const dir=new URL('../../server/migrations/',import.meta.url);
- for(const source of [...readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(file=>new URL(file,dir)),staged,stagedJ3,stagedJ4]){
+ for(const source of [...readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(file=>new URL(file,dir)),staged,stagedJ3,stagedJ4,stagedGate]){
   const statements=[];let buf='',trigger=false;
   for(const line of readFileSync(source,'utf8').split('\n')){
    const l=line.trim();if(!l||l.startsWith('--'))continue;
@@ -139,6 +140,21 @@ test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed wri
  const removed=await db.prepare('SELECT * FROM journey_photos WHERE id=?').bind(a.id).first();
  assert.equal(removed.deleted_at,now);assert.equal(removed.purged_at,null);assert.ok(await bucket.head(removed.object_key));
  await assert.rejects(sweepJourney({db,bucket,now}));
+ const active=await beginMutation(db,now);assert.ok(active);
+ assert.equal(await acquireMaintenance(db),null);
+ await assert.rejects(sweepJourney({db,bucket,now,quiescent:true}),/in progress/);
+ await endMutation(db,active);
+ const lock=await acquireMaintenance(db);assert.ok(lock);
+ assert.equal(await beginMutation(db,now),null);
+ assert.equal(await acquireMaintenance(db),null);
+ assert.equal((await upload(1,99)).status,503);
+ assert.equal((await patch(1,{action:'caption',id:b.id,caption:'blocked',expectedRevision:1})).status,503);
+ assert.equal((await call('/api/journey')).status,200);
+ await assert.rejects(releaseMaintenance(db,key(999)));
+ await releaseMaintenance(db,lock);
+ const race=await Promise.all([beginMutation(db,now),acquireMaintenance(db)]);
+ assert.equal(race.filter(Boolean).length,1);
+ if(race[0])await endMutation(db,race[0]);else await releaseMaintenance(db,race[1]);
  const pendingId=key(777),pendingKey='journey/v1/'+pendingId+'.jpg';
  await db.prepare("INSERT INTO journey_photos(id,workspace_id,author_id,request_key,memory_date,object_key,sha256,byte_size,width,height,state,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,'pending',?)").bind(pendingId,'space','owner',key(778),'2026-12-12',pendingKey,removed.sha256,removed.byte_size,removed.width,removed.height,now-90000).run();
  await bucket.put(pendingKey,sanitizeJpeg(sample).bytes);

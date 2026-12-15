@@ -1,10 +1,12 @@
 // Offline, synthetic-only rehearsal. Never imported by the Worker or browser.
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync,readdirSync,constants as fsFlags} from 'node:fs';
+import {mkdir,open,readdir,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {createCipheriv,createDecipheriv,randomBytes,createHash} from 'node:crypto';
 import {sanitizeJpeg} from '../../server/journey/image.mjs';
-const JOURNEY_VERSION='romantika-durable-v6',JOURNEY_LIMIT=32*1024*1024;
-const STAGED=new URL('../../server/journey/staged-migrations/',import.meta.url),JOURNEY_MIGRATIONS=['013_journey_photos.sql','014_journey_editing.sql','015_journey_lifecycle.sql'];
+const JOURNEY_VERSION='romantika-durable-v6',JOURNEY_LIMIT=32*1024*1024,JOURNEY_METADATA_LIMIT=128*1024*1024,ARCHIVE_MEDIA_LIMIT=5000000000;
+const STAGED=new URL('../../server/journey/staged-migrations/',import.meta.url),JOURNEY_MIGRATIONS=['013_journey_photos.sql','014_journey_editing.sql','015_journey_lifecycle.sql','016_journey_maintenance.sql'];
 const VERSION='romantika-durable-v1',FINANCE_VERSION='romantika-durable-v2',MANAGEMENT_VERSION='romantika-durable-v3',CONTRIBUTION_VERSION='romantika-durable-v4',NOTIFICATION_VERSION='romantika-durable-v5',LIMIT=1024*1024;
 const DIR=new URL('../../server/migrations/',import.meta.url);
 const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql','008_finance.sql','009_finance_management.sql','010_finance_contributions.sql','011_notifications.sql','012_push.sql'];
@@ -26,12 +28,13 @@ const CONTRIBUTION_COLUMNS={finance_contribution_attributions:['event_id','works
 const NOTIFICATION_COLUMNS={notification_preferences:['workspace_id','recipient_id','joined_at','revision','contributions','corrections','show_amounts','badge','contribution_after','correction_after'],notification_inbox:['workspace_id','recipient_id','joined_at','event_id','read_at']};
 const PUSH_COLUMNS={push_devices:['id','endpoint_hash','workspace_id','recipient_id','joined_at','session_hash','browser_hash','sealed_subscription','created_at','expires_at','after_seq','revoked_at'],push_deliveries:['workspace_id','recipient_id','joined_at','event_id','device_id','state','attempts','next_at','lease','lease_until']};
 const JOURNEY_COLUMNS={journey_photos:['id','workspace_id','author_id','request_key','memory_date','object_key','sha256','byte_size','width','height','state','created_at','caption','revision','deleted_at','purged_at'],journey_days:['workspace_id','memory_date','title','note','cover_id','revision']};
+const JOURNEY_EPHEMERAL={journey_maintenance:['singleton','lock_id'],journey_mutations:['id','created_at']};
 const journeyDatabases=new WeakSet();
 const DURABLE=['auth_allowed_users','profiles','workspaces','workspace_members'];
 const EPHEMERAL=Object.keys(COLUMNS).filter(t=>!DURABLE.includes(t));
 const financeDatabases=new WeakSet(),managementDatabases=new WeakSet(),contributionDatabases=new WeakSet(),notificationDatabases=new WeakSet();
 const formatOf=db=>journeyDatabases.has(db)?JOURNEY_VERSION:notificationDatabases.has(db)?NOTIFICATION_VERSION:contributionDatabases.has(db)?CONTRIBUTION_VERSION:managementDatabases.has(db)?MANAGEMENT_VERSION:financeDatabases.has(db)?FINANCE_VERSION:VERSION;
-const columnsOf=format=>format===JOURNEY_VERSION?{...columnsOf(NOTIFICATION_VERSION),...JOURNEY_COLUMNS}:format===NOTIFICATION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS,...NOTIFICATION_COLUMNS,...PUSH_COLUMNS}:format===CONTRIBUTION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS}:format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
+const columnsOf=format=>format===JOURNEY_VERSION?{...columnsOf(NOTIFICATION_VERSION),...JOURNEY_COLUMNS,...JOURNEY_EPHEMERAL}:format===NOTIFICATION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS,...NOTIFICATION_COLUMNS,...PUSH_COLUMNS}:format===CONTRIBUTION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS}:format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
 const durableOf=format=>format===JOURNEY_VERSION?[...durableOf(NOTIFICATION_VERSION),...Object.keys(JOURNEY_COLUMNS)]:format===NOTIFICATION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS),...Object.keys(NOTIFICATION_COLUMNS)]:format===CONTRIBUTION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS)]:format===MANAGEMENT_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS)]:format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
 const ORDER={journey_photos:'id',journey_days:'workspace_id,memory_date',notification_preferences:'workspace_id,recipient_id,joined_at',notification_inbox:'workspace_id,recipient_id,joined_at,event_id',finance_contribution_attributions:'event_id',finance_account_changes:'change_seq',finance_accounts:'id',finance_events:'event_seq',finance_goals:'workspace_id,revision',auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -86,7 +89,7 @@ function keyCheck(key){if(!Buffer.isBuffer(key)||key.length!==32)fail();}
 export function sealSnapshot(payload,key){
  keyCheck(key);
  if(![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION,JOURNEY_VERSION].includes(payload?.format))fail();
- const plain=Buffer.from(JSON.stringify(payload),'utf8');if(plain.length>(payload.format===JOURNEY_VERSION?JOURNEY_LIMIT:LIMIT))fail();
+ const plain=Buffer.from(JSON.stringify(payload),'utf8');if(plain.length>(payload.format===JOURNEY_VERSION?JOURNEY_METADATA_LIMIT:LIMIT))fail();
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
  cipher.setAAD(Buffer.from(payload.format));
  const encrypted=Buffer.concat([cipher.update(plain),cipher.final()]);
@@ -100,7 +103,7 @@ export function openSnapshot(envelope,key){
  try{
   keyCheck(key);
   if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION,JOURNEY_VERSION].includes(envelope.format))fail();
-  const iv=decode(envelope.iv,12),tag=decode(envelope.tag,16),ciphertext=decode(envelope.ciphertext,envelope.format===JOURNEY_VERSION?JOURNEY_LIMIT:LIMIT);
+  const iv=decode(envelope.iv,12),tag=decode(envelope.tag,16),ciphertext=decode(envelope.ciphertext,envelope.format===JOURNEY_VERSION?JOURNEY_METADATA_LIMIT:LIMIT);
   if(iv.length!==12||tag.length!==16)fail();
   const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(Buffer.from(envelope.format));d.setAuthTag(tag);
   const plain=Buffer.concat([d.update(ciphertext),d.final()]);
@@ -109,7 +112,7 @@ export function openSnapshot(envelope,key){
   if(!payload||payload.format!==format||!identical(Object.keys(payload).sort(),['data','format'])||!payload.data||!identical(Object.keys(payload.data).sort(),[...durable].sort()))fail();
   for(const t of durable){
    const rows=payload.data[t],cols=t==='auth_allowed_users'?['subject']:columns[t];
-   if(!Array.isArray(rows)||rows.length>(format===JOURNEY_VERSION&&t==='journey_photos'?20000:10000))fail();
+   if(!Array.isArray(rows)||rows.length>(format===JOURNEY_VERSION&&['journey_photos','journey_days'].includes(t)?20000:10000))fail();
    for(const row of rows){
     if(!row||!identical(Object.keys(row).sort(),[...cols].sort()))fail();
     for(const col of cols){
@@ -191,6 +194,7 @@ function restoreDurable(envelope,key,withJourney){
 }
 
 function validateJourney(db){
+ if(db.prepare('SELECT count(*) n FROM journey_mutations').get().n||db.prepare('SELECT count(*) n FROM journey_maintenance WHERE singleton=1 AND lock_id IS NULL').get().n!==1)fail();
  // No partial or in-flight media in a recovery checkpoint. Tombstone records
  // remain to protect request-key idempotency but must have been physically purged.
  if(db.prepare("SELECT count(*) n FROM journey_photos p WHERE (p.deleted_at IS NULL AND p.state<>'ready') OR (p.deleted_at IS NOT NULL AND p.purged_at IS NULL) OR p.object_key<>'journey/v1/'||p.id||'.jpg' OR NOT EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=p.workspace_id AND m.user_id=p.author_id)").get().n)fail();
@@ -238,4 +242,92 @@ export function restoreJourneyBundle(bundle,key){
   }
   db=restoreDurable(bundle.metadata,key,true);return {db,objects};
  }catch{db?.close();fail()}
+}
+
+// J4.1: bounded-per-object archive. The caller supplies a QUIESCENT, validated
+// in-memory metadata snapshot and isolated R2-compatible bindings; never live app credentials.
+// One encrypted file per photo, plus the encrypted v6 metadata written LAST.
+const archiveName=row=>row.id+'.bin';
+const metadataName='metadata.json';
+function archiveRows(payload){
+ const rows=activeMedia(payload);
+ if(rows.length>20000||rows.reduce((n,r)=>n+r.byte_size,0)>ARCHIVE_MEDIA_LIMIT)fail();
+ for(const row of rows)if(!/^[a-f0-9]{64}$/.test(row.id)||row.object_key!=='journey/v1/'+row.id+'.jpg'||!Number.isSafeInteger(row.byte_size)||row.byte_size<1||row.byte_size>2000000)fail();
+ return rows;
+}
+async function inventory(bucket){
+ const keys=[];let cursor;
+ do{
+  const page=await bucket.list({limit:1000,...(cursor?{cursor}:{})});
+  if(!Array.isArray(page.objects))fail();
+  for(const object of page.objects){if(typeof object.key!=='string'||keys.length>=20000)fail();keys.push(object.key)}
+  if(!page.truncated)break;
+  if(typeof page.cursor!=='string'||!page.cursor||page.cursor===cursor)fail();
+  cursor=page.cursor;
+ }while(true);
+ if(new Set(keys).size!==keys.length)fail();return keys.sort();
+}
+async function readMedia(bucket,row){
+ const object=await bucket.get(row.object_key);
+ if(!object||object.size!==row.byte_size)fail();
+ const bytes=Buffer.from(await object.arrayBuffer());mediaCheck(row,bytes);return bytes;
+}
+function assertInventory(keys,rows){if(!identical(keys,rows.map(r=>r.object_key).sort()))fail()}
+async function safeRead(directory,name,max){
+ const handle=await open(join(directory,name),fsFlags.O_RDONLY|fsFlags.O_NOFOLLOW);
+ try{const stat=await handle.stat();if(!stat.isFile()||stat.size<1||stat.size>max)fail();const data=await handle.readFile();if(data.length!==stat.size)fail();return data}finally{await handle.close()}
+}
+function encodeMediaFile(row,bytes,key,checkpoint){
+ const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(mediaAAD(row,checkpoint));
+ const ciphertext=Buffer.concat([cipher.update(bytes),cipher.final()]);
+ return Buffer.concat([iv,cipher.getAuthTag(),ciphertext]);
+}
+async function readMediaFile(directory,row,key,checkpoint){
+ const encrypted=await safeRead(directory,archiveName(row),row.byte_size+28);
+ if(encrypted.length!==row.byte_size+28)fail();
+ const d=createDecipheriv('aes-256-gcm',key,encrypted.subarray(0,12));d.setAAD(mediaAAD(row,checkpoint));d.setAuthTag(encrypted.subarray(12,28));
+ const bytes=Buffer.concat([d.update(encrypted.subarray(28)),d.final()]);mediaCheck(row,bytes);return bytes;
+}
+async function archiveInventory(directory,rows){
+ const names=(await readdir(directory,{withFileTypes:true}));
+ if(names.some(e=>!e.isFile())||!identical(names.map(e=>e.name).sort(),[metadataName,...rows.map(archiveName)].sort()))fail();
+}
+export async function exportJourneyArchive({db,source,directory,key}){
+ keyCheck(key);if(!journeyDatabases.has(db))fail();
+ const payload=durableSnapshot(db),rows=archiveRows(payload);
+ assertInventory(await inventory(source),rows);
+ const metadata=sealSnapshot(payload,key);
+ // No overwrite; an interrupted export has no complete metadata marker.
+ await mkdir(directory,{mode:0o700});
+ for(const row of rows){
+  const bytes=await readMedia(source,row);
+  await writeFile(join(directory,archiveName(row)),encodeMediaFile(row,bytes,key,metadata.iv),{flag:'wx',mode:0o600});
+ }
+ assertInventory(await inventory(source),rows);
+ if(!identical(durableSnapshot(db),payload))fail();
+ await writeFile(join(directory,metadataName),JSON.stringify(metadata),{flag:'wx',mode:0o600});
+ return {photos:rows.length,bytes:rows.reduce((n,r)=>n+r.byte_size,0)};
+}
+export async function restoreJourneyArchive({directory,target,key}){
+ let db;
+ try{
+  keyCheck(key);
+  const metadata=JSON.parse((await safeRead(directory,metadataName,Math.ceil(JOURNEY_METADATA_LIMIT/3)*4+4096)).toString('utf8'));
+  if(metadata?.format!==JOURNEY_VERSION)fail();
+  const payload=openSnapshot(metadata,key),rows=archiveRows(payload);
+  await archiveInventory(directory,rows);
+  // Validate metadata, foreign keys and every image before the first target write.
+  db=restoreDurable(metadata,key,true);
+  for(const row of rows)await readMediaFile(directory,row,key,metadata.iv);
+  if((await inventory(target)).length!==0)fail();
+  for(const row of rows){
+   const bytes=await readMediaFile(directory,row,key,metadata.iv);
+   const saved=await target.put(row.object_key,bytes,{onlyIf:{etagDoesNotMatch:'*'},sha256:row.sha256,httpMetadata:{contentType:'image/jpeg',cacheControl:'no-store, private'},customMetadata:{sha256:row.sha256}});
+   if(!saved)fail();
+   await readMedia(target,row);
+  }
+  assertInventory(await inventory(target),rows);
+  await archiveInventory(directory,rows);
+  return {db,photos:rows.length,bytes:rows.reduce((n,r)=>n+r.byte_size,0)};
+ }catch{db?.close();fail()} // Partial isolated target must not be activated; never delete unknown objects automatically.
 }

@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdtemp,readFile,writeFile,rm,rename} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {getPlatformProxy} from 'wrangler';
+import {fileURLToPath} from 'node:url';
 import {createHash,randomBytes} from 'node:crypto';
-import {createRehearsalDatabase,snapshot,sealJourneyBundle,restoreJourneyBundle,restoreSnapshot} from '../../tools/data-assurance/rehearsal.mjs';
+import {createRehearsalDatabase,snapshot,sealJourneyBundle,restoreJourneyBundle,restoreSnapshot,exportJourneyArchive,restoreJourneyArchive} from '../../tools/data-assurance/rehearsal.mjs';
 import {sanitizeJpeg} from '../../server/journey/image.mjs';
 const raw=Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/wAALCAAMABABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAP/Z','base64'),bytes=Buffer.from(sanitizeJpeg(raw).bytes);
 const id='a'.repeat(64),objectKey='journey/v1/'+id+'.jpg',hash=createHash('sha256').update(bytes).digest('hex');
@@ -40,4 +45,51 @@ test('J4 encrypted v6 rehearsal preserves records, bytes and historical metadata
   const removed=restoreJourneyBundle(sealJourneyBundle(db,new Map(),key),key);
   try{assert.equal(removed.objects.size,0);assert.equal(removed.db.prepare('SELECT purged_at FROM journey_photos').get().purged_at,106)}finally{removed.db.close()}
  }finally{restored?.db.close();db.close();key.fill(0)}
+});
+
+test('J4.1 encrypted per-photo archive: isolated R2 round trip, incomplete archives, nonempty target and tamper rejection',async()=>{
+ const db=fixture(),key=randomBytes(32),root=await mkdtemp(join(tmpdir(),'romantika-journey-archive-'));
+ const configPath=fileURLToPath(new URL('./fixtures/journey-d1-r2.json',import.meta.url));
+ let sourceProxy,targetProxy,restored;
+ try{
+  sourceProxy=await getPlatformProxy({configPath,persist:false,remoteBindings:false,envFiles:[]});
+  targetProxy=await getPlatformProxy({configPath,persist:false,remoteBindings:false,envFiles:[]});
+  const source=sourceProxy.env.MEDIA,target=targetProxy.env.MEDIA,directory=join(root,'archive');
+  await source.put(objectKey,bytes);
+  await source.put('unexpected-object',bytes);
+  await assert.rejects(exportJourneyArchive({db,source,directory,key}),/validation failed/);
+  await source.delete('unexpected-object');
+  // A write lease makes a recovery snapshot invalid, even if all image bytes exist.
+  db.prepare('INSERT INTO journey_mutations VALUES(?,?)').run('c'.repeat(64),200);
+  await assert.rejects(exportJourneyArchive({db,source,directory,key}),/validation failed/);
+  db.exec('DELETE FROM journey_mutations');
+  const exported=await exportJourneyArchive({db,source,directory,key});
+  assert.deepEqual(exported,{photos:1,bytes:bytes.length});
+  await assert.rejects(exportJourneyArchive({db,source,directory,key}));
+  const file=join(directory,id+'.bin'),ciphertext=await readFile(file);
+  assert.equal(ciphertext.length,bytes.length+28);assert.ok(!ciphertext.equals(bytes));
+  const manifest=await readFile(join(directory,'metadata.json'),'utf8');assert.ok(!manifest.includes('A memory'));
+  await rename(file,file+'.missing');
+  await assert.rejects(restoreJourneyArchive({directory,target,key}),/validation failed/);
+  assert.equal((await target.list()).objects.length,0);
+  await rename(file+'.missing',file);
+  const tampered=Buffer.from(ciphertext);tampered[tampered.length-1]^=1;await writeFile(file,tampered);
+  await assert.rejects(restoreJourneyArchive({directory,target,key}),/validation failed/);
+  assert.equal((await target.list()).objects.length,0);
+  await writeFile(file,ciphertext);
+  await assert.rejects(restoreJourneyArchive({directory,target,key:randomBytes(32)}),/validation failed/);
+  await target.put('existing-object',bytes);
+  await assert.rejects(restoreJourneyArchive({directory,target,key}),/validation failed/);
+  assert.equal((await target.list()).objects.length,1);
+  await target.delete('existing-object');
+  restored=await restoreJourneyArchive({directory,target,key});
+  assert.equal(restored.photos,1);assert.equal(restored.bytes,bytes.length);
+  const actual=await target.get(objectKey);assert.deepEqual(Buffer.from(await actual.arrayBuffer()),bytes);
+  assert.equal(actual.customMetadata.sha256,hash);
+  assert.deepEqual(restored.db.prepare('SELECT * FROM journey_photos').all(),db.prepare('SELECT * FROM journey_photos').all());
+  assert.deepEqual(restored.db.prepare('SELECT * FROM journey_days').all(),db.prepare('SELECT * FROM journey_days').all());
+  assert.equal(restored.db.prepare('SELECT enabled FROM auth_allowed_users').get().enabled,0);
+  assert.equal(restored.db.prepare('SELECT count(*) n FROM auth_sessions').get().n,0);
+  assert.equal(restored.db.prepare('SELECT lock_id FROM journey_maintenance').get().lock_id,null);
+ }finally{restored?.db.close();db.close();key.fill(0);await targetProxy?.dispose();await sourceProxy?.dispose();await rm(root,{recursive:true,force:true})}
 });

@@ -1,6 +1,7 @@
 import {readCookie,digest,randomId} from '../auth/session.mjs';
 import {isDate,localToday} from '../workspace/handler.mjs';
 import {readBounded,sanitizeJpeg} from './image.mjs';
+import {beginMutation,endMutation} from './gate.mjs';
 const HEX=/^[a-f0-9]{64}$/;
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY','cross-origin-resource-policy':'same-origin'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
@@ -8,6 +9,8 @@ const guard="EXISTS (SELECT 1 FROM auth_sessions s JOIN auth_allowed_users u ON 
 export function createJourneyStore(db,{quota=5000000000,maxPhotos=20000,maxHourlyUploads=120}={}){
  const args=(subject,hash,now)=>[hash,subject,now,now];
  return {
+  beginMutation:now=>beginMutation(db,now),
+  endMutation:id=>endMutation(db,id),
   async membership(subject,hash,now){return db.prepare('SELECT workspace_id FROM workspace_members WHERE user_id=? AND '+guard).bind(subject,...args(subject,hash,now)).first()},
   async reserve(subject,hash,entry,now){
    const id=randomId(),key='journey/v1/'+id+'.jpg';
@@ -53,6 +56,7 @@ export function createJourneyStore(db,{quota=5000000000,maxPhotos=20000,maxHourl
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 export function createJourneyHandler({enabled,origin,sessions,store,bucket,now=()=>Math.floor(Date.now()/1000)}){
  return async request=>{
+  let lease=null;
   try{
    if(!enabled||!bucket||!store)return json({error:'journey_not_enabled'},503);
    const url=new URL(request.url);if(url.origin!==origin)return json({error:'forbidden'},403);
@@ -79,6 +83,9 @@ export function createJourneyHandler({enabled,origin,sessions,store,bucket,now=(
     const rows=await store.list(subject,hash,now(),after);if(!await store.membership(subject,hash,now()))return json({error:'not_permitted'},403);
     const items=rows.slice(0,100),last=items.at(-1);return json({photos:items.map(p=>({...p,src:'/api/journey/photo/'+p.id})),next:rows.length>100?last.date+':'+last.id:null});
    }
+   // Acquire a durable lease before any metadata or object mutation.
+   lease=await store.beginMutation(now());if(!lease)return json({error:'journey_maintenance'},503);
+   if(!await store.membership(subject,hash,now()))return json({error:'not_permitted'},403);
    if(request.method==='PATCH'){
     if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
     const raw=await readBounded(request,16384);if(!raw)return json({error:'invalid_request'},413);
@@ -111,6 +118,6 @@ export function createJourneyHandler({enabled,origin,sessions,store,bucket,now=(
    if(!object||object.size!==row.byte_size||object.customMetadata?.sha256!==checksum)return json({error:'upload_unconfirmed'},503);
    if(!await store.ready(subject,hash,row.id,now()))return json({error:'upload_unconfirmed'},503);
    return json({id:row.id,date:row.memory_date},row.state==='ready'?200:201);
-  }catch{return json({error:'journey_unavailable'},503)}
+  }catch{return json({error:'journey_unavailable'},503)}finally{if(lease)try{await store.endMutation(lease)}catch{/* uncertain lease blocks maintenance until reviewed */}}
  };
 }
