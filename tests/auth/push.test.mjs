@@ -666,3 +666,104 @@ test('retention requires matching local permission intent, browser cookie and su
   }finally{f.db.close();}
  }
 });
+
+async function queueFixture(t){
+ t.mock.method(Date,'now',()=>now*1000);
+ const f=await fixture();
+ t.after(()=>f.db.close());
+ const db=adapter(f.db),fund=await setup(f),wakes=[],tasks=[],sent=[];
+ const vaultKey='bc'.repeat(32),vault=await createVault(vaultKey);
+ await createNotificationStore(db).updatePreferences('partner',f.hashes.partner,prefs(),now);
+ const {sub}=await subscription('queue-test');
+ await createDeviceStore(db,vault).register('partner',f.hashes.partner,sub,now,key(7777),true);
+ const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const env={APP_ORIGIN:origin,AUTH_DB:db,AUTH_ENABLED:'true',FINANCE_ENABLED:'true',CONTRIBUTIONS_ENABLED:'true',
+  NOTIFICATIONS_ENABLED:'true',PUSH_ENABLED:'true',PUSH_SCHEMA_READY:'true',PUSH_QUEUE_ENABLED:'true',
+  PUSH_QUEUE_NAME:'synthetic',PUSH_QUEUE:{async send(body){wakes.push(body);}},PUSH_VAULT_KEY:vaultKey,
+  PUSH_VAPID_PRIVATE_JWK:JSON.stringify(await crypto.subtle.exportKey('jwk',pair.privateKey)),PUSH_CONTACT:origin+'/'};
+ const worker=createWorker({resolveServices:async()=>({sessions:{authenticate:async()=>({subject:'owner'})}})});
+ t.mock.method(globalThis,'fetch',async(url,init)=>{sent.push(init.headers.Topic);return new Response(null,{status:201});});
+ const post=async id=>{
+  const r=await worker.fetch(new Request(origin+'/api/finance/contributions',{method:'POST',
+   headers:{cookie:COOKIE_NAME+'='+f.ids.owner,origin,'content-type':'application/json'},
+   body:JSON.stringify(entry(fund,id,101))}),env,{waitUntil:p=>tasks.push(p)});
+  await Promise.all(tasks);
+  return r;
+ };
+ const consume=(body,queue='synthetic')=>worker.queue({queue,messages:[{body}]},env);
+ return {f,env,post,consume,wakes,sent,tick:()=>worker.scheduled({},env)};
+}
+
+test('queue signals carry no records and duplicate/replayed wakes cannot re-send an accepted job',async t=>{
+ const {post,consume,wakes,sent,tick}=await queueFixture(t);
+ assert.equal((await post(9876)).status,201);
+ assert.equal((await post(9876)).status,200);
+ assert.deepEqual(wakes,['duet-wake-v1','duet-wake-v1']);
+ await Promise.all(wakes.map(body=>consume(body)));
+ await consume(wakes[0]);
+ await tick();
+ assert.equal(wakes.length,2);
+ assert.equal(sent.length,1);
+});
+
+test('publish failure preserves the receipt and recovery finds the committed contribution',async t=>{
+ const {post,consume,wakes,sent,tick,env}=await queueFixture(t);
+ const producer=env.PUSH_QUEUE;
+ env.PUSH_QUEUE={async send(){throw Error('unavailable');}};
+ const r=await post(9877);
+ assert.equal(r.status,201);
+ assert.equal((await r.json()).receipt.amountSen,101);
+ env.PUSH_QUEUE=producer;
+ await tick();
+ assert.deepEqual(wakes,['duet-wake-v1']);
+ assert.equal(sent.length,0);
+ await consume(wakes[0]);
+ assert.equal(sent.length,1);
+});
+
+test('queue validates source, signals, feature flags and revocation at consumption',async t=>{
+ const {post,consume,wakes,sent,env,f}=await queueFixture(t);
+ await post(9878);
+ await consume(wakes[0],'wrong');
+ for(const body of [null,{},'duet-wake-v1:9','duet-wake-v1:00'])await consume(body);
+ for(const flag of ['PUSH_ENABLED','AUTH_ENABLED','NOTIFICATIONS_ENABLED','PUSH_SCHEMA_READY','PUSH_QUEUE_ENABLED']){
+  env[flag]='false';await consume(wakes[0]);env[flag]='true';
+ }
+ assert.equal(sent.length,0);
+ f.db.prepare("UPDATE auth_sessions SET revoked_at=? WHERE subject='partner'").run(now);
+ await consume(wakes[0]);
+ assert.equal(sent.length,0);
+ assert.equal(f.db.prepare('SELECT sealed_subscription FROM push_devices').get().sealed_subscription,null);
+});
+
+test('queue bounds chained work and recovery drains the remaining jobs',async t=>{
+ const {post,consume,wakes,sent,tick}=await queueFixture(t);
+ for(let i=0;i<5;i++)assert.equal((await post(9900+i)).status,201);
+ wakes.splice(1);
+ for(let i=0;i<4;i++)await consume(wakes[i]);
+ assert.deepEqual(wakes,['duet-wake-v1','duet-wake-v1:2','duet-wake-v1:1','duet-wake-v1:0']);
+ assert.equal(sent.length,4);
+ await tick();
+ await consume(wakes[4]);
+ assert.equal(new Set(sent).size,5);
+});
+
+test('a delayed wake honors Retry-After, refuses early delivery and never needs an active session',async t=>{
+ const {post,consume,wakes,env,f}=await queueFixture(t);
+ await post(9988);
+ let clock=now,calls=0;
+ Date.now.mock.mockImplementation(()=>clock*1000);
+ globalThis.fetch.mock.mockImplementation(async()=>new Response(null,++calls===1?
+  {status:429,headers:{'Retry-After':'1900'}}:{status:201}));
+ const delayed=[];
+ env.PUSH_QUEUE.send=async(...args)=>delayed.push(args);
+ await consume(wakes[0]);
+ assert.deepEqual(delayed,[['duet-wake-v1:0',{delaySeconds:1900}]]);
+ clock+=1899;
+ await consume(delayed[0][0]);
+ assert.equal(calls,1);
+ clock++;
+ await consume(delayed[0][0]);
+ assert.equal(calls,2);
+ assert.equal(f.db.prepare('SELECT state FROM push_deliveries').get().state,'accepted');
+});

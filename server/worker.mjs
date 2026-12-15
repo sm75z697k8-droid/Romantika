@@ -1,3 +1,4 @@
+import {consumePush,scheduledPush,notifyAfterCapture} from './notifications/queue.mjs';
 import {createPasswordVerifier,createRefreshVerifier} from './auth/provider.mjs';
 import {createIdentityProvider} from './auth/identity.mjs';
 import {createD1Store} from './auth/d1-store.mjs';
@@ -18,7 +19,7 @@ import {createSummaryHandler,createSummaryStore} from './finance/summary.mjs';
 import {createSetupHandler,createSetupStore} from './finance/setup.mjs';
 import {createContributionHandler,createContributionStore} from './finance/contributions.mjs';
 import {preparePushLogin} from './notifications/continuity.mjs';
-import {createDeviceHandler,createDeviceStore,createDeliveryRunner,revokeBrowserPush} from './notifications/devices.mjs';
+import {createDeviceHandler,createDeviceStore,revokeBrowserPush} from './notifications/devices.mjs';
 import {createPushTransport} from './notifications/web-push.mjs';
 import {createNotificationHandler,createNotificationStore} from './notifications/handler.mjs';
 import {createManagementHandler,createManagementStore} from './finance/management.mjs';
@@ -47,14 +48,7 @@ async function services(env){
   return {sessions,store,vault,verifyPassword,recoveryProvider:createRecoveryProvider(config),verifyIdentity:provider.verifyIdentity};
 }
 export function createWorker({resolveServices=services}={}){
-  return {async scheduled(_event,env){
-    if(env.NOTIFICATIONS_ENABLED!=='true'||env.PUSH_ENABLED!=='true'||env.PUSH_SCHEMA_READY!=='true'||env.AUTH_ENABLED!=='true'||!env.AUTH_DB)return;
-    // Workers Free. Reconcile the whole inbox but claim only the oldest
-    // due push on each minute tick. Other jobs retain their original due time.
-    await createDeliveryRunner({db:env.AUTH_DB,maxJobs:1,senderKeys:{
-      vaultKey:env.PUSH_VAULT_KEY,privateJwk:env.PUSH_VAPID_PRIVATE_JWK,contact:env.PUSH_CONTACT
-    }})();
-  },async fetch(request,env){
+  return {scheduled:scheduledPush,queue:consumePush,async fetch(request,env,ctx){
     try{
       const url=new URL(request.url),path=url.pathname;
       if(url.origin!==env.APP_ORIGIN)return json({error:'forbidden'},403);
@@ -79,7 +73,7 @@ export function createWorker({resolveServices=services}={}){
           return createDeviceHandler({enabled:true,origin:env.APP_ORIGIN,sessions:svc.sessions,store:createDeviceStore(env.AUTH_DB,vault),publicKey:transport.publicKey})(request);
         }
         if(path==='/api/notifications')return createNotificationHandler({enabled:env.NOTIFICATIONS_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createNotificationStore(env.AUTH_DB)})(request);
-        if(path==='/api/finance/contributions')return createContributionHandler({enabled:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createContributionStore(env.AUTH_DB),onConfirmed:env.NOTIFICATIONS_ENABLED==='true'?id=>createNotificationStore(env.AUTH_DB).capture(id):null})(request);
+        if(path==='/api/finance/contributions')return createContributionHandler({enabled:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createContributionStore(env.AUTH_DB),onConfirmed:env.NOTIFICATIONS_ENABLED==='true'?async id=>{await createNotificationStore(env.AUTH_DB).capture(id);notifyAfterCapture(env,ctx);}:null})(request);
         if(path==='/api/finance/manage')return createManagementHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createManagementStore(env.AUTH_DB,{contributions:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true'})})(request);
         if(path==='/api/finance/setup')return createSetupHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSetupStore(env.AUTH_DB)})(request);
         if(path==='/api/finance/summary')return createSummaryHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSummaryStore(env.AUTH_DB,{contributions:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true'})})(request);

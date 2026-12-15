@@ -91,16 +91,25 @@ const claimJob="UPDATE push_deliveries SET state='sending',attempts=attempts+1,l
 const verifyJob="SELECT q.device_id,q.event_id,d.sealed_subscription,d.endpoint_hash,d.recipient_id,e.created_at,p.badge"+deliveryJoin+" WHERE q.state='sending' AND q.lease=? AND q.lease_until>? AND "+eligible;
 const verify=(db,lease,t)=>db.prepare(verifyJob).bind(lease,t,t,t-86400);
 const emptyRun=()=>({accepted:0,retried:0,discarded:0});
-export function createDeliveryRunner({db,vault,transport,openSender,senderKeys,maxJobs=10,clock=()=>Math.floor(Date.now()/1000)}){
- if(!Number.isSafeInteger(maxJobs)||maxJobs<1||maxJobs>10)throw Error('invalid delivery limit');
- return async()=>{
-  const now=clock(),cutoff=now-86400;
-  const maintenance=[
+function maintain(db,now){
+  const cutoff=now-86400;
+  return [
    reconcileRecentStatement(db,now),
    db.prepare("UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE revoked_at IS NULL AND (expires_at<=? OR NOT EXISTS(SELECT 1 FROM auth_sessions s WHERE s.session_hash=push_devices.session_hash AND s.subject=push_devices.recipient_id AND s.revoked_at IS NULL) OR NOT EXISTS(SELECT 1 FROM workspace_members m JOIN auth_allowed_users u ON u.subject=m.user_id AND u.enabled=1 WHERE m.workspace_id=push_devices.workspace_id AND m.user_id=push_devices.recipient_id AND m.joined_at=push_devices.joined_at))").bind(now,now),
    db.prepare("UPDATE push_deliveries SET state='discarded',lease=NULL,lease_until=NULL WHERE state IN ('pending','sending') AND (state='pending' OR lease_until<=?) AND (attempts>=5 OR NOT EXISTS(SELECT 1"+deliveryJoin+" WHERE q.device_id=push_deliveries.device_id AND q.event_id=push_deliveries.event_id AND "+eligible+"))").bind(now,now,cutoff),
    db.prepare("INSERT INTO push_deliveries(workspace_id,recipient_id,joined_at,event_id,device_id,state,next_at) SELECT n.workspace_id,n.recipient_id,n.joined_at,n.event_id,d.id,'pending',? FROM notification_inbox n JOIN push_devices d ON d.workspace_id=n.workspace_id AND d.recipient_id=n.recipient_id AND d.joined_at=n.joined_at"+deviceJoin+" JOIN notification_eligible_events e ON e.workspace_id=n.workspace_id AND e.event_id=n.event_id JOIN notification_preferences p ON p.workspace_id=n.workspace_id AND p.recipient_id=n.recipient_id AND p.joined_at=n.joined_at JOIN workspace_members sender ON sender.workspace_id=e.workspace_id AND sender.user_id=e.sender_id AND sender.joined_at<=e.created_at JOIN auth_allowed_users su ON su.subject=sender.user_id AND su.enabled=1 WHERE "+eligible+" ON CONFLICT(device_id,event_id) DO NOTHING").bind(now,now,cutoff)
   ];
+}
+// Recovery reconciles missed captures. Follow-ups only check existing jobs.
+export async function hasDueDelivery(db,now,reconcile){
+ const check=db.prepare("SELECT 1"+dueJobs+" LIMIT 1").bind(now,now);
+ const batch=await db.batch(reconcile?[...maintain(db,now),check]:[check]);
+ return batch.at(-1).results.length>0;
+}
+export function createDeliveryRunner({db,vault,transport,openSender,senderKeys,onRetryScheduled,maxJobs=10,clock=()=>Math.floor(Date.now()/1000)}){
+ if(!Number.isSafeInteger(maxJobs)||maxJobs<1||maxJobs>10)throw Error('invalid delivery limit');
+ return async()=>{
+  const now=clock(),maintenance=maintain(db,now);
   // The scheduled path takes one job. Select it in ledger order, claim it
   // and check consent under that same lease in a single D1 transaction.
   // Concurrent runs cannot claim the same unexpired job.
@@ -168,7 +177,7 @@ export function createDeliveryRunner({db,vault,transport,openSender,senderKeys,m
    if(revoked&&row)statements.push(db.prepare("UPDATE push_devices SET revoked_at=?,sealed_subscription=NULL WHERE id=? AND sealed_subscription=? AND revoked_at IS NULL AND EXISTS(SELECT 1 FROM push_deliveries WHERE device_id=? AND event_id=? AND state='sending' AND lease=?)").bind(t,candidate.device_id,row.sealed_subscription,...args,lease));
    statements.push(db.prepare("UPDATE push_deliveries SET state=?,next_at=?,lease=NULL,lease_until=NULL WHERE device_id=? AND event_id=? AND state='sending' AND lease=? RETURNING state").bind(state,next,...args,lease));
    if(!(await db.batch(statements)).at(-1).results.length)continue;
-   if(state==='accepted')accepted++;else if(state==='pending')retried++;else discarded++;
+   if(state==='accepted')accepted++;else if(state==='pending'){retried++;if(onRetryScheduled)await onRetryScheduled(next);}else discarded++;
   }
   return {accepted,retried,discarded};
  };
