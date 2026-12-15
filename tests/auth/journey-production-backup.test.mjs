@@ -103,6 +103,8 @@ test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archive
   await db.prepare("CREATE TABLE unexpected_schema(x TEXT)").run();
   await assert.rejects(captureDurableSnapshot({query,journey:true,quiescent:true}),/validation failed/);
   await db.prepare('DROP TABLE unexpected_schema').run();
+  // The exact reviewed comment variant is permitted, but actual trigger changes are not.
+  await assert.rejects(captureDurableSnapshot({journey:true,quiescent:true,query:async sql=>{const rows=await query(sql);return sql.includes('sqlite_schema')?rows.map(r=>r.name==='finance_event_rules'?{...r,sql:r.sql.replace('finance membership','altered membership')}:r):rows}}),/validation failed/);
   await compareSyntheticSchema(true);
   fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,journey:true,directory:join(root,'v6'),keyFd:fd});closeSync(fd);fd=undefined;
   restored=await restoreJourneyArchive({directory:join(root,'v6'),target:targetProxy.env.MEDIA,key:Buffer.alloc(32,170)});

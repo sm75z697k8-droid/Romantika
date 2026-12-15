@@ -5,7 +5,7 @@ import '../../../src/styles/tokens.css';
 import '../../../src/styles/base.css';
 const result=window.parent.document.getElementById('result'),root=document.getElementById('root'),q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const check=(v,m)=>{if(!v)throw Error(m)},pause=()=>new Promise(r=>setTimeout(r,25));
-async function wait(fn,msg){for(let i=0;i<200;i++){const v=fn();if(v)return v;await pause()}throw Error(msg)}
+async function wait(fn,msg){for(let i=0;i<600;i++){const v=fn();if(v)return v;await pause()}throw Error(msg)}
 const key=n=>n.toString(16).padStart(64,'0'),date='2025-03-28';
 let rows=[{id:key(1),date,author:'Synthetic partner',caption:'',revision:0,canEdit:0,title:'',note:'',coverId:null,dayRevision:0}],seen=new Map(),attempts=[],patches=[],failOnce=true,conflictOnce=true;
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});

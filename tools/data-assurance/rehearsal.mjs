@@ -343,8 +343,13 @@ export async function captureDurableSnapshot({query,journey=false,quiescent=fals
  const normalize=rows=>rows.map(r=>({type:r.type,name:r.name,tbl_name:r.tbl_name,sql:r.sql}));
  try{
   const expected=normalize(reference.prepare(schemaQuery).all());
+  // D1 migration tooling drops this exact standalone explanatory comment.
+  // Accept only these two complete reviewed schemas, never normalize arbitrary SQL.
+  const reviewedComment=' -- Shared/private boundaries are deliberately not crossed by transfers in this first scope.\n';
+  const withoutComment=expected.map(row=>row.type==='trigger'&&row.name==='finance_event_rules'&&row.tbl_name==='finance_events'?{...row,sql:row.sql.replace(reviewedComment,'')}:row);
   async function read(){
-   if(!identical(normalize(await query(schemaQuery)),expected))fail();
+   const observed=normalize(await query(schemaQuery));
+   if(!identical(observed,expected)&&!identical(observed,withoutComment))fail();
    if(journey){
     const locks=await query('SELECT singleton,lock_id FROM journey_maintenance ORDER BY singleton');
     const leases=await query('SELECT count(*) AS n FROM journey_mutations');
