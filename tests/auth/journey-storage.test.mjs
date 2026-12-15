@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {getPlatformProxy} from 'wrangler';
+import {fileURLToPath} from 'node:url';
+import {readFileSync,readdirSync} from 'node:fs';
+import {digest} from '../../server/auth/session.mjs';
+import {sanitizeJpeg,readBounded} from '../../server/journey/image.mjs';
+import {createJourneyHandler,createJourneyStore} from '../../server/journey/handler.mjs';
+import {createWorker} from '../../server/worker.mjs';
+
+// Synthetic 16x12 solid-colour JPEG, no private photograph.
+const sample=Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAMABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDhKKKK7D6A/9k=','base64'));
+const key=n=>n.toString(16).padStart(64,'0');
+const origin='https://romantika.example.test',now=2000000000;
+test('J2 validates and strips JPEG metadata, rejects malformed and oversized bodies',async()=>{
+ const result=sanitizeJpeg(sample);assert.ok(result);assert.equal(result.width,16);assert.equal(result.height,12);assert.ok(result.bytes.length<sample.length);
+ const tagged=new Uint8Array(sample.length+10);tagged.set(sample.subarray(0,2));tagged.set([255,225,0,8,71,80,83,1,2,3],2);tagged.set(sample.subarray(2),12);
+ assert.deepEqual(sanitizeJpeg(tagged).bytes,result.bytes);
+ assert.equal(sanitizeJpeg(sample.subarray(0,-1)),null);
+ assert.equal(sanitizeJpeg(Uint8Array.of(255,216,255,217)),null);
+ assert.equal(sanitizeJpeg(Uint8Array.of(60,115,118,103,62)),null);
+ const oversized=sample.slice(),sof=oversized.findIndex((v,i)=>v===255&&oversized[i+1]===192);assert.ok(sof>0);oversized[sof+7]=255;oversized[sof+8]=255;
+ assert.equal(sanitizeJpeg(oversized),null);
+ const trailing=new Uint8Array(sample.length+1);trailing.set(sample);assert.equal(sanitizeJpeg(trailing),null);
+ assert.equal(await readBounded(new Request(origin,{method:'POST',body:sample}),10),null);
+ assert.equal(await readBounded(new Request(origin,{method:'POST',body:sample,headers:{'content-length':'99999999'}})),null);
+ assert.deepEqual(await readBounded(new Request(origin,{method:'POST',body:sample})),sample);
+});
+test('J2 disabled route is fail-closed even without a bucket or migrated schema',async()=>{
+ const worker=createWorker({resolveServices:async()=>({sessions:{authenticate:async()=>{throw Error('should not authenticate disabled Journey')}}})});
+ const res=await worker.fetch(new Request(origin+'/api/journey'),{APP_ORIGIN:origin,AUTH_DB:{},JOURNEY_ENABLED:'false',JOURNEY_SCHEMA_READY:'false'});
+ assert.equal(res.status,503);assert.equal((await res.json()).error,'journey_not_enabled');assert.match(res.headers.get('cache-control'),/no-store/);
+});
+test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed writes and revocation',async()=>{
+ const mf=await getPlatformProxy({configPath:fileURLToPath(new URL('./fixtures/journey-d1-r2.json',import.meta.url)),persist:false,remoteBindings:false,envFiles:[]});
+ try{
+ const db=mf.env.DB,bucket=mf.env.MEDIA;
+ const dir=new URL('../../server/migrations/',import.meta.url);
+ for(const file of readdirSync(dir).filter(x=>x.endsWith('.sql')).sort()){
+  const statements=[];let buf='',trigger=false;
+  for(const line of readFileSync(new URL(file,dir),'utf8').split('\n')){
+   const l=line.trim();if(!l||l.startsWith('--'))continue;
+   if(/^CREATE TRIGGER/i.test(l))trigger=true;
+   buf+=line+'\n';
+   if(trigger){if(/END;\s*$/i.test(l)&&(/^END;$/i.test(l)||/^CREATE TRIGGER/i.test(l))){statements.push(buf.trim());buf='';trigger=false;}}
+   else if(l.endsWith(';')){statements.push(buf.trim());buf='';}
+  }
+  assert.equal(buf.trim(),'');await db.batch(statements.map(s=>db.prepare(s)));
+ }
+ const identities=new Map([[key(1),'owner'],[key(2),'partner'],[key(3),'outsider'],[key(4),'unjoined']]);
+ await db.batch([
+  db.prepare("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1),('outsider',1),('unjoined',1)"),
+  db.prepare("INSERT INTO profiles VALUES('owner','Synthetic Owner','en',3,100,101),('partner','Synthetic Partner','ms',3,100,101),('outsider','Other workspace','en',3,100,101),('unjoined','Unjoined','en',1,100,101)"),
+  db.prepare("INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103),('other-space','outsider',NULL,NULL,102,103)"),
+  db.prepare("INSERT INTO workspace_members(user_id,workspace_id,role,joined_at) VALUES('partner','space','partner',104)"),
+  ...await Promise.all([...identities].map(async([cookie,subject])=>db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').bind(await digest(cookie),subject,'synthetic-only',now-1,now+100,now+100)))
+ ]);
+ const sessions={authenticate:async id=>identities.has(id)?{subject:identities.get(id)}:null};
+ const store=createJourneyStore(db,{maxPhotos:4,quota:5000});
+ const handler=(b=bucket)=>createJourneyHandler({enabled:true,origin,sessions,store,bucket:b,now:()=>now});
+ const call=(path,who=1,opts={})=>handler()(new Request(origin+path,{...opts,headers:{...(who?{cookie:'__Host-romantika_session='+key(who)}:{}),...opts.headers}}));
+ const uploadReq=(who,n,date='2026-12-12',body=sample,extra={})=>new Request(origin+'/api/journey?date='+date,{method:'POST',body,headers:{cookie:'__Host-romantika_session='+key(who),origin,'content-type':'image/jpeg','x-journey-request':key(n),...extra}});
+ const upload=(who,n,date,body,extra)=>handler()(uploadReq(who,n,date,body,extra));
+ assert.equal((await call('/api/journey',0)).status,401);
+ assert.equal((await call('/api/journey',4)).status,403);
+ assert.equal((await upload(1,10,'2026-02-30')).status,400);
+ assert.equal((await upload(1,10,'2099-01-01')).status,400);
+ assert.equal((await upload(1,10,undefined,undefined,{origin:'https://evil.test'})).status,403);
+ assert.equal((await upload(1,10,undefined,undefined,{'content-type':'image/png'})).status,415);
+ assert.equal((await upload(1,10,undefined,Uint8Array.of(1,2,3))).status,422);
+ const first=await upload(1,10);assert.equal(first.status,201,await first.clone().text());const a=await first.json();
+ const replay=await upload(1,10);assert.equal(replay.status,200);assert.deepEqual(await replay.json(),a);
+ assert.equal((await upload(1,10,'2026-12-11')).status,409);
+ const second=await upload(2,10);assert.equal(second.status,201,await second.clone().text());const b=await second.json();assert.notEqual(a.id,b.id);
+ for(const who of [1,2]){
+  const response=await call('/api/journey',who);assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const list=await response.json();assert.equal(list.photos.length,2);assert.ok(list.photos.every(p=>p.date==='2026-12-12'));assert.deepEqual(new Set(list.photos.map(p=>p.author)),new Set(['Synthetic Owner','Synthetic Partner']));
+  assert.ok(list.photos.every(p=>!('object_key' in p)&&!('sha256' in p)));
+  const file=await call('/api/journey/photo/'+a.id,who);assert.equal(file.status,200);assert.equal(file.headers.get('content-type'),'image/jpeg');assert.match(file.headers.get('cache-control'),/no-store/);assert.deepEqual(new Uint8Array(await file.arrayBuffer()),sanitizeJpeg(sample).bytes);
+ }
+ assert.equal((await call('/api/journey/photo/'+a.id,3)).status,404);
+ assert.equal((await (await call('/api/journey',3)).json()).photos.length,0);
+ const failingBucket={head:async()=>null,put:async()=>{throw Error('synthetic interrupted write')}};
+ const failed=await handler(failingBucket)(uploadReq(1,11));assert.equal(failed.status,503);
+ assert.equal((await db.prepare("SELECT count(*) n FROM journey_photos WHERE state='pending'").first()).n,1);
+ assert.equal((await (await call('/api/journey')).json()).photos.length,2);
+ const recovered=await upload(1,11);assert.equal(recovered.status,201,await recovered.clone().text());
+ const concurrent=await Promise.all([upload(2,12),upload(2,12)]);assert.ok(concurrent.every(r=>[200,201].includes(r.status)),JSON.stringify(concurrent.map(r=>r.status)));const ids=await Promise.all(concurrent.map(r=>r.json()));assert.equal(ids[0].id,ids[1].id);
+ assert.equal((await upload(2,13)).status,409);
+ assert.equal((await db.prepare('SELECT count(*) n FROM journey_photos').first()).n,4);
+ assert.equal((await bucket.list()).objects.length,4);
+ assert.equal((await call('/api/journey?after=bad')).status,400);
+ const firstPage=(await (await call('/api/journey')).json()).photos;const cursor=firstPage[1].date+':'+firstPage[1].id;const remaining=await (await call('/api/journey?after='+encodeURIComponent(cursor))).json();assert.deepEqual(remaining.photos.map(p=>p.id),firstPage.slice(2).map(p=>p.id));
+ await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
+ assert.equal((await call('/api/journey',2)).status,403);assert.equal((await call('/api/journey/photo/'+a.id,2)).status,403);
+ assert.equal((await upload(2,14)).status,403);
+ assert.equal((await db.prepare('PRAGMA foreign_key_check').all()).results.length,0);
+ }finally{await mf.dispose()}
+});
