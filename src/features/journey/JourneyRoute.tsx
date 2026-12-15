@@ -10,7 +10,7 @@ const words={
 };
 type Copy=typeof words.en;
 type Snapshot={photos:JourneyPhoto[];days:JourneyDay[]};
-type Editor={kind:'upload';date?:string}|{kind:'day';day:JourneyDay;photos:readonly JourneyPhoto[]}|{kind:'caption';photo:JourneyPhoto};
+type Editor={kind:'upload';date?:string}|{kind:'day';day:JourneyDay;photos:readonly JourneyPhoto[]}|{kind:'caption';photo:JourneyPhoto}|{kind:'manage';photo:JourneyPhoto};
 const idPattern=/^[a-f0-9]{64}$/;
 function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=(k:string)=>parts.find(p=>p.type===k)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
 function validDate(value:unknown):value is string{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const t=new Date(value+'T00:00:00Z');return Number.isFinite(t.getTime())&&t.toISOString().slice(0,10)===value}
@@ -77,7 +77,7 @@ function UploadEditor({date:initial,c,onFinish,onClose,onDenied}:{date?:string;c
   <button type="button" className="journey-back" disabled={busy} onClick={onClose}>{started&&confirmed<items.length?c.discard:c.cancel}</button>
  </form>
 }
-function EditEditor({editor,c,onFinish,onClose,onDenied}:{editor:Exclude<Editor,{kind:'upload'}>;c:Copy;onFinish:()=>void;onClose:()=>void;onDenied:()=>void}){
+function EditEditor({editor,c,onFinish,onClose,onDenied}:{editor:Extract<Editor,{kind:'day'|'caption'}>;c:Copy;onFinish:()=>void;onClose:()=>void;onDenied:()=>void}){
  const [title,setTitle]=useState(editor.kind==='day'?editor.day.title??'':''),[note,setNote]=useState(editor.kind==='day'?editor.day.note??'':''),[cover,setCover]=useState(editor.kind==='day'?editor.day.coverId??'':''),[caption,setCaption]=useState(editor.kind==='caption'?editor.photo.caption??'':''),[busy,setBusy]=useState(false),[conflict,setConflict]=useState(false),[error,setError]=useState('');
  const running=useRef(false),abort=useRef<AbortController|null>(null);useEffect(()=>()=>abort.current?.abort(),[]);
  async function save(){
@@ -95,6 +95,27 @@ function EditEditor({editor,c,onFinish,onClose,onDenied}:{editor:Exclude<Editor,
   {conflict?<button className="journey-add" type="button" onClick={onFinish}>{c.review}</button>:<button className="journey-add" type="submit" disabled={busy}>{busy?c.saving:c.save}</button>}
   <button type="button" className="journey-back" disabled={busy} onClick={onClose}>{c.cancel}</button>
  </form>
+}
+function ManageEditor({photo,locale,onFinish,onClose,onDenied}:{photo:JourneyPhoto;locale:Locale;onFinish:()=>void;onClose:()=>void;onDenied:()=>void}){
+ const ms=locale==='ms',c=words[locale],[date,setDate]=useState(photo.date),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[conflict,setConflict]=useState(false);
+ const pending=useRef<AbortController|null>(null);useEffect(()=>()=>pending.current?.abort(),[]);
+ async function change(action:'move'|'delete'){
+  if(pending.current||conflict||action==='delete'&&!confirm||action==='move'&&(!validDate(date)||date===photo.date||date>today()))return;
+  const ctrl=new AbortController();pending.current=ctrl;setBusy(true);setError('');
+  try{await patchJourney({action,id:photo.id,expectedRevision:photo.revision??0,...(action==='move'?{date}:{})},ctrl.signal);if(!ctrl.signal.aborted)onFinish()}
+  catch(e){if(ctrl.signal.aborted)return;if(e instanceof JourneyError&&[401,403].includes(e.status)){onDenied();return}if(e instanceof JourneyError&&e.status===409){setConflict(true);setError(c.conflict)}else setError(c.saveError)}
+  finally{pending.current=null;if(!ctrl.signal.aborted)setBusy(false)}
+ }
+ return <div className="journey-form">
+  <label>{ms?'Pindahkan ke tarikh':'Move to date'}<input type="date" min="1900-01-01" max={today()} value={date} disabled={busy||conflict} onChange={e=>setDate(e.target.value)}/></label>
+  <p>{ms?'Kapsyen kekal bersama gambar. Cerita album asal tidak dipindahkan.':'The caption stays with the photo. The original album story is not moved.'}</p>
+  <button type="button" className="journey-add" disabled={busy||conflict||date===photo.date||!validDate(date)||date>today()} onClick={()=>void change('move')}>{ms?'Pindahkan gambar':'Move photograph'}</button>
+  <p>{ms?'Padam daripada kedua-dua akaun. Fail dibersihkan semasa penyelenggaraan; salinan sandaran mungkin kekal.':'Remove from both accounts. Stored bytes are purged during maintenance; existing backups may retain copies.'}</p>
+  <label className="journey-confirm"><input type="checkbox" checked={confirm} disabled={busy||conflict} onChange={e=>setConfirm(e.target.checked)}/>{ms?'Saya faham gambar akan dipadam.':'I understand this removes the photograph.'}</label>
+  <button type="button" className="journey-back journey-danger" disabled={busy||conflict||!confirm} onClick={()=>void change('delete')}>{ms?'Padam gambar':'Delete photograph'}</button>
+  {error&&<p role="alert">{error}</p>}
+  <button type="button" className="journey-back" disabled={busy} onClick={conflict?onFinish:onClose}>{conflict?c.review:c.cancel}</button>
+ </div>
 }
 export function JourneyRoute({locale}:{locale:Locale}){
  const c=words[locale],[snapshot,setSnapshot]=useState<Snapshot|null>(null),[refreshing,setRefreshing]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState<Editor|null>(null);
@@ -121,10 +142,10 @@ export function JourneyRoute({locale}:{locale:Locale}){
  return <div className="journey-route">
   {error&&!snapshot?<section className="journey-page journey-empty"><h1 id="section-title" tabIndex={-1}>{locale==='ms'?'Kisah kita, bersama.':'The story of us.'}</h1><p role="alert">{error}</p><button type="button" className="journey-add" onClick={()=>void refresh()} disabled={refreshing}>{c.retry}</button></section>:<>
    <div className="journey-sync"><button className="journey-back" type="button" disabled={refreshing||!!editor} onClick={()=>void refresh()}><RefreshCw size={16} aria-hidden="true"/>{refreshing?c.refreshing:c.refresh}</button></div>
-   <JourneyPage locale={locale} photos={snapshot?.photos??[]} days={snapshot?.days??[]} loading={!snapshot} onAdd={snapshot?date=>open({kind:'upload',date}):undefined} onEditDay={snapshot?(day,photos)=>open({kind:'day',day,photos}):undefined} onEditCaption={snapshot?photo=>open({kind:'caption',photo}):undefined}/>
+   <JourneyPage locale={locale} photos={snapshot?.photos??[]} days={snapshot?.days??[]} loading={!snapshot} onAdd={snapshot?date=>open({kind:'upload',date}):undefined} onEditDay={snapshot?(day,photos)=>open({kind:'day',day,photos}):undefined} onEditCaption={snapshot?photo=>open({kind:'caption',photo}):undefined} onManagePhoto={snapshot?photo=>open({kind:'manage',photo}):undefined}/>
   </>}
-  <dialog className="journey-editor" ref={dialog} aria-label={editor?.kind==='upload'?c.add:editor?.kind==='day'?c.edit:c.caption} onCancel={e=>e.preventDefault()}>
-   {editor&&<><h2>{editor.kind==='upload'?c.add:editor.kind==='day'?c.edit:c.caption}</h2>{editor.kind==='upload'?<UploadEditor c={c} date={editor.date} onFinish={finish} onClose={finish} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
+  <dialog className="journey-editor" ref={dialog} aria-label={editor?.kind==='upload'?c.add:editor?.kind==='day'?c.edit:editor?.kind==='manage'?(locale==='ms'?'Urus gambar':'Manage photo'):c.caption} onCancel={e=>e.preventDefault()}>
+   {editor&&<><h2>{editor.kind==='upload'?c.add:editor.kind==='day'?c.edit:editor.kind==='manage'?(locale==='ms'?'Urus gambar':'Manage photo'):c.caption}</h2>{editor.kind==='upload'?<UploadEditor c={c} date={editor.date} onFinish={finish} onClose={finish} onDenied={deny}/>:editor.kind==='manage'?<ManageEditor photo={editor.photo} locale={locale} onFinish={finish} onClose={close} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
   </dialog>
  </div>
 }

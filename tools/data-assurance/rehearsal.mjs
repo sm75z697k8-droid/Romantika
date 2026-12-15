@@ -1,7 +1,10 @@
 // Offline, synthetic-only rehearsal. Never imported by the Worker or browser.
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
-import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
+import {createCipheriv,createDecipheriv,randomBytes,createHash} from 'node:crypto';
+import {sanitizeJpeg} from '../../server/journey/image.mjs';
+const JOURNEY_VERSION='romantika-durable-v6',JOURNEY_LIMIT=32*1024*1024;
+const STAGED=new URL('../../server/journey/staged-migrations/',import.meta.url),JOURNEY_MIGRATIONS=['013_journey_photos.sql','014_journey_editing.sql','015_journey_lifecycle.sql'];
 const VERSION='romantika-durable-v1',FINANCE_VERSION='romantika-durable-v2',MANAGEMENT_VERSION='romantika-durable-v3',CONTRIBUTION_VERSION='romantika-durable-v4',NOTIFICATION_VERSION='romantika-durable-v5',LIMIT=1024*1024;
 const DIR=new URL('../../server/migrations/',import.meta.url);
 const MIGRATIONS=['001_auth_sessions.sql','002_profiles.sql','003_workspaces.sql','004_invitations.sql','005_password_recovery.sql','006_account_activation.sql','007_invitation_progress.sql','008_finance.sql','009_finance_management.sql','010_finance_contributions.sql','011_notifications.sql','012_push.sql'];
@@ -22,13 +25,15 @@ const MANAGEMENT_COLUMNS={finance_account_changes:['change_seq','request_key','w
 const CONTRIBUTION_COLUMNS={finance_contribution_attributions:['event_id','workspace_id','contributor_id']};
 const NOTIFICATION_COLUMNS={notification_preferences:['workspace_id','recipient_id','joined_at','revision','contributions','corrections','show_amounts','badge','contribution_after','correction_after'],notification_inbox:['workspace_id','recipient_id','joined_at','event_id','read_at']};
 const PUSH_COLUMNS={push_devices:['id','endpoint_hash','workspace_id','recipient_id','joined_at','session_hash','browser_hash','sealed_subscription','created_at','expires_at','after_seq','revoked_at'],push_deliveries:['workspace_id','recipient_id','joined_at','event_id','device_id','state','attempts','next_at','lease','lease_until']};
+const JOURNEY_COLUMNS={journey_photos:['id','workspace_id','author_id','request_key','memory_date','object_key','sha256','byte_size','width','height','state','created_at','caption','revision','deleted_at','purged_at'],journey_days:['workspace_id','memory_date','title','note','cover_id','revision']};
+const journeyDatabases=new WeakSet();
 const DURABLE=['auth_allowed_users','profiles','workspaces','workspace_members'];
 const EPHEMERAL=Object.keys(COLUMNS).filter(t=>!DURABLE.includes(t));
 const financeDatabases=new WeakSet(),managementDatabases=new WeakSet(),contributionDatabases=new WeakSet(),notificationDatabases=new WeakSet();
-const formatOf=db=>notificationDatabases.has(db)?NOTIFICATION_VERSION:contributionDatabases.has(db)?CONTRIBUTION_VERSION:managementDatabases.has(db)?MANAGEMENT_VERSION:financeDatabases.has(db)?FINANCE_VERSION:VERSION;
-const columnsOf=format=>format===NOTIFICATION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS,...NOTIFICATION_COLUMNS,...PUSH_COLUMNS}:format===CONTRIBUTION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS}:format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
-const durableOf=format=>format===NOTIFICATION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS),...Object.keys(NOTIFICATION_COLUMNS)]:format===CONTRIBUTION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS)]:format===MANAGEMENT_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS)]:format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
-const ORDER={notification_preferences:'workspace_id,recipient_id,joined_at',notification_inbox:'workspace_id,recipient_id,joined_at,event_id',finance_contribution_attributions:'event_id',finance_account_changes:'change_seq',finance_accounts:'id',finance_events:'event_seq',finance_goals:'workspace_id,revision',auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
+const formatOf=db=>journeyDatabases.has(db)?JOURNEY_VERSION:notificationDatabases.has(db)?NOTIFICATION_VERSION:contributionDatabases.has(db)?CONTRIBUTION_VERSION:managementDatabases.has(db)?MANAGEMENT_VERSION:financeDatabases.has(db)?FINANCE_VERSION:VERSION;
+const columnsOf=format=>format===JOURNEY_VERSION?{...columnsOf(NOTIFICATION_VERSION),...JOURNEY_COLUMNS}:format===NOTIFICATION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS,...NOTIFICATION_COLUMNS,...PUSH_COLUMNS}:format===CONTRIBUTION_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS,...CONTRIBUTION_COLUMNS}:format===MANAGEMENT_VERSION?{...COLUMNS,...FINANCE_COLUMNS,...MANAGEMENT_COLUMNS}:format===FINANCE_VERSION?{...COLUMNS,...FINANCE_COLUMNS}:COLUMNS;
+const durableOf=format=>format===JOURNEY_VERSION?[...durableOf(NOTIFICATION_VERSION),...Object.keys(JOURNEY_COLUMNS)]:format===NOTIFICATION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS),...Object.keys(NOTIFICATION_COLUMNS)]:format===CONTRIBUTION_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS),...Object.keys(CONTRIBUTION_COLUMNS)]:format===MANAGEMENT_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS),...Object.keys(MANAGEMENT_COLUMNS)]:format===FINANCE_VERSION?[...DURABLE,...Object.keys(FINANCE_COLUMNS)]:DURABLE;
+const ORDER={journey_photos:'id',journey_days:'workspace_id,memory_date',notification_preferences:'workspace_id,recipient_id,joined_at',notification_inbox:'workspace_id,recipient_id,joined_at,event_id',finance_contribution_attributions:'event_id',finance_account_changes:'change_seq',finance_accounts:'id',finance_events:'event_seq',finance_goals:'workspace_id,revision',auth_allowed_users:'subject',profiles:'user_id',workspaces:'id',workspace_members:'user_id'};
 const identical=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=()=>{throw new Error('Backup or restore validation failed');};
 const rehearsalDatabases=new WeakSet();
@@ -51,13 +56,13 @@ function schema(db){
  if(db.prepare('PRAGMA foreign_keys').get().foreign_keys!==1)fail();
  if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').all().length)fail();
 }
-export function createRehearsalDatabase({finance=false,management=finance,contributions=false,notifications=false}={}){
- if(contributions&&(!finance||!management)||notifications&&!contributions)fail();
+export function createRehearsalDatabase({finance=false,management=finance,contributions=false,notifications=false,journey=false}={}){
+ if(contributions&&(!finance||!management)||notifications&&!contributions||journey&&!notifications)fail();
  const files=readdirSync(DIR).filter(x=>x.endsWith('.sql')).sort();
  if(!identical(files,MIGRATIONS))fail(); // new migrations must receive an explicit backup review
  const db=new DatabaseSync(':memory:');
  rehearsalDatabases.add(db);
- try{db.exec('PRAGMA foreign_keys=ON');for(const f of files){if((f==='008_finance.sql'&&!finance)||(f==='009_finance_management.sql'&&!management)||(f==='010_finance_contributions.sql'&&!contributions)||(['011_notifications.sql','012_push.sql'].includes(f)&&!notifications))continue;db.exec(readFileSync(new URL(f,DIR),'utf8'));}if(finance)financeDatabases.add(db);if(management)managementDatabases.add(db);if(contributions)contributionDatabases.add(db);if(notifications)notificationDatabases.add(db);schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
+ try{db.exec('PRAGMA foreign_keys=ON');for(const f of files){if((f==='008_finance.sql'&&!finance)||(f==='009_finance_management.sql'&&!management)||(f==='010_finance_contributions.sql'&&!contributions)||(['011_notifications.sql','012_push.sql'].includes(f)&&!notifications))continue;db.exec(readFileSync(new URL(f,DIR),'utf8'));}if(finance)financeDatabases.add(db);if(management)managementDatabases.add(db);if(contributions)contributionDatabases.add(db);if(notifications)notificationDatabases.add(db);if(journey){if(!identical(readdirSync(STAGED).filter(f=>f.endsWith('.sql')).sort(),JOURNEY_MIGRATIONS))fail();for(const f of JOURNEY_MIGRATIONS)db.exec(readFileSync(new URL(f,STAGED),'utf8'));journeyDatabases.add(db);}schemas.set(db,schemaSignature(db));schema(db);return db;}catch(e){db.close();throw e;}
 }
 function validateRelationships(db){
  // Onboarding is server-derived from membership; reject a partially omitted couple.
@@ -66,8 +71,9 @@ function validateRelationships(db){
  if(db.prepare("SELECT count(*) AS n FROM workspaces w WHERE NOT EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id=w.id AND m.user_id=w.owner_id AND m.role='owner')").get().n)fail();
  if(db.prepare("SELECT count(*) AS n FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id WHERE (m.role='owner' AND m.user_id<>w.owner_id) OR (m.role='partner' AND m.user_id=w.owner_id)").get().n)fail();
 }
-export function snapshot(db){
- schema(db);validateRelationships(db);
+export function snapshot(db){if(journeyDatabases.has(db))fail();return durableSnapshot(db);}
+function durableSnapshot(db){
+ schema(db);validateRelationships(db);if(journeyDatabases.has(db))validateJourney(db);
  const format=formatOf(db),columns=columnsOf(format),data={};
  for(const t of durableOf(format)){
   // Retain subject references only. Never restore an approval decision from a backup.
@@ -79,8 +85,8 @@ export function snapshot(db){
 function keyCheck(key){if(!Buffer.isBuffer(key)||key.length!==32)fail();}
 export function sealSnapshot(payload,key){
  keyCheck(key);
- if(![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION].includes(payload?.format))fail();
- const plain=Buffer.from(JSON.stringify(payload),'utf8');if(plain.length>LIMIT)fail();
+ if(![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION,JOURNEY_VERSION].includes(payload?.format))fail();
+ const plain=Buffer.from(JSON.stringify(payload),'utf8');if(plain.length>(payload.format===JOURNEY_VERSION?JOURNEY_LIMIT:LIMIT))fail();
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
  cipher.setAAD(Buffer.from(payload.format));
  const encrypted=Buffer.concat([cipher.update(plain),cipher.final()]);
@@ -93,8 +99,8 @@ function decode(s,max){
 export function openSnapshot(envelope,key){
  try{
   keyCheck(key);
-  if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION].includes(envelope.format))fail();
-  const iv=decode(envelope.iv,12),tag=decode(envelope.tag,16),ciphertext=decode(envelope.ciphertext,LIMIT);
+  if(!envelope||!identical(Object.keys(envelope).sort(),['ciphertext','format','iv','tag'])||![VERSION,FINANCE_VERSION,MANAGEMENT_VERSION,CONTRIBUTION_VERSION,NOTIFICATION_VERSION,JOURNEY_VERSION].includes(envelope.format))fail();
+  const iv=decode(envelope.iv,12),tag=decode(envelope.tag,16),ciphertext=decode(envelope.ciphertext,envelope.format===JOURNEY_VERSION?JOURNEY_LIMIT:LIMIT);
   if(iv.length!==12||tag.length!==16)fail();
   const d=createDecipheriv('aes-256-gcm',key,iv);d.setAAD(Buffer.from(envelope.format));d.setAuthTag(tag);
   const plain=Buffer.concat([d.update(ciphertext),d.final()]);
@@ -103,12 +109,16 @@ export function openSnapshot(envelope,key){
   if(!payload||payload.format!==format||!identical(Object.keys(payload).sort(),['data','format'])||!payload.data||!identical(Object.keys(payload.data).sort(),[...durable].sort()))fail();
   for(const t of durable){
    const rows=payload.data[t],cols=t==='auth_allowed_users'?['subject']:columns[t];
-   if(!Array.isArray(rows)||rows.length>10000)fail();
+   if(!Array.isArray(rows)||rows.length>(format===JOURNEY_VERSION&&t==='journey_photos'?20000:10000))fail();
    for(const row of rows){
     if(!row||!identical(Object.keys(row).sort(),[...cols].sort()))fail();
     for(const col of cols){
      const v=row[col];
-     if(['created_at','updated_at','joined_at','onboarding_step','event_seq','revision','amount_sen','change_seq','archived','before_sen','after_sen','keep_target','goal_revision','event_watermark','contributions','corrections','show_amounts','badge','contribution_after','correction_after'].includes(col)){if(!Number.isSafeInteger(v)||v<0)fail();}
+     if(['byte_size','width','height'].includes(col)){if(!Number.isSafeInteger(v)||v<1)fail();}
+     else if(['deleted_at','purged_at'].includes(col)){if(v!==null&&(!Number.isSafeInteger(v)||v<0))fail();}
+     else if(col==='cover_id'){if(v!==null&&(typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v)))fail();}
+     else if(['caption','title','note'].includes(col)){if(typeof v!=='string'||v.includes('\u0000')||Array.from(v).length>({caption:500,title:100,note:2000}[col]))fail();}
+     else if(['created_at','updated_at','joined_at','onboarding_step','event_seq','revision','amount_sen','change_seq','archived','before_sen','after_sen','keep_target','goal_revision','event_watermark','contributions','corrections','show_amounts','badge','contribution_after','correction_after'].includes(col)){if(!Number.isSafeInteger(v)||v<0)fail();}
      else if(col==='read_at'){if(v!==null&&(!Number.isSafeInteger(v)||v<0))fail();}
      else if(col==='target_sen'){if(v!==null&&(!Number.isSafeInteger(v)||v<1||v>1000000000000))fail();}
      else if(v===null&&['anniversary','wedding_date','source_id','destination_id','related_id'].includes(col))continue;
@@ -119,9 +129,10 @@ export function openSnapshot(envelope,key){
   return payload;
  }catch{fail();}
 }
-export function restoreSnapshot(envelope,key){
+export function restoreSnapshot(envelope,key){return restoreDurable(envelope,key,false);}
+function restoreDurable(envelope,key,withJourney){
  // No target path, D1 binding, network transport or production credential can be supplied.
- const payload=openSnapshot(envelope,key),finance=payload.format!==VERSION,notifications=payload.format===NOTIFICATION_VERSION,contributions=payload.format===CONTRIBUTION_VERSION||notifications,management=payload.format===MANAGEMENT_VERSION||contributions,db=createRehearsalDatabase({finance,management,contributions,notifications}),data=payload.data,columns=columnsOf(payload.format),durable=durableOf(payload.format);
+ const payload=openSnapshot(envelope,key),journey=payload.format===JOURNEY_VERSION;if(journey!==withJourney)fail();const finance=payload.format!==VERSION,notifications=payload.format===NOTIFICATION_VERSION||journey,contributions=payload.format===CONTRIBUTION_VERSION||notifications,management=payload.format===MANAGEMENT_VERSION||contributions,db=createRehearsalDatabase({finance,management,contributions,notifications,journey}),data=payload.data,columns=columnsOf(payload.format),durable=durableOf(payload.format);
  try{
   db.exec('BEGIN IMMEDIATE');
   for(const r of data.auth_allowed_users)db.prepare('INSERT INTO auth_allowed_users(subject,enabled) VALUES(?,0)').run(r.subject);
@@ -165,7 +176,8 @@ export function restoreSnapshot(envelope,key){
    }
    db.exec('UPDATE auth_allowed_users SET enabled=0');
   }
-  const restored=snapshot(db);
+  if(journey){for(const r of data.journey_photos)insert('journey_photos',r);for(const r of data.journey_days)insert('journey_days',r);}
+  const restored=durableSnapshot(db);
   // Round-trip checks ensure missing/duplicate rows or trigger side effects cannot be overlooked.
   for(const t of durable){
    const cols=t==='auth_allowed_users'?['subject']:columns[t];
@@ -176,4 +188,54 @@ export function restoreSnapshot(envelope,key){
   for(const t of [...EPHEMERAL,...(notifications?Object.keys(PUSH_COLUMNS):[])])if(db.prepare('SELECT count(*) AS n FROM '+t).get().n)fail();
   db.exec('COMMIT');return db;
  }catch{try{db.exec('ROLLBACK');}catch{}db.close();fail();}
+}
+
+function validateJourney(db){
+ // No partial or in-flight media in a recovery checkpoint. Tombstone records
+ // remain to protect request-key idempotency but must have been physically purged.
+ if(db.prepare("SELECT count(*) n FROM journey_photos p WHERE (p.deleted_at IS NULL AND p.state<>'ready') OR (p.deleted_at IS NOT NULL AND p.purged_at IS NULL) OR p.object_key<>'journey/v1/'||p.id||'.jpg' OR NOT EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=p.workspace_id AND m.user_id=p.author_id)").get().n)fail();
+ if(db.prepare("SELECT count(*) n FROM journey_days d WHERE d.cover_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM journey_photos p WHERE p.id=d.cover_id AND p.workspace_id=d.workspace_id AND p.memory_date=d.memory_date AND p.state='ready' AND p.deleted_at IS NULL)").get().n)fail();
+ for(const p of db.prepare('SELECT id,request_key,sha256,memory_date FROM journey_photos').all()){
+  if(![p.id,p.request_key,p.sha256].every(v=>/^[a-f0-9]{64}$/.test(v))||!civilDate(p.memory_date))fail();
+ }
+ for(const d of db.prepare('SELECT memory_date FROM journey_days').all())if(!civilDate(d.memory_date))fail();
+}
+function civilDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v<'1900-01-01')return false;const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v}
+function mediaCheck(row,bytes){
+ if(!Buffer.isBuffer(bytes)||bytes.length!==row.byte_size||bytes.length>2000000||createHash('sha256').update(bytes).digest('hex')!==row.sha256)fail();
+ const parsed=sanitizeJpeg(bytes);if(!parsed||parsed.width!==row.width||parsed.height!==row.height||!Buffer.from(parsed.bytes).equals(bytes))fail();
+}
+const activeMedia=payload=>payload.data.journey_photos.filter(p=>p.deleted_at===null);
+const mediaAAD=(row,checkpoint)=>Buffer.from(JOURNEY_VERSION+':'+checkpoint+':'+row.id+':'+row.sha256);
+// Offline bounded rehearsal, not a production-scale export/import tool.
+// Require all object bytes and complete durable metadata in one authenticated bundle.
+export function sealJourneyBundle(db,objects,key){
+ keyCheck(key);if(!journeyDatabases.has(db)||!(objects instanceof Map))fail();
+ const payload=durableSnapshot(db),rows=activeMedia(payload);
+ if(rows.length!==objects.size||rows.reduce((n,r)=>n+r.byte_size,0)>JOURNEY_LIMIT)fail();
+ const metadata=sealSnapshot(payload,key),checkpoint=metadata.iv,media=[];
+ for(const row of rows){
+  const bytes=objects.get(row.object_key);mediaCheck(row,bytes);
+  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(mediaAAD(row,checkpoint));
+  const ciphertext=Buffer.concat([cipher.update(bytes),cipher.final()]);
+  media.push({id:row.id,iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),ciphertext:ciphertext.toString('base64')});
+ }
+ return {format:JOURNEY_VERSION,metadata,media};
+}
+export function restoreJourneyBundle(bundle,key){
+ let db;try{
+  keyCheck(key);if(!bundle||!identical(Object.keys(bundle).sort(),['format','media','metadata'])||bundle.format!==JOURNEY_VERSION||bundle.metadata?.format!==JOURNEY_VERSION||!Array.isArray(bundle.media))fail();
+  const payload=openSnapshot(bundle.metadata,key),rows=activeMedia(payload);
+  if(rows.length!==bundle.media.length||rows.reduce((n,r)=>n+r.byte_size,0)>JOURNEY_LIMIT)fail();
+  const objects=new Map();
+  for(let i=0;i<rows.length;i++){
+   const row=rows[i],entry=bundle.media[i];if(!entry||!identical(Object.keys(entry).sort(),['ciphertext','id','iv','tag'])||entry.id!==row.id)fail();
+   const iv=decode(entry.iv,12),tag=decode(entry.tag,16),encrypted=decode(entry.ciphertext,2000000);
+   if(iv.length!==12||tag.length!==16)fail();
+   const decipher=createDecipheriv('aes-256-gcm',key,iv);decipher.setAAD(mediaAAD(row,bundle.metadata.iv));decipher.setAuthTag(tag);
+   const bytes=Buffer.concat([decipher.update(encrypted),decipher.final()]);mediaCheck(row,bytes);
+   if(objects.has(row.object_key))fail();objects.set(row.object_key,bytes);
+  }
+  db=restoreDurable(bundle.metadata,key,true);return {db,objects};
+ }catch{db?.close();fail()}
 }

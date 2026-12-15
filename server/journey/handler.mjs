@@ -5,7 +5,7 @@ const HEX=/^[a-f0-9]{64}$/;
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY','cross-origin-resource-policy':'same-origin'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
 const guard="EXISTS (SELECT 1 FROM auth_sessions s JOIN auth_allowed_users u ON u.subject=s.subject AND u.enabled=1 WHERE s.session_hash=? AND s.subject=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.idle_expires_at>?)";
-export function createJourneyStore(db,{quota=5000000000,maxPhotos=20000}={}){
+export function createJourneyStore(db,{quota=5000000000,maxPhotos=20000,maxHourlyUploads=120}={}){
  const args=(subject,hash,now)=>[hash,subject,now,now];
  return {
   async membership(subject,hash,now){return db.prepare('SELECT workspace_id FROM workspace_members WHERE user_id=? AND '+guard).bind(subject,...args(subject,hash,now)).first()},
@@ -15,31 +15,39 @@ export function createJourneyStore(db,{quota=5000000000,maxPhotos=20000}={}){
    await db.prepare(`INSERT INTO journey_photos(id,workspace_id,author_id,request_key,memory_date,object_key,sha256,byte_size,width,height,state,created_at)
     SELECT ?,m.workspace_id,m.user_id,?,?,?,?,?,?,?,'pending',? FROM workspace_members m
     WHERE m.user_id=? AND ${guard}
-    AND (SELECT COALESCE(SUM(byte_size),0) FROM journey_photos WHERE workspace_id=m.workspace_id)+?<=?
+    AND (SELECT COALESCE(SUM(byte_size),0) FROM journey_photos WHERE workspace_id=m.workspace_id AND purged_at IS NULL)+?<=?
     AND (SELECT count(*) FROM journey_photos WHERE workspace_id=m.workspace_id)<?
-    ON CONFLICT(workspace_id,author_id,request_key) DO NOTHING`).bind(id,entry.requestKey,entry.date,key,entry.sha256,entry.bytes,entry.width,entry.height,now,subject,...args(subject,hash,now),entry.bytes,quota,maxPhotos).run();
+    AND (SELECT count(*) FROM journey_photos WHERE workspace_id=m.workspace_id AND author_id=m.user_id AND created_at>?)<?
+    ON CONFLICT(workspace_id,author_id,request_key) DO NOTHING`).bind(id,entry.requestKey,entry.date,key,entry.sha256,entry.bytes,entry.width,entry.height,now,subject,...args(subject,hash,now),entry.bytes,quota,maxPhotos,now-3600,maxHourlyUploads).run();
    return db.prepare('SELECT p.* FROM journey_photos p JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=? WHERE p.author_id=? AND p.request_key=? AND '+guard).bind(subject,subject,entry.requestKey,...args(subject,hash,now)).first();
   },
   async ready(subject,hash,id,now){
-   return db.prepare(`UPDATE journey_photos SET state='ready' WHERE id=? AND author_id=? AND ${guard} AND EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=journey_photos.workspace_id AND m.user_id=?) RETURNING id`).bind(id,subject,...args(subject,hash,now),subject).first();
+   return db.prepare(`UPDATE journey_photos SET state='ready' WHERE id=? AND author_id=? AND deleted_at IS NULL AND ${guard} AND EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=journey_photos.workspace_id AND m.user_id=?) RETURNING id`).bind(id,subject,...args(subject,hash,now),subject).first();
   },
   async editDay(subject,hash,entry,now){
    return db.prepare(`INSERT INTO journey_days(workspace_id,memory_date,title,note,cover_id,revision)
     SELECT m.workspace_id,?,?,?,?,1 FROM workspace_members m WHERE m.user_id=? AND ${guard}
-    AND EXISTS(SELECT 1 FROM journey_photos p WHERE p.workspace_id=m.workspace_id AND p.memory_date=? AND p.state='ready')
-    AND (? IS NULL OR EXISTS(SELECT 1 FROM journey_photos p WHERE p.workspace_id=m.workspace_id AND p.memory_date=? AND p.id=? AND p.state='ready'))
+    AND EXISTS(SELECT 1 FROM journey_photos p WHERE p.workspace_id=m.workspace_id AND p.memory_date=? AND p.state='ready' AND p.deleted_at IS NULL)
+    AND (? IS NULL OR EXISTS(SELECT 1 FROM journey_photos p WHERE p.workspace_id=m.workspace_id AND p.memory_date=? AND p.id=? AND p.state='ready' AND p.deleted_at IS NULL))
     AND COALESCE((SELECT revision FROM journey_days d WHERE d.workspace_id=m.workspace_id AND d.memory_date=?),0)=?
     ON CONFLICT(workspace_id,memory_date) DO UPDATE SET title=excluded.title,note=excluded.note,cover_id=excluded.cover_id,revision=journey_days.revision+1
     WHERE journey_days.revision=? RETURNING memory_date AS date,title,note,cover_id AS coverId,revision`).bind(entry.date,entry.title,entry.note,entry.coverId,subject,...args(subject,hash,now),entry.date,entry.coverId,entry.date,entry.coverId,entry.date,entry.expectedRevision,entry.expectedRevision).first();
   },
   async editCaption(subject,hash,entry,now){
-   return db.prepare(`UPDATE journey_photos SET caption=?,revision=revision+1 WHERE id=? AND author_id=? AND revision=? AND state='ready' AND ${guard} AND EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=journey_photos.workspace_id AND m.user_id=?) RETURNING id,caption,revision`).bind(entry.caption,entry.id,subject,entry.expectedRevision,...args(subject,hash,now),subject).first();
+   return db.prepare(`UPDATE journey_photos SET caption=?,revision=revision+1 WHERE id=? AND author_id=? AND revision=? AND state='ready' AND deleted_at IS NULL AND ${guard} AND EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=journey_photos.workspace_id AND m.user_id=?) RETURNING id,caption,revision`).bind(entry.caption,entry.id,subject,entry.expectedRevision,...args(subject,hash,now),subject).first();
+  },
+  async managePhoto(subject,hash,entry,now){
+   const moving=entry.action==='move';
+   return db.prepare(`UPDATE journey_photos SET ${moving?'memory_date=?':'deleted_at=?'},revision=revision+1
+    WHERE id=? AND author_id=? AND revision=? AND state='ready' AND deleted_at IS NULL AND ${guard}
+    AND EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=journey_photos.workspace_id AND m.user_id=?)
+    RETURNING id,memory_date AS date,revision`).bind(moving?entry.date:now,entry.id,subject,entry.expectedRevision,...args(subject,hash,now),subject).first();
   },
   async list(subject,hash,now,after){
-   const r=await db.prepare(`SELECT p.id,p.memory_date AS date,p.width,p.height,p.caption,p.revision,(p.author_id=m.user_id) AS canEdit,profiles.display_name AS author,COALESCE(d.title,'') AS title,COALESCE(d.note,'') AS note,d.cover_id AS coverId,COALESCE(d.revision,0) AS dayRevision FROM journey_photos p JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=? JOIN profiles ON profiles.user_id=p.author_id LEFT JOIN journey_days d ON d.workspace_id=p.workspace_id AND d.memory_date=p.memory_date WHERE p.state='ready' AND ${guard} AND (p.memory_date>? OR (p.memory_date=? AND p.id>?)) ORDER BY p.memory_date,p.id LIMIT 101`).bind(subject,...args(subject,hash,now),after.date,after.date,after.id).all();
+   const r=await db.prepare(`SELECT p.id,p.memory_date AS date,p.width,p.height,p.caption,p.revision,(p.author_id=m.user_id) AS canEdit,profiles.display_name AS author,COALESCE(d.title,'') AS title,COALESCE(d.note,'') AS note,d.cover_id AS coverId,COALESCE(d.revision,0) AS dayRevision FROM journey_photos p JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=? JOIN profiles ON profiles.user_id=p.author_id LEFT JOIN journey_days d ON d.workspace_id=p.workspace_id AND d.memory_date=p.memory_date WHERE p.state='ready' AND p.deleted_at IS NULL AND ${guard} AND (p.memory_date>? OR (p.memory_date=? AND p.id>?)) ORDER BY p.memory_date,p.id LIMIT 101`).bind(subject,...args(subject,hash,now),after.date,after.date,after.id).all();
    return r.results;
   },
-  async photo(subject,hash,id,now){return db.prepare('SELECT p.* FROM journey_photos p JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=? WHERE p.id=? AND p.state=\'ready\' AND '+guard).bind(subject,id,...args(subject,hash,now)).first()}
+  async photo(subject,hash,id,now){return db.prepare('SELECT p.* FROM journey_photos p JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=? WHERE p.id=? AND p.state=\'ready\' AND p.deleted_at IS NULL AND '+guard).bind(subject,id,...args(subject,hash,now)).first()}
  };
 }
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
@@ -82,6 +90,8 @@ export function createJourneyHandler({enabled,origin,sessions,store,bucket,now=(
      saved=await store.editDay(subject,hash,body,now());
     }else if(body.action==='caption'&&Object.keys(body).length===4&&typeof body.id==='string'&&HEX.test(body.id)&&validText(body.caption,500)){
      saved=await store.editCaption(subject,hash,body,now());
+    }else if(body.action==='delete'&&Object.keys(body).length===3&&typeof body.id==='string'&&HEX.test(body.id)||body.action==='move'&&Object.keys(body).length===4&&typeof body.id==='string'&&HEX.test(body.id)&&isDate(body.date)&&body.date<=localToday(now())){
+     saved=await store.managePhoto(subject,hash,body,now());
     }else return json({error:'invalid_request'},400);
     return saved?json({saved}):json({error:'memory_changed_or_not_permitted'},409);
    }
@@ -93,6 +103,7 @@ export function createJourneyHandler({enabled,origin,sessions,store,bucket,now=(
    const checksum=hex(await crypto.subtle.digest('SHA-256',image.bytes));
    const row=await store.reserve(subject,hash,{date,requestKey,sha256:checksum,bytes:image.bytes.length,width:image.width,height:image.height},now());
    if(!row)return json({error:'quota_or_access_denied'},409);
+   if(row.deleted_at!==null)return json({error:'request_retired'},409);
    if(row.memory_date!==date||row.sha256!==checksum||row.byte_size!==image.bytes.length)return json({error:'request_conflict'},409);
    // Same request key + sanitized bytes is idempotent. Never overwrite an object.
    let object=await bucket.head(row.object_key);

@@ -6,9 +6,10 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {digest} from '../../server/auth/session.mjs';
 import {sanitizeJpeg,readBounded} from '../../server/journey/image.mjs';
 import {createJourneyHandler,createJourneyStore} from '../../server/journey/handler.mjs';
+import {sweepJourney} from '../../server/journey/maintenance.mjs';
 import {createWorker} from '../../server/worker.mjs';
 import {createRehearsalDatabase,snapshot} from '../../tools/data-assurance/rehearsal.mjs';
-const staged=new URL('../../server/journey/staged-migrations/013_journey_photos.sql',import.meta.url),stagedJ3=new URL('../../server/journey/staged-migrations/014_journey_editing.sql',import.meta.url);
+const staged=new URL('../../server/journey/staged-migrations/013_journey_photos.sql',import.meta.url),stagedJ3=new URL('../../server/journey/staged-migrations/014_journey_editing.sql',import.meta.url),stagedJ4=new URL('../../server/journey/staged-migrations/015_journey_lifecycle.sql',import.meta.url);
 test('J2 staged schema preserves legacy backup fail-closed protection',()=>{const db=createRehearsalDatabase();try{assert.ok(snapshot(db));db.exec(readFileSync(staged,'utf8'));assert.throws(()=>snapshot(db),/validation failed/)}finally{db.close()}});
 
 // Synthetic 16x12 grayscale JPEG, generated with Pillow and decoded after sanitization, no private photograph.
@@ -39,7 +40,7 @@ test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed wri
  try{
  const db=mf.env.DB,bucket=mf.env.MEDIA;
  const dir=new URL('../../server/migrations/',import.meta.url);
- for(const source of [...readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(file=>new URL(file,dir)),staged,stagedJ3]){
+ for(const source of [...readdirSync(dir).filter(x=>x.endsWith('.sql')).sort().map(file=>new URL(file,dir)),staged,stagedJ3,stagedJ4]){
   const statements=[];let buf='',trigger=false;
   for(const line of readFileSync(source,'utf8').split('\n')){
    const l=line.trim();if(!l||l.startsWith('--'))continue;
@@ -113,6 +114,41 @@ test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed wri
   assert.ok(items.every(p=>p.title==='Shared day'&&p.dayRevision===2&&p.coverId===b.id));
   const p=items.find(p=>p.id===a.id);assert.equal(p.caption,'My photo');assert.equal(p.revision,1);assert.equal(p.canEdit,who===1?1:0);
  }
+ // J4: move a cover across dates, remove a photo, and deny stale/foreign writes.
+ const move={action:'move',id:b.id,date:'2026-12-11',expectedRevision:0};
+ assert.equal((await patch(1,move)).status,409);
+ assert.equal((await patch(3,move)).status,409);
+ assert.equal((await patch(2,{...move,date:'2026-02-30'})).status,400);
+ assert.equal((await patch(2,move)).status,200);
+ assert.equal((await patch(2,move)).status,409);
+ const afterMove=(await (await call('/api/journey')).json()).photos;
+ assert.equal(afterMove.find(p=>p.id===b.id).date,'2026-12-11');
+ assert.ok(afterMove.filter(p=>p.date==='2026-12-12').every(p=>p.coverId===null&&p.dayRevision===3));
+ assert.equal((await patch(1,{...day,expectedRevision:2})).status,409);
+ assert.equal((await patch(1,{...day,expectedRevision:3})).status,409);
+ const remove={action:'delete',id:a.id,expectedRevision:1};
+ assert.equal((await patch(2,remove)).status,409);
+ assert.equal((await patch(1,{...remove,expectedRevision:0})).status,409);
+ assert.equal((await patch(1,remove)).status,200);
+ assert.equal((await patch(1,remove)).status,409);
+ for(const who of [1,2]){
+  assert.equal((await call('/api/journey/photo/'+a.id,who)).status,404);
+  assert.ok(!(await (await call('/api/journey',who)).json()).photos.some(p=>p.id===a.id));
+ }
+ assert.equal((await upload(1,10)).status,409); // no resurrection
+ const removed=await db.prepare('SELECT * FROM journey_photos WHERE id=?').bind(a.id).first();
+ assert.equal(removed.deleted_at,now);assert.equal(removed.purged_at,null);assert.ok(await bucket.head(removed.object_key));
+ await assert.rejects(sweepJourney({db,bucket,now}));
+ const pendingId=key(777),pendingKey='journey/v1/'+pendingId+'.jpg';
+ await db.prepare("INSERT INTO journey_photos(id,workspace_id,author_id,request_key,memory_date,object_key,sha256,byte_size,width,height,state,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,'pending',?)").bind(pendingId,'space','owner',key(778),'2026-12-12',pendingKey,removed.sha256,removed.byte_size,removed.width,removed.height,now-90000).run();
+ await bucket.put(pendingKey,sanitizeJpeg(sample).bytes);
+ const broken=await sweepJourney({db,bucket:{delete:async()=>{throw Error('failure')},head:async()=>null},now,quiescent:true});
+ assert.deepEqual(broken,{selected:2,purged:0,failed:2});
+ const swept=await sweepJourney({db,bucket,now,quiescent:true});assert.deepEqual(swept,{selected:2,purged:2,failed:0});
+ assert.equal(await bucket.head(removed.object_key),null);assert.equal(await bucket.head(pendingKey),null);
+ assert.equal((await bucket.list()).objects.length,3);
+ assert.equal((await db.prepare('SELECT purged_at FROM journey_photos WHERE id=?').bind(pendingId).first()).purged_at,now);
+ assert.deepEqual(await sweepJourney({db,bucket,now,quiescent:true}),{selected:0,purged:0,failed:0});
  await db.prepare("UPDATE auth_sessions SET revoked_at=1 WHERE subject='partner'").run();
  assert.equal((await patch(2,{...day,expectedRevision:2})).status,403);
  assert.equal((await call('/api/journey',2)).status,403);assert.equal((await call('/api/journey/photo/'+a.id,2)).status,403);

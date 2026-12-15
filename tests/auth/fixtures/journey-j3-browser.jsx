@@ -12,7 +12,12 @@ const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers
 window.fetch=async(url,options={})=>{
  if(!String(url).startsWith('/api/journey'))throw Error('unexpected network');
  const method=options.method??'GET';
- if(method==='GET')return reply({photos:rows,next:null});
+ if(method==='GET'){
+  const sorted=[...rows].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const cursor=new URL(String(url),location.origin).searchParams.get('after');
+  const rest=cursor?sorted.filter(r=>r.date+':'+r.id>cursor):sorted,photos=rest.slice(0,100),last=photos.at(-1);
+  return reply({photos,next:rest.length>100?last.date+':'+last.id:null});
+ }
  if(method==='POST'){
   const requestKey=options.headers['x-journey-request'];attempts.push(requestKey);
   check(options.body.type==='image/jpeg','real canvas conversion');check(options.body.size>0,'jpeg bytes');
@@ -25,6 +30,15 @@ window.fetch=async(url,options={})=>{
   if(p.action==='day'){
    if(conflictOnce){conflictOnce=false;rows=rows.map(r=>({...r,title:'Partner update',dayRevision:1}));return reply({error:'memory_changed_or_not_permitted'},409)}
    check(p.expectedRevision===1,'fresh revision');rows=rows.map(r=>({...r,title:p.title,note:p.note,coverId:p.coverId,dayRevision:2}));return reply({saved:{revision:2}})
+  }
+  if(p.action==='move'||p.action==='delete'){
+   const row=rows.find(r=>r.id===p.id);
+   check(row?.canEdit===1&&row.revision===p.expectedRevision,'own revision-checked lifecycle');
+   const oldDate=row.date;
+   if(p.action==='move')rows=rows.map(r=>r.id===p.id?{...r,date:p.date,title:'',note:'',coverId:null,dayRevision:0,revision:r.revision+1}:r);
+   else rows=rows.filter(r=>r.id!==p.id);
+   rows=rows.map(r=>r.date===oldDate?{...r,coverId:r.coverId===p.id?null:r.coverId,dayRevision:r.dayRevision+1}:r);
+   return reply({saved:{revision:p.expectedRevision+1}})
   }
   check(p.action==='caption'&&p.id===key(2)&&p.expectedRevision===0,'own caption');rows=rows.map(r=>r.id===p.id?{...r,caption:p.caption,revision:1}:r);return reply({saved:{revision:1}});
  }
@@ -66,6 +80,26 @@ async function run(){
  const cover=await wait(()=>{const img=q('.journey-cover img');return img?.complete&&img.naturalWidth>0?img:null},'updated cover must decode');
  check(cover.getAttribute('src')==='/api/journey/photo/'+key(2),'correct selected cover ID');
  check(cover.alt==='My caption','updated cover caption');
+ // J4 native date and explicit deletion confirmation.
+ q('.journey-postcard').click();await wait(()=>all('.journey-thumb').length===3,'reopen for management');
+ check(all('.journey-manage-photo').length===2,'only uploader management');
+ q('.journey-manage-photo').click();await wait(()=>q('.journey-editor[open] input[type=date]'),'move editor');
+ inputValue(q('.journey-editor input[type=date]'),'2025-03-29');await pause();
+ q('.journey-editor .journey-add').click();
+ await wait(()=>!q('.journey-editor[open]')&&all('.journey-thumb').length===2,'move reflected');
+ check(!rows.some(r=>r.id===key(2)&&r.date===date),'photo moved');
+ q('.journey-manage-photo').click();await wait(()=>q('.journey-editor[open] input[type=checkbox]'),'delete editor');
+ check(q('.journey-danger').disabled,'deletion requires confirmation');
+ q('.journey-editor input[type=checkbox]').click();await wait(()=>!q('.journey-danger').disabled,'delete confirmed');
+ q('.journey-danger').click();await wait(()=>!q('.journey-editor[open]')&&all('.journey-thumb').length===1,'removed from album');
+ q('.journey-album-head button').click();await wait(()=>all('.journey-postcard').length===2,'two memory dates');
+ // Synthetic larger collection: bounded DOM and explicit access to more entries.
+ const template=rows[0];rows=[...rows,...Array.from({length:60},(_,i)=>({...template,id:key(100+i),date:'2025-03-28'})),...Array.from({length:45},(_,i)=>({...template,id:key(200+i),date:new Date(Date.UTC(2025,3,i+1)).toISOString().slice(0,10)}))];
+ // Respect the API page contract for this larger synthetic fixture.
+ q('.journey-sync button').click();await wait(()=>all('.journey-postcard').length===36,'bounded trail');
+ q('.journey-more-days').click();await wait(()=>all('.journey-postcard').length===47,'remaining dates');
+ all('.journey-postcard')[0].click();await wait(()=>all('.journey-thumb').length===48,'bounded gallery');
+ q('.journey-more-photos').click();await wait(()=>all('.journey-thumb').length===61,'remaining photos');
  result.textContent='J3_PASS';
 }
 run().catch(e=>{result.textContent='ERROR: '+e.message});
