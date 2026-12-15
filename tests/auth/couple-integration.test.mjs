@@ -31,7 +31,7 @@ async function fixture(){
  return {sql,send,profile,workspace,invite,setTime:t=>time=t};
 }
 const dates={anniversary:'2020-02-29',weddingDate:'2035-12-03'};
-test('real SQLite: workspace isolation, recipient preview, atomic acceptance, shared reads and owner-only dates',async()=>{
+test('real SQLite: workspace isolation, recipient preview, atomic acceptance, shared reads and owner-only setup',async()=>{
  const f=await fixture(),{sql,send,profile,workspace,invite}=f;
  try{
   assert.equal((await send(workspace,'/api/workspace','a',dates,'PUT')).status,200);
@@ -91,7 +91,7 @@ test('real SQLite: replacement, revocation, expiry and revoked session block pre
  }finally{sql.close();}
 });
 
-test('real SQLite: milestone compare-and-set denies stale writes and partner changes; clearing is supported',async()=>{
+test('real SQLite: both members edit and clear milestones while stale drafts require review',async()=>{
  const f=await fixture(),{sql,send,workspace,invite}=f;
  try{
   const initial={anniversary:'2020-02-29',weddingDate:'2035-12-03'},edited={...initial,weddingDate:'2036-01-01'};
@@ -101,12 +101,60 @@ test('real SQLite: milestone compare-and-set denies stale writes and partner cha
   const stale=await patch('a',{anniversary:null,weddingDate:null},initial);assert.equal(stale.status,409);assert.equal((await stale.json()).workspace.weddingDate,edited.weddingDate);
   assert.equal((await patch('c',initial,edited)).status,403);
   const created=await(await send(invite,'/api/invitation/create','a',{email:'partner@example.test'})).json();
+  assert.equal((await patch('b',initial,edited)).status,403,'an invitation alone is not membership');
   assert.equal((await send(invite,'/api/invitation/accept','b',{token:created.token})).status,200);
-  assert.equal((await patch('b',initial,edited)).status,403);
-  assert.equal((await patch('a',{anniversary:null,weddingDate:null},edited)).status,200);
-  assert.equal((await patch('a',initial,{anniversary:null,weddingDate:null})).status,200);
+  const membership=()=>sql.prepare('SELECT * FROM workspace_members ORDER BY user_id').all();
+  const before=membership();
+  const ours={anniversary:'2020-03-01',weddingDate:'2036-02-29'},empty={anniversary:null,weddingDate:null};
+  const conflict=await patch('b',ours,initial);
+  assert.equal(conflict.status,409);
+  assert.deepEqual(await conflict.json(),{error:'milestones_changed',workspace:{...edited,role:'partner',partnerName:'Owner'}});
+  const saved=await patch('b',ours,edited);
+  assert.equal(saved.status,200);
+  assert.deepEqual(await saved.json(),{workspace:{...ours,role:'partner'}});
+  assert.deepEqual((await (await send(workspace,'/api/workspace','a')).json()).workspace,{...ours,role:'owner',partnerName:'Partner'});
+  assert.equal((await patch('a',empty,edited)).status,409,'stale owner cannot overwrite partner');
+  assert.equal((await patch('b',empty,ours)).status,200);
+  assert.equal((await patch('b',edited,empty)).status,200);
+  assert.equal((await patch('a',empty,edited)).status,200);
+  assert.equal((await patch('a',initial,empty)).status,200);
+  assert.equal((await send(workspace,'/api/workspace','b',empty,'PUT')).status,403);
+  assert.equal(sql.prepare('SELECT owner_id FROM workspaces').get().owner_id,'a');
+  assert.deepEqual(membership(),before);
   assert.equal(sql.prepare('SELECT count(*) AS n FROM workspaces').get().n,1);
   assert.equal((await(await send(workspace,'/api/workspace','b')).json()).workspace.weddingDate,initial.weddingDate);
+ }finally{sql.close();}
+});
+
+test('real SQLite: the date write rechecks membership and session, rejects extra fields and never leaks conflicts',async()=>{
+ const {sql,send,workspace,invite,setTime}=await fixture();
+ try{
+  await send(workspace,'/api/workspace','a',dates,'PUT');
+  const {token}=await (await send(invite,'/api/invitation/create','a',{email:'partner@example.test'})).json();
+  assert.equal((await send(invite,'/api/invitation/accept','b',{token})).status,200);
+  const patch=body=>send(workspace,'/api/workspace','b',body,'PATCH');
+  const body={dates:{anniversary:null,weddingDate:null},expected:dates};
+  for(const extra of [{role:'owner'},{owner_id:'b'},{workspace_id:'other'}]){
+   assert.equal((await patch({...body,dates:{...body.dates,...extra}})).status,400);
+  }
+  assert.equal((await patch({...body,dates:{...dates,weddingDate:'2019-01-01'}})).status,400);
+  const denied=async()=>{
+   for(const expected of [dates,body.dates]){
+    const r=await patch({...body,expected});
+    assert.equal(r.status,403);
+    assert.deepEqual(await r.json(),{error:'not_permitted'});
+   }
+  };
+  setTime(now+200000);await denied();setTime(now);
+  sql.exec("UPDATE auth_allowed_users SET enabled=0 WHERE subject='b'");
+  await denied();
+  sql.exec("UPDATE auth_allowed_users SET enabled=1 WHERE subject='b'");
+  sql.exec("UPDATE auth_sessions SET revoked_at=2000000000 WHERE subject='b'");
+  await denied();
+  sql.exec("UPDATE auth_sessions SET revoked_at=NULL WHERE subject='b'; DELETE FROM workspace_members WHERE user_id='b'");
+  await denied();
+  assert.equal(sql.prepare('SELECT anniversary FROM workspaces').get().anniversary,dates.anniversary);
+  assert.equal(sql.prepare('SELECT wedding_date FROM workspaces').get().wedding_date,dates.weddingDate);
  }finally{sql.close();}
 });
 

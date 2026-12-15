@@ -23,7 +23,7 @@ test('R2/R10 measured Home compactness, state coverage, privacy and text reflow'
   const samples=[];
   for(const locale of ['en','ms']){
    const render=(C,props)=>renderToStaticMarkup(createElement(C,props));
-   const countdown=render(WeddingCountdown,{anniversary:'2024-02-14',weddingDate:null,today:'2026-12-11',locale,role:'owner'});
+   const countdown=render(WeddingCountdown,{anniversary:'2024-02-14',weddingDate:null,today:'2026-12-11',locale});
    const skeleton=render(FundSkeleton,{locale,home:true})+render(ContributionsSkeleton,{locale});
    for(const [name,b,t,unallocated,partner] of [['no_target',167000,null,0,0],['unconfigured',null,null,0,null],['target_only',null,3000000,0,null],['zero',0,3000000,0,0],['progress',167000,3000000,123456,50000],['achieved',3125000,3000000,0,100000],['extreme',max,1,0,0],['extreme_no_target',max,null,0,0]]){
     let rows=[];if(b===null)rows=[{id:null,balanceSen:null,targetSen:t,revision:1}];else if(b===0)rows=[{id:'zero',balanceSen:0,targetSen:t,revision:1}];else for(let left=b,i=0;left>0;i++){const n=Math.min(left,1000000000000);rows.push({id:'fixture-'+i,balanceSen:n,targetSen:t,revision:1});left-=n;}

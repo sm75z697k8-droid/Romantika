@@ -30,7 +30,7 @@ Use an authorized isolated build with synthetic records.
 - [ ] Check Safari and Home Screen mode in portrait and landscape, including safe areas with the browser toolbar expanded and collapsed.
 - [ ] Switch Pearl, Midnight and System. Check English and Bahasa Melayu at normal and enlarged text sizes. Verify all labels, role names and long amounts remain readable.
 - [ ] Check VoiceOver reading order, current tab, button names, hidden status, focus after sheets and Switch Control. Verify Reduce Motion and Reduce Transparency.
-- [ ] Check an unset date, an upcoming date, today and a past date. Verify the owner can edit and the partner can only view. Check return from background across midnight in Malaysia.
+- [ ] Check an unset date, an upcoming date, today and a past date. Verify both members can edit, clear and save dates. Check that a stale draft prompts for review. Check return from background across midnight in Malaysia.
 - [ ] Hide and reveal on both screens. Confirm no amount is read while hidden. Check stale and expired states, retry, rapid tab changes and browser Back.
 - [ ] Check the decimal keyboard, Cancel, discard, review, history and target editing. Use synthetic accounts to test a delayed receipt, correction, reversal and archive or restore.
 - [ ] Confirm no notification prompt or delivery. Keep production records out of acceptance testing.

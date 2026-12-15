@@ -55,7 +55,7 @@ export function HomePage({profile,workspace}:{profile:Profile;workspace:Workspac
    <time className="home-date" dateTime={greeting.dateTime}>{greeting.date}</time>
   </header>
   <RelationshipMilestones anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} partnerName={workspace.partnerName}/>
-  <WeddingCountdown anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale} role={workspace.role}/>
+  <WeddingCountdown anniversary={workspace.anniversary} weddingDate={workspace.weddingDate} today={greeting.dateTime} locale={profile.locale}/>
   <HomeFinance onToggle={toggle} view={view} locale={profile.locale} hidden={hidden} refresh={refresh} name={profile.displayName} partnerName={workspace.partnerName} role={workspace.role}/>
  </div>;
 }

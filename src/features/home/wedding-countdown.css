@@ -2,7 +2,6 @@
 .home-countdown svg{flex:none}
 .duet-date{display:flex;align-items:center;justify-content:space-between;gap:2px 12px;flex:1;flex-wrap:wrap;min-width:0}
 .duet-date time{color:var(--text)}
-.duet-date small{flex-basis:100%;font:500 .75rem/1.5 var(--font-ui);letter-spacing:0;text-transform:none}
 .home-countdown-number,.home-countdown-message{font-size:.875rem}
 .home-countdown-number strong{font-weight:inherit;font-variant-numeric:tabular-nums}
 .home-countdown a{display:flex;justify-content:center;align-items:center;gap:6px;min-width:44px;min-height:44px;color:var(--accent);text-decoration:none}
@@ -12,5 +11,4 @@
 .home-countdown a:active::after{background:var(--accent);opacity:.06}
 .home-countdown[data-state='unset']{flex-wrap:wrap}
 .home-countdown[data-state='unset'] a{flex:1;justify-content:space-between;color:var(--text);padding-inline-end:8px;min-width:min(10rem,75%)}
-.home-countdown[data-state='unset'] .duet-date:not(:empty){order:2;flex-basis:100%;padding:0 0 6px 31px}
 .duet-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

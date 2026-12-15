@@ -24,7 +24,8 @@ test('M1 actual More markup: compact geometry, bilingual roles, date states and 
    ['unavailable','partner',null,null,null]
   ]){
    const markup=renderToStaticMarkup(createElement(MorePage,{profileNotice:false,milestoneNotice:false,profile:{displayName:name==='long'?'SyntheticOwnerWithAnExceptionallyLongName':'Synthetic Owner',locale,completedChapters:3},workspace:{role,partnerName,anniversary,weddingDate},syncing:false,lastSynced:null,busy:false,problem:'',onOpen(){},onRefresh(){},onSignOut(){},returnFocus:null,returnScroll:0,onFocusRestored(){}}));
-   assert.equal(markup.includes('id="more-workspace-edit"'),role==='owner');
+   assert.ok(markup.includes('id="more-workspace-edit"'));
+   assert.ok(markup.includes(locale==='en'?'aria-label="Edit our dates"':'aria-label="Ubah tarikh kita"'));
    assert.equal(markup.includes('id="more-invitation"'),role==='owner'||!!partnerName);
    assert.ok(markup.includes(locale==='en'?'OUR MILESTONES':'DETIK PENTING KITA'));
    if(partnerName)assert.ok(markup.includes(partnerName));

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Shared milestones
+- Both connected accounts can edit the anniversary and target wedding date in More. The editor keeps a stale draft for review when the other person has saved changes.
+- Only the date permission changes. No schema, financial, invitation or notification changes.
+
 ## 0.10.2.12 — Closer Together (release candidate)
 - Clarify net contributions once in the bilingual heading; preserve disconnected-partner status, equal prominence and exact amounts.
 - Compact the contribution pair and loading placeholders, distinguish the currency prefix, retain privacy-safe responsive reserves and all existing contribution interactions.

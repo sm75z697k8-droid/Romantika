@@ -11,10 +11,10 @@ let workspace={anniversary:'2026-12-10',weddingDate:'2026-12-12',role:'owner',pa
 let reads=0,patches=0,unavailable=false,finance=false;
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
 window.fetch=async(url,opts={})=>{
- if(url==='/api/profile'&&(!opts.method||opts.method==='GET')){reads++;return unavailable?response({error:'unavailable'},503):response({authenticated:true,profile,workspace,canCreateWorkspace:true});}
+ if(url==='/api/profile'&&(!opts.method||opts.method==='GET')){reads++;return unavailable?response({error:'unavailable'},503):response({authenticated:true,profile,workspace,canCreateWorkspace:workspace.role==='owner'});}
  if(url==='/api/workspace'&&opts.method==='PATCH'){
   const body=JSON.parse(opts.body);
-  if(workspace.role!=='owner'||body.expected.anniversary!==workspace.anniversary||body.expected.weddingDate!==workspace.weddingDate)throw Error('unexpected milestone write');
+  if(body.expected.anniversary!==workspace.anniversary||body.expected.weddingDate!==workspace.weddingDate)throw Error('unexpected milestone write');
   patches++;workspace={...workspace,...body.dates};return response({workspace});
  }
  if(url==='/api/finance/summary')return finance?response({summary:{currency:'MYR',balanceSen:167000,targetSen:null,revision:0,state:'no_target',progressTenths:null,fillTenths:null,remainingSen:null,surplusSen:null,verifiedAt:2000000000,contributions:{youSen:167000,partnerSen:0,combinedSen:167000,unallocatedSen:0,partnerState:'connected'}}}):response({error:'finance_not_enabled'},503);
@@ -83,7 +83,7 @@ async function run(){
   if(name==='unconnected today')check(duration().textContent===(locale==='ms'?'0 hari bersama':'0 days together'),'zero is valid');
   if(name==='past partner')check(row('wedding').textContent.includes(locale==='ms'?'Tarikh sasaran perkahwinan telah berlalu':'planned wedding date has passed'),'past is not a confirmed marriage');
   check(document.querySelectorAll('.home-page a[href="#more"]').length===1,'duplicate milestone action');
-  if(name==='unset owner'||name==='unset partner')check(action()?.textContent.trim()===(locale==='ms'?(fields.role==='owner'?'Tetapkan tarikh perkahwinan':'Lihat tarikh kita'):(fields.role==='owner'?'Set our wedding date':'View our dates')),'role action');
+  if(name==='unset owner'||name==='unset partner')check(action()?.textContent.trim()===(locale==='ms'?'Tetapkan tarikh perkahwinan':'Set our wedding date'),'role action');
   for(const width of [320,375,390,430,768,1024,1440]){
    frameElement.style.width=width+'px';await pause();check(window.innerWidth===width,'wrong viewport');
    for(const theme of ['light','dark'])for(const scale of [1,2]){
@@ -103,7 +103,7 @@ async function run(){
  check(document.activeElement===document.getElementById('more-workspace-edit'),'return focus');
  await route('home');await wait(()=>duration()?.textContent==='2 days together','saved anniversary reflected');
  await update({anniversary:null,role:'partner',partnerName:'Synthetic Owner'},'ms','unset','future','connected');
- action().click();await wait(()=>document.querySelector('.more-milestones'),'partner settings');check(!document.getElementById('more-workspace-edit'),'partner edit exposed');
+ action().click();await wait(()=>document.querySelector('.more-milestones'),'partner settings');check(document.getElementById('more-workspace-edit'),'partner edit missing');
  // Remount Home with a synthetic authorized finance summary to exercise real privacy toggle.
  finance=true;workspace={...workspace,anniversary:'2026-12-10',role:'owner'};
  profile={...profile,locale:'en'};

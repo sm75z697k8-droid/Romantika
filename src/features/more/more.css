@@ -27,7 +27,6 @@
 .more-group{display:flex;flex-direction:column;gap:8px;min-width:0}
 .more-group-heading{min-height:32px}
 .more-text-button{padding:0 6px;margin-block:-6px}
-.more-readonly{font-size:.75rem;color:var(--text-muted);text-align:end}
 .more-panel{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:0 14px;min-width:0}
 .more-dates{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:16px 0}
 .more-date{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:0 16px;min-width:0;overflow-wrap:anywhere}
@@ -109,7 +108,6 @@
 .more-identity-copy p{font-weight:500;overflow-wrap:anywhere}
 .more-manage{min-width:44px;overflow-wrap:anywhere}
 .more-milestones .more-group-heading{flex-wrap:wrap}
-.more-milestones .more-readonly{min-width:0;overflow-wrap:anywhere}
 .more-dates{padding-block:12px}
 .more-date{gap:4px;padding-inline:14px}
 .more-date svg{flex:none}
