@@ -22,7 +22,10 @@ test('J3 actual Journey route: picker, partial retry, revision conflict and capt
   const inner='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/fixture.css"></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>';
   server=createServer((req,res)=>{
    const assets={'/': ['text/html',outer],'/app':['text/html',inner],'/fixture.js':['text/javascript',js],'/fixture.css':['text/css',css]};
-   const entry=assets[new URL(req.url,'http://localhost').pathname];
+   const path=new URL(req.url,'http://localhost').pathname;
+   // The browser's img requests do not go through the fixture's fetch mock.
+   if(/^\/api\/journey\/photo\/[a-f0-9]{64}$/.test(path)){res.writeHead(200,{'content-type':'image/jpeg','cache-control':'no-store'});res.end(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/wAALCAAMABABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAP/Z','base64'));return;}
+   const entry=assets[path];
    if(!entry){res.writeHead(404);res.end();return;}
    res.writeHead(200,{'content-type':entry[0]+'; charset=utf-8','cache-control':'no-store'});res.end(entry[1]);
   });

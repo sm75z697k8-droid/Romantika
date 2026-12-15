@@ -63,7 +63,9 @@ async function run(){
  // The sync control precedes the album back button, select within the album explicitly.
  if(q('.journey-album-head'))q('.journey-album-head button').click();
  await wait(()=>q('.journey-postcard'),'trail restored');
- check(q('.journey-cover img').alt==='My caption','updated cover');
+ const cover=await wait(()=>{const img=q('.journey-cover img');return img?.complete&&img.naturalWidth>0?img:null},'updated cover must decode');
+ check(cover.getAttribute('src')==='/api/journey/photo/'+key(2),'correct selected cover ID');
+ check(cover.alt==='My caption','updated cover caption');
  result.textContent='J3_PASS';
 }
 run().catch(e=>{result.textContent='ERROR: '+e.message});
