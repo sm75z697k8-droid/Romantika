@@ -21,6 +21,7 @@ import {createDeviceHandler,createDeviceStore,createDeliveryRunner,revokeBrowser
 import {createPushTransport} from './notifications/web-push.mjs';
 import {createNotificationHandler,createNotificationStore} from './notifications/handler.mjs';
 import {createManagementHandler,createManagementStore} from './finance/management.mjs';
+import {createJourneyHandler,createJourneyStore} from './journey/handler.mjs';
 
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
@@ -67,6 +68,7 @@ export function createWorker({resolveServices=services}={}){
       if(path.startsWith('/api/')){
         const svc=await resolveServices(env);
         if(!svc)return json({error:'unavailable'},503);
+        if(path==='/api/journey'||path.startsWith('/api/journey/'))return createJourneyHandler({enabled:env.JOURNEY_ENABLED==='true'&&env.JOURNEY_SCHEMA_READY==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createJourneyStore(env.AUTH_DB),bucket:env.JOURNEY_MEDIA})(request);
         if(path.startsWith('/api/activation/'))return createActivationHandler({enabled:env.ACTIVATION_ENABLED==='true',origin:env.APP_ORIGIN,store:createActivationStore(env.AUTH_DB),rateStore:svc.store,vault:svc.vault,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path.startsWith('/api/recovery/'))return createRecoveryHandler({enabled:env.RECOVERY_ENABLED==='true',origin:env.APP_ORIGIN,store:svc.store,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path==='/api/notifications/devices'){
