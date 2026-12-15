@@ -22,3 +22,8 @@ V4 before Journey and new V7 with Journey support the actual production no-notif
 
 ## Remaining limits
 Full live operational V7 export/restore with reviewed runner, billing/custody and actual production checkpoint remain unverified. No actual rollback execution or live migration authorized. No changes to production records, notifications or deployment.
+
+## Billing acceptance update (owner screenshots, 15 December 2026)
+Workers Free active; R2 Paid metered subscription active; December spend USD 0.00; 3.35 GB-months, 22.89k Class B and 846 Class A operations, visible billable quantities zero. Existing default USD 10 budget alert with one recipient retained; Spend limits unavailable/unconfigured per owner, no hard cap claimed. Owner accepted conservative launch plan: 1,000,000,000 bytes of unpurged photo reservations per workspace, not a monthly account-level billing cap. Archive capacity remains 5 GB and 20,000 objects; raising launch quota requires separate review. No new billing subscriptions or alert modifications.
+## Browser harness correction
+Repeated partial-upload failures occurred only under Chromium virtual-time harness, while API and recovery checks passed. Timing alone is not proof of the root cause. Replace virtual-time DOM dumping with real elapsed time, explicit browser completion signal and preserved upload conversion, failure, retry, permission, revision and gallery assertions. Add independent byte-limit/pending-reservation tests. Await CI; do not assume correction passed.

@@ -100,6 +100,12 @@ async function run(){
  q('.journey-more-days').click();await wait(()=>all('.journey-postcard').length===47,'remaining dates');
  all('.journey-postcard')[0].click();await wait(()=>all('.journey-thumb').length===48,'bounded gallery');
  q('.journey-more-photos').click();await wait(()=>all('.journey-thumb').length===61,'remaining photos');
- result.textContent='J3_PASS';
+ return 'J3_PASS';
 }
-run().catch(e=>{result.textContent='ERROR: '+e.message});
+// Report through the parent (unmocked) fetch once the real browser work completes.
+async function report(message){
+ result.textContent=message;
+ const response=await window.parent.fetch('/__journey_test_result',{method:'POST',headers:{'content-type':'text/plain'},body:message});
+ if(!response.ok)throw Error('result delivery failed');
+}
+run().then(report,e=>report('ERROR: '+e.message+'; upload attempts='+attempts.length+'; editor='+Boolean(q('.journey-editor[open]'))+'; status='+(q('.journey-editor [role=status]')?.textContent??'none')));

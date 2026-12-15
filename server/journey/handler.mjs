@@ -6,7 +6,9 @@ const HEX=/^[a-f0-9]{64}$/;
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY','cross-origin-resource-policy':'same-origin'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
 const guard="EXISTS (SELECT 1 FROM auth_sessions s JOIN auth_allowed_users u ON u.subject=s.subject AND u.enabled=1 WHERE s.session_hash=? AND s.subject=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.idle_expires_at>?)";
-export function createJourneyStore(db,{quota=5000000000,maxPhotos=20000,maxHourlyUploads=120}={}){
+// Conservative launch cap (decimal bytes); archive support remains 5 GB.
+export const JOURNEY_LAUNCH_BYTES=1000000000;
+export function createJourneyStore(db,{quota=JOURNEY_LAUNCH_BYTES,maxPhotos=20000,maxHourlyUploads=120}={}){
  const args=(subject,hash,now)=>[hash,subject,now,now];
  return {
   beginMutation:now=>beginMutation(db,now),

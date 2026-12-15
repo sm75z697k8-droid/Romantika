@@ -5,12 +5,13 @@ import {fileURLToPath} from 'node:url';
 import {readFileSync,readdirSync} from 'node:fs';
 import {digest} from '../../server/auth/session.mjs';
 import {sanitizeJpeg,readBounded} from '../../server/journey/image.mjs';
-import {createJourneyHandler,createJourneyStore} from '../../server/journey/handler.mjs';
+import {JOURNEY_LAUNCH_BYTES,createJourneyHandler,createJourneyStore} from '../../server/journey/handler.mjs';
 import {acquireMaintenance,releaseMaintenance,beginMutation,endMutation} from '../../server/journey/gate.mjs';
 import {sweepJourney} from '../../server/journey/maintenance.mjs';
 import {createWorker} from '../../server/worker.mjs';
 import {createRehearsalDatabase,snapshot} from '../../tools/data-assurance/rehearsal.mjs';
 const staged=new URL('../../server/journey/staged-migrations/013_journey_photos.sql',import.meta.url),stagedJ3=new URL('../../server/journey/staged-migrations/014_journey_editing.sql',import.meta.url),stagedJ4=new URL('../../server/journey/staged-migrations/015_journey_lifecycle.sql',import.meta.url),stagedGate=new URL('../../server/journey/staged-migrations/016_journey_maintenance.sql',import.meta.url);
+test('J5.2 launch byte cap is exactly 1 GB',()=>assert.equal(JOURNEY_LAUNCH_BYTES,1000000000));
 test('J2 staged schema preserves legacy backup fail-closed protection',()=>{const db=createRehearsalDatabase();try{assert.ok(snapshot(db));db.exec(readFileSync(staged,'utf8'));assert.throws(()=>snapshot(db),/validation failed/)}finally{db.close()}});
 
 // Synthetic 16x12 grayscale JPEG, generated with Pillow and decoded after sanitization, no private photograph.
@@ -169,6 +170,15 @@ test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed wri
  assert.equal((await patch(2,{...day,expectedRevision:2})).status,403);
  assert.equal((await call('/api/journey',2)).status,403);assert.equal((await call('/api/journey/photo/'+a.id,2)).status,403);
  assert.equal((await upload(2,14)).status,403);
+ // A byte limit (independent of the record count) counts a pending reservation
+ // and allows idempotent completion without reserving more bytes.
+ const capStore=createJourneyStore(db,{quota:sanitizeJpeg(sample).bytes.length,maxPhotos:100});
+ const limited=b=>createJourneyHandler({enabled:true,origin,sessions,store:capStore,bucket:b,now:()=>now});
+ assert.equal((await limited(failingBucket)(uploadReq(3,900))).status,503);
+ assert.equal((await limited(bucket)(uploadReq(3,901))).status,409);
+ assert.equal((await limited(bucket)(uploadReq(3,900))).status,201);
+ assert.equal((await limited(bucket)(uploadReq(3,900))).status,200);
+ assert.equal((await limited(bucket)(uploadReq(3,902))).status,409);
  assert.equal((await db.prepare('PRAGMA foreign_key_check').all()).results.length,0);
  }finally{await mf.dispose()}
 });
