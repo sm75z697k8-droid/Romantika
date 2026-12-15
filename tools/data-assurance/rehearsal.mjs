@@ -331,3 +331,49 @@ export async function restoreJourneyArchive({directory,target,key}){
   return {db,photos:rows.length,bytes:rows.reduce((n,r)=>n+r.byte_size,0)};
  }catch{db?.close();fail()} // Partial isolated target must not be activated; never delete unknown objects automatically.
 }
+
+// J5.1: capture from a frozen, read-only D1 snapshot. No user-supplied SQL,
+// no session secrets, no writes to the source. Caller must ensure ALL app
+// mutations are stopped for the entire capture (not just Journey).
+export async function captureDurableSnapshot({query,journey=false,quiescent=false}){
+ if(quiescent!==true||typeof query!=='function')fail();
+ const format=journey?JOURNEY_VERSION:NOTIFICATION_VERSION;
+ const reference=createRehearsalDatabase({finance:true,management:true,contributions:true,notifications:true,journey});
+ const schemaQuery="SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT IN ('_cf_KV','d1_migrations') AND tbl_name NOT IN ('_cf_KV','d1_migrations') ORDER BY type,name";
+ const normalize=rows=>rows.map(r=>({type:r.type,name:r.name,tbl_name:r.tbl_name,sql:r.sql}));
+ try{
+  const expected=normalize(reference.prepare(schemaQuery).all());
+  async function read(){
+   if(!identical(normalize(await query(schemaQuery)),expected))fail();
+   if(journey){
+    const locks=await query('SELECT singleton,lock_id FROM journey_maintenance ORDER BY singleton');
+    const leases=await query('SELECT count(*) AS n FROM journey_mutations');
+    if(!identical(locks,[{singleton:1,lock_id:null}])||leases[0]?.n!==0)fail();
+   }
+   const data={};let total=0;
+   for(const table of durableOf(format)){
+    const cols=table==='auth_allowed_users'?['subject']:columnsOf(format)[table],rows=[];
+    const cap=journey&&['journey_photos','journey_days'].includes(table)?20000:10000;
+    const count=(await query('SELECT count(*) AS n FROM '+table))[0]?.n;
+    if(!Number.isSafeInteger(count)||count<0||count>cap)fail();
+    for(let offset=0;offset<count;offset+=250){
+     const page=await query('SELECT '+cols.join(',')+' FROM '+table+' ORDER BY '+ORDER[table]+' LIMIT 250 OFFSET '+offset);
+     if(!Array.isArray(page)||page.length!==Math.min(250,count-offset))fail();
+     for(const row of page){
+      if(!row||!identical(Object.keys(row).sort(),[...cols].sort()))fail();
+      const normalized=Object.fromEntries(cols.map(c=>[c,row[c]]));
+      total+=Buffer.byteLength(JSON.stringify(normalized));if(total>JOURNEY_METADATA_LIMIT-65536)fail();
+      rows.push(normalized);
+     }
+    }
+    data[table]=rows;
+   }
+   return {format,data};
+  }
+  const first=await read(),second=await read();if(!identical(first,second))fail();
+  // Replay through the existing constraints, including all exact financial events.
+  // A random ephemeral key is used only inside this process for validation.
+  const temp=randomBytes(32);
+  try{return restoreDurable(sealSnapshot(first,temp),temp,journey)}finally{temp.fill(0)}
+ }finally{reference.close()}
+}

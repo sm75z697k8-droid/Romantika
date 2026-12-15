@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,writeFile,chmod,rm,readFile} from 'node:fs/promises';
+import {openSync,closeSync,readFileSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {getPlatformProxy} from 'wrangler';
+import {createHash} from 'node:crypto';
+import {createSetupStore} from '../../server/finance/setup.mjs';
+import {createContributionStore} from '../../server/finance/contributions.mjs';
+import {captureDurableSnapshot,restoreSnapshot,restoreJourneyArchive} from '../../tools/data-assurance/rehearsal.mjs';
+import {createCloudflareBackup} from '../../tools/data-assurance/cloudflare-backup.mjs';
+import {createD1ReadTransport} from '../../tools/data-assurance/d1-read.mjs';
+import {readArchiveKey,withArchiveKey} from '../../tools/data-assurance/archive-key.mjs';
+import {sanitizeJpeg} from '../../server/journey/image.mjs';
+const key=n=>n.toString(16).padStart(64,'0');
+const sample=Buffer.from(sanitizeJpeg(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/wAALCAAMABABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAP/Z','base64')).bytes);
+test('J5.1 secret descriptor: permissions, exact length, error-path zeroing',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'romantika-key-')),file=join(dir,'key');let fd;
+ try{
+  await writeFile(file,'a'.repeat(64)+'\n',{mode:0o600});
+  fd=openSync(file,'r');assert.deepEqual(readArchiveKey(fd),Buffer.alloc(32,170));closeSync(fd);fd=undefined;
+  fd=openSync(file,'r');let retained;
+  await assert.rejects(withArchiveKey(fd,async k=>{retained=k;throw Error('synthetic failure')}));
+  assert.ok(retained.equals(Buffer.alloc(32)));closeSync(fd);fd=undefined;
+  await chmod(file,0o644);fd=openSync(file,'r');assert.throws(()=>readArchiveKey(fd),/permissions/);closeSync(fd);fd=undefined;
+  await chmod(file,0o600);await writeFile(file,'a'.repeat(65));fd=openSync(file,'r');assert.throws(()=>readArchiveKey(fd),/Invalid archive key/);
+ }finally{if(fd!==undefined)closeSync(fd);await rm(dir,{recursive:true,force:true})}
+});
+test('J5.1 read-only production-shaped capture: exact D1 finances, V5/V6 archives, R2 reads, schema and access guards',async()=>{
+ const proxy=await getPlatformProxy({configPath:fileURLToPath(new URL('./fixtures/journey-d1-r2.json',import.meta.url)),persist:false,remoteBindings:false,envFiles:[]});
+ const targetProxy=await getPlatformProxy({configPath:fileURLToPath(new URL('./fixtures/journey-d1-r2.json',import.meta.url)),persist:false,remoteBindings:false,envFiles:[]});
+ const root=await mkdtemp(join(tmpdir(),'romantika-capture-')),keyFile=join(root,'key');let fd,restored;
+ try{
+  const db=proxy.env.DB,bucket=proxy.env.MEDIA,now=2000000000;
+  async function migrate(dir){
+   for(const file of readdirSync(dir).filter(x=>x.endsWith('.sql')).sort()){
+    const statements=[];let buf='',trigger=false;
+    for(const line of readFileSync(new URL(file,dir),'utf8').split('\n')){
+     const l=line.trim();if(!l||l.startsWith('--'))continue;
+     if(/^CREATE TRIGGER/i.test(l))trigger=true;
+     buf+=line+'\n';
+     if(trigger){if(/END;\s*$/i.test(l)&&(/^END;$/i.test(l)||/^CREATE TRIGGER/i.test(l))){statements.push(buf.trim());buf='';trigger=false;}}
+     else if(l.endsWith(';')){statements.push(buf.trim());buf='';}
+    }
+    assert.equal(buf.trim(),'');await db.batch(statements.map(s=>db.prepare(s)));
+   }
+  }
+  await migrate(new URL('../../server/migrations/',import.meta.url));
+  await db.batch([
+   db.prepare("INSERT INTO auth_allowed_users VALUES('owner',1),('partner',1)"),
+   db.prepare("INSERT INTO profiles VALUES('owner','Synthetic Owner','en',1,100,101),('partner','Synthetic Partner','ms',1,100,101)"),
+   db.prepare("INSERT INTO workspaces VALUES('space','owner',NULL,NULL,102,103)"),
+   db.prepare("INSERT INTO workspace_invitations VALUES('space','invite','invite-hash','partner@example.test',104,86504,NULL,NULL,NULL)"),
+   db.prepare("UPDATE workspace_invitations SET accepted_at=105,accepted_by='partner'"),
+   ...['owner','partner'].map(s=>db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?,NULL)').bind(s+'-hash',s,'synthetic-only',now-1,now+100,now+100))
+  ]);
+  assert.equal(await createSetupStore(db).create('owner','owner-hash',{label:'Synthetic ASB',openingSen:5000,targetSen:30000,expectedRevision:0},now),'created');
+  const accountId=(await db.prepare('SELECT id FROM finance_accounts').first()).id;
+  assert.equal((await createContributionStore(db).change('partner','partner-hash',{action:'record',accountId,requestKey:key(900),amountSen:1234},now)).status,'created');
+  const account='a'.repeat(32),database='11111111-1111-1111-1111-111111111111',token='synthetic-token',calls=[];
+  const reply=data=>new Response(JSON.stringify(data),{status:200,headers:{'content-type':'application/json'}});
+  const fetcher=async(url,opts)=>{
+   assert.equal(opts.redirect,'error');assert.equal(opts.headers.authorization,'Bearer '+token);
+   const u=new URL(url);assert.equal(u.origin,'https://api.cloudflare.com');calls.push(u.pathname);
+   if(u.pathname.endsWith('/query')){
+    assert.equal(opts.method,'POST');const {sql}=JSON.parse(opts.body);assert.match(sql,/^SELECT /);
+    assert.ok(!/encrypted_credentials|SELECT \* FROM auth_sessions/.test(sql));
+    const result=await db.prepare(sql).all();return reply({success:true,result:[{success:true,results:result.results,meta:{changed_db:false}}]});
+   }
+   assert.equal(opts.method,'GET');
+   if(u.pathname.endsWith('/objects')){const listed=await bucket.list({limit:1000});return reply({success:true,result:listed.objects,result_info:{is_truncated:listed.truncated,cursor:listed.cursor}})}
+   const object=await bucket.get(u.pathname.split('/objects/')[1]);return object?new Response(await object.arrayBuffer()):new Response(null,{status:404});
+  };
+  const cfg={accountId:account,databaseId:database,d1Token:token,r2Token:token,bucketName:'test-journey',quiescent:true,fetcher};
+  await writeFile(keyFile,'a'.repeat(64)+'\n',{mode:0o600});
+  fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,directory:join(root,'v5'),keyFd:fd});closeSync(fd);fd=undefined;
+  const v5=restoreSnapshot(JSON.parse(await readFile(join(root,'v5','metadata.json'),'utf8')),Buffer.alloc(32,170));
+  try{assert.equal(v5.prepare('SELECT count(*) n FROM finance_events').get().n,2);assert.equal(v5.prepare('SELECT sum(amount_sen) n FROM finance_events').get().n,6234);assert.equal(v5.prepare('SELECT count(*) n FROM auth_sessions').get().n,0)}finally{v5.close()}
+  await migrate(new URL('../../server/journey/staged-migrations/',import.meta.url));
+  const id=key(9),obj='journey/v1/'+id+'.jpg',hash=createHash('sha256').update(sample).digest('hex');
+  await db.prepare("INSERT INTO journey_photos(id,workspace_id,author_id,request_key,memory_date,object_key,sha256,byte_size,width,height,state,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,'ready',?)").bind(id,'space','owner',key(8),'2026-12-12',obj,hash,sample.length,16,12,now).run();
+  await bucket.put(obj,sample);
+  const query=createD1ReadTransport({accountId:account,databaseId:database,token,fetcher});
+  await assert.rejects(query('DELETE FROM profiles'),/Read-only/);
+  await assert.rejects(captureDurableSnapshot({query,journey:true}),/validation failed/);
+  await db.prepare("CREATE TABLE unexpected_schema(x TEXT)").run();
+  await assert.rejects(captureDurableSnapshot({query,journey:true,quiescent:true}),/validation failed/);
+  await db.prepare('DROP TABLE unexpected_schema').run();
+  fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,journey:true,directory:join(root,'v6'),keyFd:fd});closeSync(fd);fd=undefined;
+  restored=await restoreJourneyArchive({directory:join(root,'v6'),target:targetProxy.env.MEDIA,key:Buffer.alloc(32,170)});
+  assert.equal(restored.photos,1);assert.equal(restored.bytes,sample.length);
+  for(const table of ['profiles','workspaces','workspace_members','finance_accounts','finance_events','finance_goals','finance_contribution_attributions','journey_photos']){
+   const original=(await db.prepare('SELECT * FROM '+table+' ORDER BY 1').all()).results;
+   assert.deepEqual(restored.db.prepare('SELECT * FROM '+table+' ORDER BY 1').all().map(r=>({...r})),original.map(r=>({...r})));
+  }
+  assert.equal(restored.db.prepare('SELECT count(*) n FROM auth_sessions').get().n,0);
+  assert.equal(restored.db.prepare('SELECT count(*) n FROM auth_allowed_users WHERE enabled=1').get().n,0);
+  assert.ok(calls.some(p=>p.includes('/objects/')));assert.equal((await db.prepare('SELECT count(*) n FROM auth_sessions').first()).n,2);
+ }finally{if(fd!==undefined)closeSync(fd);restored?.db.close();await targetProxy.dispose();await proxy.dispose();await rm(root,{recursive:true,force:true})}
+});

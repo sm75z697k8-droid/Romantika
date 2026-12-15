@@ -9,7 +9,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,3 +25,7 @@ jobs:
         run: bunx --no-install wrangler deploy --dry-run --outdir "$RUNNER_TEMP/romantika-worker"
         env:
           WRANGLER_SEND_METRICS: "false"
+
+      - name: Journey full byte and object-count recovery rehearsal (synthetic only)
+        if: github.head_ref == 'feat/journey-postcards'
+        run: node tests/capacity/journey-archive.mjs
