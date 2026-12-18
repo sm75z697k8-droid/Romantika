@@ -1,6 +1,6 @@
 # J5.2 — A Place for Our Memories
 
-Updated 18 December 2026. This is an isolated rehearsal. Production remains on Worker 78. Journey and delivery are off. The draft branch must stay unmerged.
+Updated 19 December 2026. This is an isolated rehearsal. Production remains on Worker 78. Journey and delivery are off. The draft branch must stay unmerged.
 
 ## What was checked
 
@@ -8,7 +8,7 @@ Updated 18 December 2026. This is an isolated rehearsal. Production remains on W
 - Cloudflare denied Billing Read to the connection. The earlier owner dashboard screenshots showed Workers Free, an active metered R2 plan and a budget alert. A current balance and hard spend ceiling were not established. No subscription, billing setting, recipient or limit was changed. Keep account usage and budget details out of the repository.
 - The app launch limit remains 1,000,000,000 bytes of unpurged photo reservations per workspace. Pending uploads count. This is separate from the account's [R2 usage charges](https://developers.cloudflare.com/r2/pricing/) and the offline archive capacity of 5 GB or 20,000 photos. Raising the launch quota needs review.
 - Both isolated R2 Standard buckets in APAC have public access disabled, no custom domains and one 141-byte synthetic JPEG each. D1 and R2 operations were exercised through the account connection. This does not certify the scopes of future operator tokens. No production media binding or pilot was created.
-- Release run [496](https://github.com/sm75z697k8-droid/Romantika/actions/runs/49490630625) passed 203 tests including the Chromium partial-upload retry, both capacity exercises and a packaging dry run. This was the baseline, before the new historical schema, readback and custody tests. Current checks live on [draft PR 45](https://github.com/sm75z697k8-droid/Romantika/pull/45). Only the authenticated app shell may add blob images when both Journey flags and the media binding are present.
+- [Release check 497](https://github.com/sm75z697k8-droid/Romantika/actions/runs/50334591303) passed all 206 tests at `bb56378`, including historical schema, media readback and custody checks. The Chromium upload retry, both synthetic capacity exercises and Worker packaging dry run passed. Current checks live on [draft PR 45](https://github.com/sm75z697k8-droid/Romantika/pull/45). Only the authenticated app shell may add blob images when both Journey flags and the media binding are present.
 
 ## Rehearsal records
 
@@ -24,6 +24,16 @@ A separate unbound D1 database, `romantika-journey-j52-core`, was created to mod
 
 ## iPhone recovery exercise
 
+On 19 December 2026 the owner reported reaching **Postcard recovered** on an iPhone using the separate, owner-only practice page. The exercise matched two fictional profiles and the original sample photo. It required no terminal. The practice page has no production bindings.
+
+To repeat the exercise, create a sample, save its one-time practice code separately in Passwords and save the encrypted file in Files. Reopen the page, select the saved file and enter the matching code. Report only the result. Never share the code or archive, or reuse them for a real backup.
+
+The browser derives an AES-256-GCM key from a random 32-byte practice secret and fresh salt using HKDF-SHA-256. An independent check restored the inner V7 bundle with the repository reader and matched the image bytes. The browser verifier rejected a wrong code, unrelated input and 12 altered samples. No live backup was created. Independent recovery copies and custody of a production key remain unverified.
+
+## Optional terminal rehearsal
+
+This separate exercise uses a password and two files. Its files are incompatible with the iPhone practice page.
+
 Use only a unique practice password. No real account password, archive key, API token or personal data is needed. The program has no network requests. In a hosted terminal, execution and password entry take place on the remote machine. A successful practice run proves the rehearsal files can be recovered. It does not establish custody of live data.
 
 1. Check [GitHub usage](https://github.com/settings/billing/usage) and the [Codespaces quota](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) first. Stop if the allowance is unclear or charges are possible. Use an owner-controlled private terminal with Node 24. For the synthetic drill only, Safari can open [the branch in Codespaces](https://codespaces.new/sm75z697k8-droid/Romantika/tree/feat/journey-postcards). Choose the smallest suitable machine. No environment was started on the owner's behalf. Keep port forwarding, task automation, shared sessions, unreviewed extensions and real secrets out of this exercise.
@@ -31,7 +41,7 @@ Use only a unique practice password. No real account password, archive key, API 
 3. In the private terminal, at the repository root, run `node tools/data-assurance/custody-drill.mjs create`. Enter the practice password twice only at the hidden prompts. The tool creates a random 32-byte key, seals a synthetic V7 bundle and wraps the key using AES-256-GCM with a separate scrypt-derived key, random 32-byte salt and 12-byte nonce. The raw archive key is never printed or written to disk. Clearing memory is best effort.
 4. Open the home folder shown by `echo "$HOME/romantika-practice"` in the remote file explorer. Download `practice-v7.json` into private Files storage. Save `practice-v7.wrapped` in a separately protected location, separate from the password and archive. Never commit either file. Confirm the copies are available independently before retiring the first environment.
 5. To test actual custody, use a fresh private environment at the same commit. Run `mkdir -m 700 "$HOME/romantika-practice"` once and upload the two saved files into that new directory, outside the repository. Restrict them with `chmod 600 "$HOME/romantika-practice/practice-v7.json" "$HOME/romantika-practice/practice-v7.wrapped"`. Return to the repository root and run `node tools/data-assurance/custody-drill.mjs verify`. A wrong practice password must fail. With the saved practice password expect **Practice recovery passed. Two synthetic profiles, one photo, zero active logins.**
-6. Report only success or the nonsecret error. If iOS file access or the private terminal fails, leave the gate open. Stop the Codespaces after use and remove disposable environments once copies are verified to avoid ongoing storage charges. This workflow has been exercised with separate local terminal processes. Physical iPhone acceptance is pending.
+6. Report only success or the nonsecret error. Stop the Codespaces after use and remove disposable environments once copies are verified to avoid ongoing storage charges. This workflow passed with separate local terminal processes. The iPhone result above covers only the browser exercise.
 
 ## Rollback procedure and remaining gates
 
