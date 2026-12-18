@@ -52,6 +52,11 @@ test('Journey blob decoding is scoped to the enabled private Journey shell',asyn
  const req=request('/app',{headers:{cookie:'__Host-romantika_session='+'a'.repeat(64)}});
  for(const [flags,expected] of [[{},false],[{JOURNEY_ENABLED:'true',JOURNEY_SCHEMA_READY:'false',JOURNEY_MEDIA:{}},false],[{JOURNEY_ENABLED:'true',JOURNEY_SCHEMA_READY:'true'},false],[{JOURNEY_ENABLED:'true',JOURNEY_SCHEMA_READY:'true',JOURNEY_MEDIA:{}},true]]){
   const r=await worker.fetch(req,{...env,...flags});assert.equal(r.status,200);
+  for(const path of ['/login','/activate','/recover']){
+   const publicPage=await worker.fetch(request(path),{...env,...flags});
+   assert.equal(publicPage.status,200);
+   assert.doesNotMatch(publicPage.headers.get('content-security-policy'),/blob:/);
+  }
   const policy=r.headers.get('content-security-policy');
   assert.equal(policy.split(';').find(x=>x.trim().startsWith('img-src')).includes('blob:'),expected);
   assert.ok(policy.includes("script-src 'self'"));assert.ok(policy.includes("connect-src 'self'"));

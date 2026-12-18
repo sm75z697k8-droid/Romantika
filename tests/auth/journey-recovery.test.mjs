@@ -82,6 +82,15 @@ test('J4.1 encrypted per-photo archive: isolated R2 round trip, incomplete archi
   await assert.rejects(restoreJourneyArchive({directory,target,key}),/validation failed/);
   assert.equal((await target.list()).objects.length,1);
   await target.delete('existing-object');
+  // Correct bytes without the checksum metadata cannot be served by Journey.
+  const lostMetadata={
+   list:opts=>target.list(opts),
+   put:(k,b,opts)=>target.put(k,b,{...opts,customMetadata:{}}),
+   get:k=>target.get(k)
+  };
+  await assert.rejects(restoreJourneyArchive({directory,target:lostMetadata,key}),/validation failed/);
+  assert.equal((await target.list()).objects.length,1);
+  await target.delete(objectKey); // isolated known fixture only
   restored=await restoreJourneyArchive({directory,target,key});
   assert.equal(restored.photos,1);assert.equal(restored.bytes,bytes.length);
   const actual=await target.get(objectKey);assert.deepEqual(Buffer.from(await actual.arrayBuffer()),bytes);

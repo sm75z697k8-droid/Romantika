@@ -46,10 +46,11 @@ try{
    const source={list:async opts=>page(keys,opts),get:async k=>keys.includes(k)?{size:bytes.length,arrayBuffer:async()=>bytes}:null};
    await mkdir(dest,{mode:0o700});
    const filename=k=>{assert.match(k,/^journey\/v1\/[a-f0-9]{64}\.jpg$/);return join(dest,k.slice(11))};
+   const metadata=new Map();
    const target={
     list:async opts=>page((await readdir(dest)).sort().map(n=>'journey/v1/'+n),opts),
-    put:async(k,b,opts)=>{assert.equal(opts.onlyIf.etagDoesNotMatch,'*');assert.equal(opts.sha256,hash);await writeFile(filename(k),b,{flag:'wx',mode:0o600});return {key:k}},
-    get:async k=>{const b=await readFile(filename(k));return {size:b.length,arrayBuffer:async()=>b}}
+    put:async(k,b,opts)=>{assert.equal(opts.onlyIf.etagDoesNotMatch,'*');assert.equal(opts.sha256,hash);assert.equal(opts.customMetadata.sha256,hash);metadata.set(k,{...opts.customMetadata});await writeFile(filename(k),b,{flag:'wx',mode:0o600});return {key:k}},
+    get:async k=>{const b=await readFile(filename(k));return {size:b.length,customMetadata:metadata.get(k),arrayBuffer:async()=>b}}
    };
    const exported=await exportJourneyArchive({db,source,directory,key});
    assert.equal(exported.photos,count);assert.equal(exported.bytes,count*bytes.length);

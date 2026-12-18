@@ -257,20 +257,23 @@ function archiveRows(payload){
  return rows;
 }
 async function inventory(bucket){
- const keys=[];let cursor;
+ const keys=[],seen=new Set();let cursor;
  do{
   const page=await bucket.list({limit:1000,...(cursor?{cursor}:{})});
-  if(!Array.isArray(page.objects))fail();
+  if(!Array.isArray(page.objects)||typeof page.truncated!=='boolean'||page.objects.length>1000)fail();
   for(const object of page.objects){if(typeof object.key!=='string'||keys.length>=20000)fail();keys.push(object.key)}
   if(!page.truncated)break;
-  if(typeof page.cursor!=='string'||!page.cursor||page.cursor===cursor)fail();
+  if(!page.objects.length||typeof page.cursor!=='string'||!page.cursor||seen.has(page.cursor))fail();
+  seen.add(page.cursor);
   cursor=page.cursor;
  }while(true);
  if(new Set(keys).size!==keys.length)fail();return keys.sort();
 }
-async function readMedia(bucket,row){
+async function readMedia(bucket,row,{restored=false}={}){
  const object=await bucket.get(row.object_key);
  if(!object||object.size!==row.byte_size)fail();
+ // The Journey handler denies reads when the R2 metadata was lost in transit.
+ if(restored&&object.customMetadata?.sha256!==row.sha256)fail();
  const bytes=Buffer.from(await object.arrayBuffer());mediaCheck(row,bytes);return bytes;
 }
 function assertInventory(keys,rows){if(!identical(keys,rows.map(r=>r.object_key).sort()))fail()}
@@ -325,7 +328,7 @@ export async function restoreJourneyArchive({directory,target,key}){
    const bytes=await readMediaFile(directory,row,key,metadata.iv,metadata.format);
    const saved=await target.put(row.object_key,bytes,{onlyIf:{etagDoesNotMatch:'*'},sha256:row.sha256,httpMetadata:{contentType:'image/jpeg',cacheControl:'no-store, private'},customMetadata:{sha256:row.sha256}});
    if(!saved)fail();
-   await readMedia(target,row);
+   await readMedia(target,row,{restored:true});
   }
   assertInventory(await inventory(target),rows);
   await archiveInventory(directory,rows);
@@ -345,14 +348,17 @@ export async function captureDurableSnapshot({query,journey=false,notifications=
  try{
   const expected=normalize(reference.prepare(schemaQuery).all());
   // D1 migration tooling drops this exact standalone explanatory comment.
-  // Accept only these two complete reviewed schemas, never normalize arbitrary SQL.
+  // Compare full reviewed variants. Never normalize SQL from the source.
   const reviewedComment=' -- Shared/private boundaries are deliberately not crossed by transfers in this first scope.\n';
   const withoutComment=expected.map(row=>row.type==='trigger'&&row.name==='finance_event_rules'&&row.tbl_name==='finance_events'?{...row,sql:row.sql.replace(reviewedComment,'')}:row);
   // Actual production has four explicitly reviewed formatting-only variants.
   const compactNames=new Set(['auth_activations','auth_password_resets','workspace_invitation_accepted','workspace_owner_created']);
   const compactReviewed=rows=>rows.map(row=>{
    if(!compactNames.has(row.name))return row;
-   let sql=row.sql.replace(/\n +/g,' ').replace(/\n/g,' ');
+   // Historical activation DDL has no separator spaces after column commas.
+   // Transform only the four reviewed local definitions, never incoming rows.
+   const ddl=row.name==='auth_activations'?row.sql.replace(/,\n +/g,','):row.sql;
+   let sql=ddl.replace(/\n +/g,' ').replace(/\n/g,' ');
    if(row.type==='table')sql=sql.replace('( ','(').replace(' )',')');
    return {...row,sql};
   });

@@ -14,6 +14,31 @@ import {createCloudflareBackup} from '../../tools/data-assurance/cloudflare-back
 import {createD1ReadTransport} from '../../tools/data-assurance/d1-read.mjs';
 import {readArchiveKey,withArchiveKey} from '../../tools/data-assurance/archive-key.mjs';
 import {sanitizeJpeg} from '../../server/journey/image.mjs';
+// Independent schema-only fixture from the reviewed pre-Journey baseline.
+// Keep the literal spacing. Do not synthesize it with the capture algorithm.
+const compactDDL={
+  "auth_activations": "CREATE TABLE auth_activations (handle_hash TEXT PRIMARY KEY NOT NULL,subject TEXT NOT NULL,invitation_id TEXT NOT NULL,recipient_email TEXT NOT NULL,encrypted_credentials TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,state TEXT NOT NULL CHECK(state IN ('verified','working','completed','failed')),CHECK(expires_at>created_at))",
+  "auth_password_resets": "CREATE TABLE auth_password_resets (subject TEXT PRIMARY KEY NOT NULL REFERENCES auth_allowed_users(subject), claim TEXT NOT NULL, started_at INTEGER NOT NULL, cutoff INTEGER NOT NULL, pending INTEGER NOT NULL CHECK(pending IN (0,1)))",
+  "workspace_invitation_accepted": "CREATE TRIGGER workspace_invitation_accepted AFTER UPDATE OF accepted_at ON workspace_invitations WHEN OLD.accepted_at IS NULL AND NEW.accepted_at IS NOT NULL BEGIN INSERT INTO workspace_members(user_id,workspace_id,role,joined_at) VALUES(NEW.accepted_by,NEW.workspace_id,'partner',NEW.accepted_at); UPDATE profiles SET onboarding_step=3,updated_at=NEW.accepted_at WHERE user_id IN (NEW.accepted_by,(SELECT owner_id FROM workspaces WHERE id=NEW.workspace_id)); END",
+  "workspace_owner_created": "CREATE TRIGGER workspace_owner_created AFTER INSERT ON workspaces BEGIN INSERT INTO workspace_members(user_id,workspace_id,role,joined_at) VALUES(NEW.owner_id,NEW.id,'owner',NEW.created_at); UPDATE profiles SET onboarding_step=MAX(onboarding_step,2),updated_at=NEW.updated_at WHERE user_id=NEW.owner_id; END"
+};
+const historical=rows=>rows.map(row=>Object.hasOwn(compactDDL,row.name)?{...row,sql:compactDDL[row.name]}:row);
+test('J5.2 exact historical baseline fingerprint and rejected activation constraint drift',async()=>{
+ const db=createRehearsalDatabase({finance:true,contributions:true});
+ let restored;
+ try{
+  const query=async sql=>sql.includes('sqlite_schema')?historical(db.prepare(sql).all()):db.prepare(sql).all();
+  const baseline=await query("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name");
+  assert.equal(baseline.length,46);
+  assert.equal(createHash('sha256').update(JSON.stringify(baseline)).digest('hex'),'ad67d0e7840a6d4f768d4818674e6fc8ef037af59500ebe8b75219db6c020e9f');
+  const options={notifications:false,quiescent:true};
+  restored=await captureDurableSnapshot({...options,query});
+  await assert.rejects(captureDurableSnapshot({...options,query:async sql=>{
+   const rows=await query(sql);
+   return rows.map(r=>r.name==='auth_activations'?{...r,sql:r.sql.replace('expires_at>created_at','expires_at>=created_at')}:r);
+  }}),/validation failed/);
+ }finally{restored?.close();db.close()}
+});
 const key=n=>n.toString(16).padStart(64,'0');
 const sample=Buffer.from(sanitizeJpeg(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/wAALCAAMABABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAP/Z','base64')).bytes);
 test('J5.1 secret descriptor: permissions, exact length, error-path zeroing',async()=>{
@@ -69,33 +94,13 @@ for(const notifications of [true,false])test('J5.2 read-only production-shaped c
     assert.equal(opts.method,'POST');const {sql}=JSON.parse(opts.body);assert.match(sql,/^SELECT /);
     assert.ok(!/encrypted_credentials|SELECT \* FROM auth_sessions/.test(sql));
     const result=await db.prepare(sql).all();
-    const rows=!notifications&&sql.includes('sqlite_schema')?result.results.map(row=>{
-     if(!['auth_activations','auth_password_resets','workspace_invitation_accepted','workspace_owner_created'].includes(row.name))return row;
-     let sql=row.sql.replace(/\n +/g,' ').replace(/\n/g,' ');
-     if(row.type==='table')sql=sql.replace('( ','(').replace(' )',')');
-     return {...row,sql};
-    }):result.results;
+    const rows=!notifications&&sql.includes('sqlite_schema')?historical(result.results):result.results;
     return reply({success:true,result:[{success:true,results:rows,meta:{changed_db:false}}]});
    }
    assert.equal(opts.method,'GET');
    if(u.pathname.endsWith('/objects')){const listed=await bucket.list({limit:1000,...(u.searchParams.has('start_after')?{startAfter:u.searchParams.get('start_after')}:{})});const rows=listed.objects.filter(o=>!u.searchParams.has('start_after')||o.key>u.searchParams.get('start_after'));return reply(notifications?{success:true,result:rows,result_info:{is_truncated:listed.truncated,cursor:listed.cursor}}:{success:true,result:rows})}
    const object=await bucket.get(decodeURIComponent(u.pathname.split('/objects/')[1]));return object?new Response(await object.arrayBuffer()):new Response(null,{status:404});
   };
-  // Diagnostic restricted to synthetic local databases. Keep the strict production
-  // comparison unchanged and identify the exact provider schema difference.
-  async function compareSyntheticSchema(journey){
-   const expectedDb=createRehearsalDatabase({finance:true,management:true,contributions:true,notifications,journey});
-   const sql="SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT IN ('_cf_KV','d1_migrations') AND tbl_name NOT IN ('_cf_KV','d1_migrations') ORDER BY type,name";
-   try{
-    const expected=expectedDb.prepare(sql).all().map(r=>({...r})),observed=(await db.prepare(sql).all()).results.map(r=>({...r}));
-    const byKey=rows=>new Map(rows.map(r=>[r.type+':'+r.name,r]));
-    const a=byKey(expected),b=byKey(observed);
-    for(const k of new Set([...a.keys(),...b.keys()])){
-     if(JSON.stringify(a.get(k))!==JSON.stringify(b.get(k)))console.log('J5.1 SYNTHETIC_SCHEMA_DIFF',JSON.stringify({name:k,expected:a.get(k),observed:b.get(k)}));
-    }
-   }finally{expectedDb.close()}
-  }
-  if(notifications)await compareSyntheticSchema(false);
   const cfg={notifications,accountId:account,databaseId:database,d1Token:token,r2Token:token,bucketName:'test-journey',quiescent:true,fetcher};
   await writeFile(keyFile,'a'.repeat(64)+'\n',{mode:0o600});
   fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,directory:join(root,'v5'),keyFd:fd});closeSync(fd);fd=undefined;
@@ -114,7 +119,6 @@ for(const notifications of [true,false])test('J5.2 read-only production-shaped c
   await db.prepare('DROP TABLE unexpected_schema').run();
   // The exact reviewed comment variant is permitted, but actual trigger changes are not.
   await assert.rejects(captureDurableSnapshot({journey:true,notifications,quiescent:true,query:async sql=>{const rows=await query(sql);return sql.includes('sqlite_schema')?rows.map(r=>r.name==='finance_event_rules'?{...r,sql:r.sql.replace('finance membership','altered membership')}:r):rows}}),/validation failed/);
-  if(notifications)await compareSyntheticSchema(true);
   fd=openSync(keyFile,'r');await createCloudflareBackup({...cfg,journey:true,directory:join(root,'v6'),keyFd:fd});closeSync(fd);fd=undefined;
   assert.equal(JSON.parse(await readFile(join(root,'v6','metadata.json'),'utf8')).format,notifications?'romantika-durable-v6':'romantika-durable-v7');
   restored=await restoreJourneyArchive({directory:join(root,'v6'),target:targetProxy.env.MEDIA,key:Buffer.alloc(32,170)});
