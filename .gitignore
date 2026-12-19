@@ -161,3 +161,7 @@ romantika-practice/
 practice-v7.json
 *.wrapped
 recovery.key
+Romantika-A-*.txt
+Romantika-B-*.txt
+Romantika-Backup-*.json
+Romantika-Backup-*.txt
