@@ -10,7 +10,7 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--focus); outline-o
 
 /* Preserve space for the fixed navigation and iPhone home indicator. */
 .preview-stage {
-  padding-bottom: calc(102px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--dock-clearance,124px) + env(safe-area-inset-bottom, 0px));
 }
 .section-preview { animation: section-enter 180ms var(--ease-standard); }
 .preview-note { color: var(--text-muted); font-size: 11px; margin-top: 24px; }

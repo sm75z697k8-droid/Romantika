@@ -27,7 +27,9 @@
     "CONTRIBUTIONS_ENABLED": "true",
     "NOTIFICATIONS_ENABLED": "false",
     "PUSH_ENABLED": "false",
-    "PUSH_SCHEMA_READY": "false"
+    "PUSH_SCHEMA_READY": "false",
+    "JOURNEY_ENABLED": "false",
+    "JOURNEY_SCHEMA_READY": "false"
   },
   "preview_urls": false
 }
