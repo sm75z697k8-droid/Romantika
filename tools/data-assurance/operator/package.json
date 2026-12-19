@@ -1,0 +1,11 @@
+{
+  "name": "romantika-backup-operator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": { "test": "node --test s3-recovery.test.mjs" },
+  "dependencies": { "@aws-sdk/client-s3": "3.1194.0" },
+  "devDependencies": { "miniflare": "5.20261129.0-beta" },
+  "overrides": { "ws": "8.23.0" }
+}

@@ -5,7 +5,7 @@ Updated 19 December 2026. This is an isolated rehearsal. Production remains on W
 ## What was checked
 
 - The production database was inspected through schema definitions only. Its 46 application objects match migrations 001–010 with four historical formatting differences. No user, financial or media records were queried. The exact compact activation table has no spaces after column commas. The previously passing mock repeated the same spacing assumption as the reader. An independent literal fixture, full schema fingerprint and constraint-drift test now cover it.
-- Cloudflare denied Billing Read to the connection. The earlier owner dashboard screenshots showed Workers Free, an active metered R2 plan and a budget alert. A current balance and hard spend ceiling were not established. No subscription, billing setting, recipient or limit was changed. Keep account usage and budget details out of the repository.
+- The owner checked R2 Usage cost for the current period in the Cloudflare dashboard. Billing Read remains unavailable to the connection. The earlier dashboard review showed Workers Free, an active metered R2 plan and a budget alert. The full invoice and a hard spend ceiling remain unverified. No subscription, billing setting, recipient or limit was changed. Keep account usage and budget details private.
 - The app launch limit remains 1,000,000,000 bytes of unpurged photo reservations per workspace. Pending uploads count. This is separate from the account's [R2 usage charges](https://developers.cloudflare.com/r2/pricing/) and the offline archive capacity of 5 GB or 20,000 photos. Raising the launch quota needs review.
 - All three isolated R2 Standard buckets in APAC have public access disabled, no custom domains and one 141-byte synthetic JPEG each. D1 and R2 operations were exercised through the account connection. This does not certify the scopes of future operator tokens. No production media binding or pilot was created.
 - [Release check 498](https://github.com/sm75z697k8-droid/Romantika/actions/runs/50350849762) passed all 206 tests at `5184194`, including historical schema, media readback and custody checks. The Chromium upload retry, both synthetic capacity exercises and Worker packaging dry run passed. Current checks live on [draft PR 45](https://github.com/sm75z697k8-droid/Romantika/pull/45). Only the authenticated app shell may add blob images when both Journey flags and the media binding are present.
@@ -40,7 +40,21 @@ On 19 December 2026, separate short-lived account tokens were issued and inspect
 - [D1 Read](https://developers.cloudflare.com/api/d1/methods/query/) had account scope. The operator approved that scope only for this test. The job enforced an exact sample database ID and a single fixed SELECT through the repository D1 reader. It confirmed two synthetic profiles and one photo, with no enabled identities, sessions or invitations. The query restriction came from the job. The token itself still had account-wide read access.
 - [R2 Object Read only](https://developers.cloudflare.com/r2/api/tokens/) was limited to one private test bucket. The [S3-compatible API](https://developers.cloudflare.com/r2/platform/troubleshooting/) is required for this permission. A signed list and GET returned 200. The bytes and stored checksum matched. Listing the other known test bucket returned 403 AccessDenied. No admin token was needed.
 - The first R2 attempts failed at request setup or instance startup. The final check used a fresh instance and manual redirect handling with strict response status checks. All issued test credentials were revoked. A separate inventory confirmed zero remaining test tokens, Workflows or helper Workers.
-- The private job used aws4fetch for S3. The Node adapter uses an operator-supplied AWS SDK v3 S3 client. The SDK interface was tested with a fixture and the same Cloudflare data was replayed locally. An integrated live run on a trusted operator host is still outstanding. Do not infer that token scope or expiry can be established from an access key alone.
+- The direct cloud check used aws4fetch for S3. Inspect the policy and expiry separately before any future use. An access key alone cannot establish either.
+
+## Integrated operator rehearsal
+
+On 19 December 2026 the Node backup runner requested two batches of reviewed, read-only queries against the isolated synthetic D1 database through the existing account connection. All 48 results matched the expected fixture, including the 56 schema objects. A local Miniflare bucket held a copy of the private sample JPEG and its metadata. The official AWS SDK v3 S3 client made two signed inventory requests and one signed object read over loopback. The cloud source matched on recheck. This exercise did not connect the Node SDK directly to live R2.
+
+The runner created an encrypted V7 archive and two protected copies of a disposable key. After removing the first copy, a separate Node process recovered every durable field, the ledger and the exact JPEG from the second copy. Database integrity, foreign keys, checksum and access checks passed. An incorrect password, altered ciphertext and an occupied destination each stopped recovery. The temporary archive and keys were discarded. A real export still needs a trusted private host and separate approval.
+
+The repeatable test below uses a local database, two synthetic photos and disposable credentials. It checks S3 pagination, missing checksum metadata, key recovery and restoration into an empty bucket. Its pinned dependencies are separate from the application and release checks. Run with Node 24 from the repository root.
+
+```sh
+cd tools/data-assurance/operator
+npm ci --ignore-scripts
+npm test
+```
 
 ## Protected archive procedure
 
