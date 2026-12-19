@@ -60,3 +60,32 @@ export async function checkpoint({query,code,confirmedId,quiet,notifications,jou
     return await sealForOwner(JSON.parse(first),code);
   } catch { stop(); }
 }
+
+// Save this receipt privately before sending the archive to a new destination.
+// Its digest must come from the seal, never from the object being checked.
+export async function checkpointReceipt(sealed) {
+  const {archive,sha256} = sealed ?? {};
+  if (typeof archive !== 'string' || archive.length > 1500000 ||
+      typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256)) stop();
+  const data = encode(archive);
+  if (!data.length || data.length > 1500000 || await digest(data) !== sha256) stop();
+  return Object.freeze({sha256,byteLength:data.length});
+}
+
+// Some transports return a UTF-8 string for JSON even with an octet-stream
+// upload. Compare exact bytes. Never trim, parse/reserialize, or retry a write.
+export async function verifyCheckpointReadback(receipt, read) {
+  const {sha256,byteLength} = receipt ?? {};
+  if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256) ||
+      !Number.isSafeInteger(byteLength) || byteLength < 1 || byteLength > 1500000 ||
+      typeof read !== 'function') stop();
+  let verified = false;
+  try {
+    const response = await read();
+    const data = typeof response === 'string' && response.length <= byteLength ? encode(response) : response;
+    verified = data instanceof Uint8Array && data.byteLength === byteLength && await digest(data) === sha256;
+  } catch {
+    // Do not forward upstream errors or bodies. Preserve the original digest.
+  }
+  return {verified,sha256,byteLength};
+}

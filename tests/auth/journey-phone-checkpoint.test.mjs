@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {createRehearsalDatabase,snapshot} from '../../tools/data-assurance/rehearsal.mjs';
 import {makeCopies,publicCode,readRecipient,digest,inspectArchive} from '../../tools/data-assurance/phone/keys.mjs';
 import {validateSnapshot} from '../../tools/data-assurance/phone/records.mjs';
-import {checkpoint} from '../../tools/data-assurance/phone/capture.mjs';
+import {checkpoint,checkpointReceipt,verifyCheckpointReadback} from '../../tools/data-assurance/phone/capture.mjs';
 import {restorePhoneCheckpoint} from '../../tools/data-assurance/phone/restore.mjs';
 
 function seed(t) {
@@ -118,6 +118,30 @@ test('J5.3 a private partner account or unrelated identity stops the whole check
   await check();
   db.exec("ROLLBACK TO fixture; INSERT INTO auth_allowed_users VALUES('unrelated',0)");
   await check();
+});
+
+test('J5.3 exact text and binary readback pass, failed reads preserve the original receipt without exposing contents',async t=>{
+  const db=seed(t);
+  const sealed=await checkpoint({...opts,query:sql=>envelope(db.prepare(sql).get())});
+  const receipt=await checkpointReceipt(sealed);
+  const raw=Buffer.from(sealed.archive);
+  assert.deepEqual(receipt,{sha256:sealed.sha256,byteLength:raw.length});
+  assert(Object.isFrozen(receipt));
+  for(const value of [sealed.archive,new Uint8Array(raw),Buffer.concat([Buffer.of(0),raw]).subarray(1)]){
+    assert.deepEqual(await verifyCheckpointReadback(receipt,async()=>value),{verified:true,...receipt});
+  }
+  const altered=Buffer.from(raw);altered[altered.length-3]^=1;
+  const invalid=[altered,raw.subarray(1),sealed.archive+'\n','\ufeff'+sealed.archive,JSON.parse(sealed.archive),null];
+  for(const value of invalid) {
+    assert.deepEqual(await verifyCheckpointReadback(receipt,async()=>value),{verified:false,...receipt});
+  }
+  let calls=0;
+  const failed=await verifyCheckpointReadback(receipt,async()=>{calls++;throw Error('private upstream details')});
+  assert.deepEqual(failed,{verified:false,...receipt});
+  assert.equal(calls,1);
+  await assert.rejects(checkpointReceipt({...sealed,archive:sealed.archive+'\n'}),/Checkpoint refused/);
+  await assert.rejects(verifyCheckpointReadback({...receipt,sha256:''},()=>calls++),/Checkpoint refused/);
+  assert.equal(calls,1);
 });
 
 test('J5.3 reject wrong password, digest substitution, altered metadata, wrapped key and encrypted payload',async t=>{
