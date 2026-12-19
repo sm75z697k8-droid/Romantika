@@ -1,38 +1,25 @@
-/* Our Tomorrow — 4.1 final greeting; shared page spacing for future sections. */
-.app-shell>.home-stage{width:100%;max-width:760px;min-width:0;padding:24px max(20px,env(safe-area-inset-right,0px)) calc(124px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
-.home-page{display:flex;flex-direction:column;gap:24px;min-width:0}
-.home-greeting{min-width:0}
-.home-date{display:flex;align-items:center;gap:7px;color:var(--text-muted);font-size:.75rem;font-weight:500;letter-spacing:.015em;line-height:1.5}
-.home-date svg{flex:none}
-.home-greeting h1{font:italic 500 clamp(1.75rem,8vw,2.125rem)/1.08 var(--font-display);letter-spacing:-.025em;margin:10px 0 8px;overflow-wrap:anywhere;min-width:0}
-.home-salutation{display:block}
-.home-name{display:block;color:var(--accent);font-size:clamp(2.25rem,10.5vw,2.875rem);line-height:1.05;overflow-wrap:anywhere}
-.home-greeting p{margin:0;max-width:48ch;font-size:.875rem;line-height:1.6;color:var(--text-muted)}
-.home-date{animation:home-arrive 220ms var(--ease-standard) both}
-.home-greeting h1{animation:home-arrive 280ms var(--ease-standard) 45ms both}
-.home-greeting p{animation:home-arrive 260ms var(--ease-standard) 90ms both}
-@media(min-width:768px){.home-greeting h1{font-size:2.25rem}.home-salutation,.home-name{display:inline}.home-name{font-size:3rem}}
-@media(min-width:1024px){.app-shell>.home-stage{max-width:1080px;padding:clamp(36px,4vw,64px) 8px 64px}}
-@keyframes home-arrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.home-date,.home-greeting h1,.home-greeting p{animation:none}}
-
-/* C4.3 — keep the mobile reading order; compose existing components without
-   changing their internals. The actual content width, not just screen width,
-   determines whether two comfortable columns fit. */
-.app-shell>.home-stage{container:home-stage / inline-size}
-.app-shell>.home-stage .home-page{max-width:560px;margin-inline:auto}
-.home-page>.home-greeting,.home-page>.home-countdown,.home-page>.finance-fund,.home-page>.home-contributions,.home-page>.contributions-skeleton,.home-page>.home-milestones{min-width:0}
+.app-shell>.home-stage{width:100%;max-width:760px;min-width:0;padding:16px max(20px,env(safe-area-inset-right,0px)) calc(var(--dock-clearance,124px) + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));container:home-stage / inline-size}
+.home-page{display:flex;flex-direction:column;gap:var(--space-4);min-width:0;max-width:560px;margin-inline:auto}
+.home-page>*{min-width:0}
+.home-greeting{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;overflow-wrap:anywhere}
+.home-page .home-greeting h1{margin:0;font:600 1rem/1.4 var(--font-ui);letter-spacing:-.015em}
+.home-date{font-size:.75rem;font-weight:500;line-height:1.5;color:var(--text-muted)}
 .home-page>.contributions-skeleton{width:100%;max-width:560px}
 @media(min-width:1024px){
+ .app-shell>.home-stage{max-width:1080px;padding:clamp(36px,4vw,64px) 8px 64px}
  @container home-stage (min-width:48rem){
-  .app-shell>.home-stage .home-page{display:grid;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"greeting greeting" "fund countdown" "contributions milestones";align-items:start;gap:var(--space-6)}
-  .home-page>.home-greeting{grid-area:greeting}
+  .home-page{display:grid;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"greeting fund" "story fund" "date fund" ". pair";grid-template-rows:auto auto auto 1fr;align-items:start;gap:var(--space-5) var(--space-6)}
+  .home-greeting{grid-area:greeting}
+  .home-milestones{grid-area:story}
+  .home-countdown{grid-area:date}
   .home-page>.finance-fund{grid-area:fund}
-  .home-page>.home-countdown{grid-area:countdown}
-  .home-page>.home-contributions,.home-page>.contributions-skeleton{grid-area:contributions}
-  .home-page>.home-milestones{grid-area:milestones}
-  /* When finance is disabled/unavailable, do not reserve an empty contribution
-     row under the hero. Keep the relationship cards in the right column. */
-  .app-shell>.home-stage .home-page:not(:has(>.home-contributions,>.contributions-skeleton)){grid-template-areas:"greeting greeting" "fund countdown" "fund milestones"}
+  .home-page>.home-contributions,.home-page>.contributions-skeleton{grid-area:pair}
  }
 }
+
+/* One quiet arrival on the authorized shell. Refresh and tab returns stay still. */
+.home-page>.content-reveal{animation:none}
+@media(prefers-reduced-motion:no-preference){
+ .app-shell{animation:duet-arrival 180ms ease-out}
+}
+@keyframes duet-arrival{from{opacity:.82}to{opacity:1}}

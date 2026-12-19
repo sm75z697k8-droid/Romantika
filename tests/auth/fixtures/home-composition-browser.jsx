@@ -38,13 +38,13 @@ async function wait(fn,msg){for(let i=0;i<150;i++){const v=fn();if(v)return v;aw
 const q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const page=()=>q('.home-page'),fund=()=>q('.home-page>.finance-fund'),countdown=()=>q('.home-page>.home-countdown'),milestones=()=>q('.home-page>.home-milestones'),contributions=()=>q('.home-page>.home-contributions,.home-page>.contributions-skeleton');
 const dialog=()=>q('dialog[open]');
-const record=()=>q('.home-contributions .contribution-actions .finance-primary');
-const history=()=>q('.home-contributions .contribution-actions .finance-secondary');
+const record=()=>q('.finance-fund .duet-record');
+const history=()=>q('.home-contributions .duet-history');
 const action=()=>q('.home-countdown a[href="#more"]');
 const shown=el=>el?.getClientRects().length>0;
 const nav=()=>all('.bottom-nav,.desktop-sidebar-nav').find(shown);
 const rect=el=>el.getBoundingClientRect(),near=(a,b,t=1.5)=>Math.abs(a-b)<=t;
-const geometry=()=>[fund(),countdown(),contributions(),milestones()].filter(Boolean).map(x=>{const r=rect(x);return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*100)/100);});
+const geometry=()=>[fund(),countdown(),milestones()].filter(Boolean).map(x=>{const r=rect(x);return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*100)/100);});
 async function route(id,link){
  const target=link||nav()?.querySelector('a[href="#'+id+'"]');check(target,'missing route '+id);target.focus();target.click();
  await wait(()=>nav()?.querySelector('a[href="#'+id+'"]')?.getAttribute('aria-current')==='page','route '+id);
@@ -66,7 +66,7 @@ function measure(width,scale,theme,locale,mode){
  const available=stage.clientWidth-parseFloat(getComputedStyle(stage).paddingLeft)-parseFloat(getComputedStyle(stage).paddingRight);
  const two=width>=1024&&available>=48*16*scale;
  check(getComputedStyle(p).display===(two?'grid':'flex'),'composition breakpoint '+context+' available '+available);
- const expected=[g,c,f,...(co?[co]:[]),m];
+ const expected=[g,m,c,f,...(co?[co]:[])];
  check(expected.every((x,i)=>p.children[i]===x),'mobile logical DOM order changed '+context);
  for(const el of expected){
   const r=rect(el),pr=rect(p);
@@ -76,15 +76,15 @@ function measure(width,scale,theme,locale,mode){
  }
  check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'page horizontal overflow '+context);
  const fr=rect(f),cr=rect(c),mr=rect(m),gr=rect(g);
- check(gr.bottom<=Math.min(fr.top,cr.top)+1,'greeting overlap '+context);
+ check(gr.bottom<=mr.top+1&&mr.bottom<=cr.top+1,'story overlap '+context);
  if(two){
-  check(fr.right<=cr.left-23&&near(fr.top,cr.top),'desktop columns '+context);
-  check(near(fr.width,cr.width)&&near(gr.width,fr.width+cr.width+24),'desktop column balance '+context);
-  check(near(mr.left,cr.left)&&near(mr.width,cr.width),'milestone right column '+context);
-  if(co){const rr=rect(co);check(near(rr.left,fr.left)&&near(rr.width,fr.width)&&near(rr.top,mr.top),'desktop second row '+context);check(rr.top>=Math.max(fr.bottom,cr.bottom)+23,'desktop row overlap '+context);}
-  else check(near(mr.top,cr.bottom+24),'empty contribution row reserved space '+context);
+  check(cr.right<=fr.left-23&&near(fr.top,gr.top),'desktop columns '+context);
+  check(near(fr.width,cr.width)&&near(gr.width,fr.width),'desktop column balance '+context);
+  check(near(mr.left,cr.left)&&near(mr.width,cr.width),'milestone left column '+context);
+  if(co){const rr=rect(co);check(near(rr.left,fr.left)&&near(rr.width,fr.width),'desktop financial column '+context);check(rr.top>=Math.max(fr.bottom,cr.bottom)+19,'desktop row overlap '+context);}
+  else check(!q('.home-page .contributions-skeleton'),'empty contribution row reserved space '+context);
  }else{
-  for(let i=1;i<expected.length;i++){const a=rect(expected[i-1]),b=rect(expected[i]);check(near(a.left,b.left)&&near(b.top,a.bottom+24),'single column gap/order '+context+' '+expected[i].className);}
+  for(let i=1;i<expected.length;i++){const a=rect(expected[i-1]),b=rect(expected[i]);check(near(a.left,b.left)&&near(b.top,a.bottom+16),'single column gap/order '+context+' '+expected[i].className);}
  }
  const links=all('.home-page a[href="#more"]');check(links.length===1&&links[0]===action(),'duplicate date action '+context);
  for(const el of all('.home-page a,.home-page button').filter(el=>shown(el)&&!el.closest('dialog'))){const r=rect(el);check(r.width>=44&&r.height>=44,'touch target '+el.textContent+' '+context);}
@@ -121,8 +121,8 @@ async function run(){
   for(const width of [390,1440]){
    frameElement.style.width=width+'px';await pause();
    const before=geometry(),dates=milestones().textContent,oldFund=fund(),oldCountdown=countdown();
-   button().click();await wait(()=>record()?.disabled,'masked action');
-   check(history().disabled&&!fund().textContent.includes('1,670.00')&&!contributions().textContent.includes('1,670.00'),'masked data/actions');
+   button().click();await wait(()=>!record()&&q('.duet-private-pair'),'masked action');
+   check(!history()&&!fund().textContent.includes('1,670.00')&&!contributions().textContent.includes('1,670.00'),'masked data/actions');
    check(milestones().textContent===dates&&fund()===oldFund&&countdown()===oldCountdown,'privacy remounted or altered independent component');
    check(JSON.stringify(geometry())===JSON.stringify(before),'privacy geometry '+locale+'/'+width+': '+JSON.stringify([before,geometry()]));
    button().click();await wait(()=>record()&&!record().disabled,'revealed actions');
@@ -141,6 +141,10 @@ async function run(){
  check(document.activeElement===q('#contribution-editor-title'),'sheet entry focus');
  dialog().querySelector('button[aria-label="Close"]').click();await wait(()=>!dialog(),'record close');
  check(document.activeElement===rec,'record focus restored');
+ const details=q('.contribution-info');
+ check(details.getAttribute('aria-expanded')==='false'&&!history().getClientRects().length,'collapsed details exposed history');
+ details.click();await wait(()=>details.getAttribute('aria-expanded')==='true'&&history().getClientRects().length,'contribution breakdown');
+ check(q('.contribution-totals')?.textContent.includes('Unallocated history'),'missing attribution');
  const hist=history();hist.focus();hist.click();
  await wait(()=>dialog()?.textContent.includes('No contribution activity yet.'),'existing history');
  dialog().querySelector('button[aria-label="Close"]').click();await wait(()=>!dialog(),'history close');
@@ -148,12 +152,12 @@ async function run(){
  hist.click();await wait(()=>dialog()?.textContent.includes('No contribution activity yet.'),'history reopen');
  // Existing cross-surface privacy event must synchronously remove sensitive editor.
  window.dispatchEvent(new CustomEvent('romantika-finance-privacy',{detail:true}));
- await wait(()=>!dialog()&&record()?.disabled,'privacy sheet removal');
- check(!q('.home-contributions dialog')&&history().disabled,'retained sensitive sheet');
+ await wait(()=>!dialog()&&!record(),'privacy sheet removal');
+ check(!q('.home-page dialog')&&!history(),'retained sensitive sheet');
  window.dispatchEvent(new CustomEvent('romantika-finance-privacy',{detail:false}));await wait(()=>record()&&!record().disabled,'privacy restore');
- await refresh('en','unavailable');await wait(()=>record()?.disabled&&fund()?.querySelector('button.finance-footer'),'stale state actions');
+ await refresh('en','unavailable');await wait(()=>!record()&&fund()?.querySelector('button.duet-cta'),'stale state actions');
  check(history().disabled,'stale history enabled');
- financeMode='ready';fund().querySelector('button.finance-footer').click();await wait(()=>record()&&!record().disabled,'real retry action');
+ financeMode='ready';fund().querySelector('button.duet-cta').click();await wait(()=>record()&&!record().disabled,'real retry action');
  check(contributionReads===3,'unexpected contribution read count '+contributionReads);
  check(writes===0,'unexpected production-like mutation');check(!q('.notification-bell'),'disabled notification visible');
  check(measurements===224,'matrix size '+measurements);

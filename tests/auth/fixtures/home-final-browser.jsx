@@ -28,7 +28,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms??25));
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 async function wait(fn,msg){for(let i=0;i<160;i++){if(fn())return;await pause();}throw Error(msg);}
 const q=s=>document.querySelector(s);
-const ready=()=>!!q('.home-page .contribution-actions button:not(:disabled)');
+const ready=()=>!!q('.home-page .duet-record:not(:disabled)');
 const state=()=>q('.home-countdown')?.dataset.state;
 const wedding=()=>q('[data-milestone="wedding"]')?.dataset.state;
 const begin=()=>q('[data-milestone="anniversary"]')?.dataset.state;
@@ -70,7 +70,7 @@ window.audit={
  },
  async privacy(){
   const old=[profileReads,financeReads],milestone=q('.home-milestones').textContent,card=q('.home-countdown');
-  q('.finance-fund .finance-icon').click();await wait(()=>q('.contribution-actions button').disabled,'mask');
+  q('.finance-fund .finance-icon').click();await wait(()=>!q('.duet-record,.duet-history,.duet-stats')&&q('.duet-private-pair'),'mask');
   check(!q('.home-page').textContent.includes('1,670.00'),'money remains visible');
   check(q('.home-milestones').textContent===milestone&&q('.home-countdown')===card,'dates changed on privacy toggle');
   check(JSON.stringify(old)===JSON.stringify([profileReads,financeReads]),'privacy triggered API reads');
@@ -82,6 +82,7 @@ window.audit={
  },
  async locale(lang){await refresh({},lang);await wait(ready,'ready');},
  async prepareFocus(theme,scale){
+  q('.contribution-info[aria-expanded="true"]')?.click();
   document.documentElement.dataset.theme=theme;document.documentElement.style.fontSize=scale*16+'px';
   document.getElementById('section-title').focus({preventScroll:true});window.scrollTo(0,0);await pause(80);
   return true;

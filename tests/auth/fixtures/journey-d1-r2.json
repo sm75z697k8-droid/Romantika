@@ -1,0 +1,19 @@
+{
+  "name": "journey-rehearsal",
+  "compatibility_date": "2026-11-29",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "synthetic-journey",
+      "database_id": "00000000-0000-4000-8000-000000000002",
+      "remote": false
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "synthetic-journey-media",
+      "remote": false
+    }
+  ]
+}

@@ -43,8 +43,8 @@ test('C2 browser audit: long names, extreme balances, touch targets and text-sca
   const r=el=>el.getBoundingClientRect();
   const bounds=el=>{const range=document.createRange();range.selectNodeContents(el);return range.getBoundingClientRect();};
   const inside=(inner,outer)=>inner.left>=outer.left-1&&inner.right<=outer.right+1&&inner.top>=outer.top-1&&inner.bottom<=outer.bottom+1;
-  const slots=['.finance-stable-amount','.finance-stable-progress','.finance-stable-stats','.finance-stable-note','.savings-stable-note','.contribution-value','.contribution-person small','.contribution-status'];
-  const heights=()=>[...host.querySelectorAll('.finance-fund,.home-contributions')].map(x=>Math.round(r(x).height*100)/100);
+  const slots=['.finance-stable-amount','.duet-goal','.duet-stats','.duet-goal-note','.contribution-value','.contribution-person small','.duet-status'];
+  const heights=()=>[...host.querySelectorAll('.finance-fund')].map(x=>Math.round(r(x).height*100)/100);
   for(const width of [280,335,350,390,560])for(const scale of [1,2])for(const theme of ['light','dark'])for(const s of samples){
    document.documentElement.style.fontSize=16*scale+'px';document.documentElement.dataset.theme=theme;document.documentElement.lang=s.locale;host.style.width=width+'px';
    const context=[width,scale,theme,s.locale,s.balance].join('/');
@@ -55,7 +55,7 @@ test('C2 browser audit: long names, extreme balances, touch targets and text-sca
      if(!inside(text,box))fail('slot overflow '+selector,context,{text:[text.width,text.height],box:[box.width,box.height]});
     }
     const name=host.querySelector('.contribution-person:last-child .contribution-identity>span:last-child');
-    if(name.scrollWidth>name.clientWidth+1||!inside(bounds(name),r(name)))fail('partner name clipped',context,{scroll:name.scrollWidth,client:name.clientWidth});
+    if(hidden?!!name:!name||name.scrollWidth>name.clientWidth+1||!inside(bounds(name),r(name)))fail('partner name clipped',context,{scroll:name?.scrollWidth,client:name?.clientWidth});
     const label=host.querySelector('.finance-check');
     if(r(label).height<44)fail('checkbox label target',context,r(label).height);
     for(const el of host.querySelectorAll('.finance-icon,.finance-info,.contribution-info,.bottom-nav-link')){
@@ -65,7 +65,9 @@ test('C2 browser audit: long names, extreme balances, touch targets and text-sca
      if(!inside(bounds(el),r(el)))fail('text overflow '+el.className,context,{width:r(el).width,textWidth:bounds(el).width});
     }
     const iconTops=[...host.querySelectorAll('.bottom-nav-icon')].map(el=>r(el).top);
-    if(Math.max(...iconTops)-Math.min(...iconTops)>1.5)fail('dock icon alignment',context,iconTops);
+    const twoRows=host.querySelector('.bottom-nav-track').clientWidth<=16.95*16*scale;
+    const rows=twoRows?[iconTops.slice(0,3),iconTops.slice(3)]:[iconTops];
+    if(iconTops.length!==5||rows.some(row=>Math.max(...row)-Math.min(...row)>1.5)||(twoRows&&iconTops[3]<iconTops[0]+44))fail('dock icon alignment',context,iconTops);
     if(host.scrollWidth>host.clientWidth+1)fail('container horizontal overflow',context,[host.scrollWidth,host.clientWidth]);
     if(!hidden)var shownHeight=heights();else if(JSON.stringify(shownHeight)!==JSON.stringify(heights()))fail('privacy geometry changed',context,[shownHeight,heights()]);
    }

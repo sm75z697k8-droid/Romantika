@@ -50,7 +50,8 @@ async function run(){
  card.querySelector('[aria-label="Show financial information"]').click();await wait(()=>card.textContent.includes('1,680.00'),'reveal missing');
  summaryGate=gate();const prev=reads;render('home');await wait(()=>reads>prev,'home request missing');
  check(!host.querySelector('.home-contributions'),'unverified contributions shown');checkSkeleton(host.querySelector('.finance-fund[data-skeleton]'));checkSkeleton(host.querySelector('.contributions-skeleton'));const homeHeight=host.querySelector('.finance-fund').offsetHeight;
- summaryGate.release();const fund=await wait(()=>host.querySelector('.home-page .finance-fund.content-reveal'),'home fund missing');check(Math.abs(fund.offsetHeight-homeHeight)<=24,'home skeleton height mismatch');verify(fund);verify(await wait(()=>host.querySelector('.home-contributions'),'contribution section missing'));
+ summaryGate.release();const fund=await wait(()=>host.querySelector('.home-page .finance-fund.content-reveal'),'home fund missing');check(Math.abs(fund.offsetHeight-homeHeight)<=24,'home skeleton height mismatch');const pair=await wait(()=>host.querySelector('.home-contributions'),'contribution section missing');
+ for(const region of [fund,pair])check(getComputedStyle(region).animationName==='none'&&!region.getAnimations().length,'Home replayed a separate section arrival');
  check(!host.querySelector('[data-skeleton]'),'home skeleton retained');
  summaryGate=gate();const before=reads;fail=true;render('savings');await wait(()=>reads>before,'denial request missing');checkSkeleton(host.querySelector('.finance-fund[data-skeleton]'));summaryGate.release();
  await wait(()=>host.textContent.includes('Savings access unavailable.'),'denial status missing');check(!host.querySelector('[data-skeleton]'),'denied skeleton retained');check(!host.textContent.includes('1,680.00'),'denied amount leaked');

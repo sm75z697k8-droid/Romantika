@@ -31,12 +31,26 @@ export function createWorkspaceStore(db){
    return await db.prepare('SELECT w.anniversary,w.wedding_date AS weddingDate,m.role,(SELECT p.display_name FROM workspace_members other JOIN profiles p ON p.user_id=other.user_id JOIN auth_allowed_users u ON u.subject=other.user_id AND u.enabled=1 WHERE other.workspace_id=m.workspace_id AND other.user_id<>m.user_id LIMIT 1) AS partnerName FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? AND '+guard).bind(subject,hash,subject,now,now).first();
   },
   async updateDates(subject,hash,dates,expected,now){
-   // Atomic null-safe compare-and-set. No insert, no role changes, no migration.
-   return await db.prepare("UPDATE workspaces SET anniversary=?,wedding_date=?,updated_at=? WHERE owner_id=? AND "+guard+" AND EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id=workspaces.id AND m.user_id=workspaces.owner_id AND m.role='owner') AND anniversary IS ? AND wedding_date IS ? RETURNING anniversary,wedding_date AS weddingDate,'owner' AS role").bind(dates.anniversary,dates.weddingDate,now,subject,hash,subject,now,now,expected.anniversary,expected.weddingDate).first();
+   // Check membership, session and both expected dates in the same write.
+   // Each user has one membership. Never accept a role or workspace ID from the client.
+   return await db.prepare(`
+    UPDATE workspaces SET anniversary=?,wedding_date=?,updated_at=?
+    WHERE ${guard}
+      AND EXISTS (
+       SELECT 1 FROM workspace_members m
+       WHERE m.workspace_id=workspaces.id AND m.user_id=?
+         AND ((m.role='owner' AND m.user_id=workspaces.owner_id)
+           OR (m.role='partner' AND m.user_id<>workspaces.owner_id))
+      )
+      AND anniversary IS ? AND wedding_date IS ?
+    RETURNING anniversary,wedding_date AS weddingDate,
+              CASE WHEN owner_id=? THEN 'owner' ELSE 'partner' END AS role
+   `).bind(dates.anniversary,dates.weddingDate,now,hash,subject,now,now,subject,
+           expected.anniversary,expected.weddingDate,subject).first();
   },
   async save(subject,hash,dates,now){
    // The INSERT trigger creates owner membership and advances progress in the same transaction.
-   // An existing partner can never create a second space or modify owner-only settings.
+   // Partners may only edit shared dates through the conditional PATCH path.
    return await db.prepare("INSERT INTO workspaces(id,owner_id,anniversary,wedding_date,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE "+guard+" AND (NOT EXISTS (SELECT 1 FROM workspaces) OR EXISTS (SELECT 1 FROM workspaces WHERE owner_id=?)) AND EXISTS (SELECT 1 FROM profiles WHERE user_id=?) AND NOT EXISTS (SELECT 1 FROM workspace_members WHERE user_id=? AND role<>'owner') ON CONFLICT(owner_id) DO UPDATE SET anniversary=excluded.anniversary,wedding_date=excluded.wedding_date,updated_at=excluded.updated_at WHERE EXISTS (SELECT 1 FROM workspace_members WHERE user_id=excluded.owner_id AND workspace_id=workspaces.id AND role='owner') RETURNING anniversary,wedding_date AS weddingDate,'owner' AS role").bind(randomId(),subject,dates.anniversary,dates.weddingDate,now,now,hash,subject,now,now,subject,subject,subject).first();
   }
  };
@@ -61,7 +75,7 @@ export function createWorkspaceHandler({origin,sessions,store,now=()=>Math.floor
     const saved=await store.updateDates(identity.subject,hash,dates,expected,now());
     if(saved)return json({workspace:saved});
     const current=await store.read(identity.subject,hash,now());
-    if(current?.role!=='owner')return json({error:'not_permitted'},403);
+    if(current?.role!=='owner'&&current?.role!=='partner')return json({error:'not_permitted'},403);
     return json({error:'milestones_changed',workspace:current},409);
    }
    const dates=validateWorkspace(body,t);

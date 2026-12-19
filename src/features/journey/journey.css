@@ -1,0 +1,91 @@
+/* J1 — a responsive postcard trail; no personal media or production data. */
+.journey-page{max-width:660px;margin-inline:auto;min-width:0;container:journey / inline-size;overflow-wrap:anywhere;color:var(--text)}
+.journey-intro{text-align:center;margin-block:8px 28px}
+.journey-intro>span:first-child,.journey-intro time{font-size:.75rem;letter-spacing:.09em;color:var(--text-muted);font-weight:600}
+.journey-intro h1{font:italic 500 clamp(2.25rem,7vw,3.5rem)/1.1 var(--font-display);color:var(--accent);margin:8px 0}
+.journey-page p{max-width:none;margin:0;font-size:.875rem;line-height:1.55;color:var(--text-muted)}
+.journey-private{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;color:var(--text-muted);margin-top:12px}
+.journey-private svg{flex:none}
+.journey-endpoint{display:flex;align-items:center;flex-direction:column;gap:8px;color:var(--accent);font-size:.875rem;text-align:center}
+.journey-endpoint svg{width:30px;height:30px;padding:6px;border:1px solid var(--control-border);border-radius:50%}
+.journey-trail,.journey-gallery{list-style:none;margin:0;padding:0;min-width:0}
+.journey-connector{height:56px;margin-block:4px;color:var(--accent-secondary);pointer-events:none}
+.journey-connector svg{display:block;width:100%;height:100%;overflow:visible}
+.journey-connector path{fill:none;stroke:currentColor;stroke-width:2;stroke-dasharray:5 7;stroke-linecap:round}
+.journey-connector .journey-connector-narrow{display:none}
+.journey-postcard{display:grid;grid-template-columns:minmax(0,54fr) minmax(0,46fr);align-items:center;gap:16px;width:100%;min-height:44px;padding:clamp(16px,4cqi,28px);border:0;background:transparent;color:var(--text);cursor:pointer;text-align:start;touch-action:manipulation;border-radius:12px}
+.journey-postcard.journey-right{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+.journey-right .journey-print{grid-column:2;grid-row:1;transform:rotate(5deg)}
+.journey-right .journey-day{grid-column:1;grid-row:1}
+.journey-print{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:5px;box-shadow:var(--shadow);transform:rotate(-5deg);transition:transform var(--duration-fast)}
+.journey-postcard:active .journey-print{transform:rotate(0)}
+.journey-cover,.journey-thumb-image{display:block;aspect-ratio:4/3;overflow:hidden;background:var(--surface-soft);border-radius:3px}
+.journey-cover img,.journey-thumb-image img{width:100%;height:100%;object-fit:cover;display:block}
+.journey-count{font:500 .75rem/1.4 var(--font-ui);color:var(--text-muted);text-align:center}
+.journey-day{display:flex;flex-direction:column;gap:6px;min-width:0}
+.journey-day time{font-size:.75rem;color:var(--text-muted)}
+.journey-day strong{font:italic 600 1.6rem/1.1 var(--font-display);color:var(--accent)}
+.journey-empty,.journey-loading{text-align:center;padding:28px 12px;color:var(--accent)}
+.journey-empty h2{font:italic 600 1.7rem/1.2 var(--font-display)}
+.journey-loading{display:grid;gap:18px}
+.journey-skeleton{height:130px;width:54%;background:var(--surface-soft);border-radius:6px}
+.journey-skeleton:last-child{justify-self:end}
+.journey-add,.journey-back{display:flex;justify-content:center;align-items:center;gap:8px;min-height:44px;border-radius:999px;border:1px solid var(--control-border);background:transparent;color:var(--accent);font-size:.875rem;font-weight:600;padding:10px 16px;cursor:pointer}
+.journey-add{margin:24px auto 0;background:var(--gradient-brand);color:var(--on-brand)}
+.journey-album-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.journey-album-head .journey-private{margin:0}
+.journey-page .journey-note{margin:0 0 20px;white-space:pre-wrap}
+.journey-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.journey-gallery li{min-width:0}
+.journey-thumb{display:flex;flex-direction:column;gap:6px;width:100%;min-height:44px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);text-align:start;cursor:pointer;overflow-wrap:anywhere;min-width:0}
+.journey-thumb-image{width:100%;aspect-ratio:1}
+.journey-author,.journey-caption{font-size:.75rem;line-height:1.4;color:var(--text-muted)}
+.journey-image-error{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;font-size:.75rem;color:var(--text-muted);padding:8px;text-align:center}
+.journey-viewer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;background:var(--bg);color:var(--text);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto}
+.journey-viewer[open]{display:flex;flex-direction:column;gap:12px}
+.journey-viewer::backdrop{background:var(--bg)}
+.journey-viewer-top,.journey-viewer-controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.journey-viewer button{display:grid;place-items:center;min-width:44px;min-height:44px;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--accent);cursor:pointer}
+.journey-viewer button:disabled{opacity:.45;cursor:default}
+.journey-viewer-image{flex:1 1 auto;min-height:160px;max-height:72dvh;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pan-y pinch-zoom}
+.journey-viewer-image img{display:block;max-width:100%;max-height:65dvh;object-fit:contain}
+.journey-viewer-image.zoomed{display:block;touch-action:pan-x pan-y pinch-zoom}
+.journey-viewer-image.zoomed img{width:200%;max-width:none;max-height:none}
+@container journey (max-width:17rem){
+ .journey-postcard,.journey-postcard.journey-right{grid-template-columns:minmax(0,1fr);gap:12px;text-align:center;padding:16px 12px}
+ .journey-right .journey-print,.journey-right .journey-day{grid-column:1;grid-row:auto}
+ .journey-print{width:min(85%,240px);justify-self:center}
+ .journey-connector>svg:first-child{display:none}
+ .journey-connector .journey-connector-narrow{display:block}
+ .journey-gallery{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){.journey-print{transition:none}}
+
+/* J3 — private album editors, native controls, no fabricated upload progress. */
+.journey-route{max-width:660px;margin-inline:auto;min-width:0}
+.journey-sync{display:flex;justify-content:flex-end;margin-bottom:12px}
+.journey-sync button,.journey-edit-day,.journey-edit-caption{font-size:.75rem;min-height:44px}
+.journey-edit-day{margin:0 auto 18px}
+.journey-edit-caption{width:100%;margin-top:6px}
+.journey-editor{width:min(92%,480px);max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;border:1px solid var(--border);border-radius:24px;background:var(--surface);color:var(--text);padding:clamp(16px,4vw,24px);overflow-wrap:anywhere}
+.journey-editor::backdrop{background:rgba(31,11,22,.66)}
+.journey-editor h2{font:italic 600 2rem/1.1 var(--font-display);color:var(--accent);margin:0 0 20px}
+.journey-form{display:grid;gap:12px;min-width:0}
+.journey-form label{display:grid;gap:6px;font-size:.875rem;font-weight:600;min-width:0}
+.journey-form input,.journey-form textarea,.journey-form select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--control-border);border-radius:12px;min-height:44px;padding:10px;max-width:100%;width:100%;min-width:0}
+.journey-form input[type=date]{appearance:none;-webkit-appearance:none;min-width:0}
+.journey-form input[type=file]{font-size:.875rem}
+.journey-form textarea{resize:vertical}
+.journey-form p{max-width:none;margin:0;color:var(--text-muted);font-size:.875rem}
+.journey-form [role=alert]{color:var(--danger)}
+.journey-form .journey-add,.journey-form .journey-back{width:100%;margin:0}
+.journey-form button:disabled,.journey-sync button:disabled{opacity:.55;cursor:default}
+.journey-upload-list{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.journey-upload-list li{display:grid;gap:2px;padding:8px;border-radius:8px;background:var(--surface-soft);font-size:.75rem;overflow-wrap:anywhere}
+.journey-upload-list li span:last-child{color:var(--text-muted)}
+
+.journey-manage-photo{width:100%;margin-top:6px;font-size:.75rem}
+.journey-form .journey-confirm{display:flex;align-items:center;gap:10px;min-height:44px}
+.journey-form .journey-confirm input{width:24px;min-width:24px;height:24px;min-height:24px;accent-color:var(--accent)}
+.journey-form .journey-danger{color:var(--danger);border-color:var(--danger)}
+.journey-more-days,.journey-more-photos{margin:16px auto;max-width:100%}

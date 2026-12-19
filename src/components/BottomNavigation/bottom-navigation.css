@@ -1,4 +1,8 @@
-/* Phase 2.2 — Liquid Bubble Dock */
+/* Phase 2.2 — Liquid Bubble Dock
+   R1: indicator stops are the original translucent brand tints precomposed
+   against each theme's solid dock surface. Safari PDF export dropped stop
+   alpha; explicit opaque tints retain contrast without changing the glass
+   container, moving bubble, highlight, geometry or motion. */
 .bottom-nav {
   --dock-surface: #FCF9FB;
   --dock-glass: rgba(252,249,251,.86);
@@ -6,7 +10,7 @@
   --dock-muted: #695563;
   --dock-active: #650000;
   --dock-icon-active: #650000;
-  --dock-indicator: linear-gradient(135deg,#6500001C,#4A0D3A16,#5B2A8623);
+  --dock-indicator: linear-gradient(135deg,#EBDEDF,#EDE5EA,#E6DDEB);
   --bubble-highlight: rgba(255,255,255,.34);
   --bubble-glow: #5B2A860D;
   --dock-shadow: 0 5px 24px rgba(31,11,22,.055);
@@ -14,8 +18,8 @@
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   left: max(14px, env(safe-area-inset-left, 0px));
   right: max(14px, env(safe-area-inset-right, 0px));
-  max-width: 460px; margin-inline: auto;
-  border: 1px solid var(--dock-border); border-radius: 999px;
+  container: dock / inline-size; max-width: max(460px,22rem); margin-inline: auto;
+  border: 1px solid var(--dock-border); border-radius: 34px;
   padding: 5px 7px;
   background: var(--dock-surface); box-shadow: var(--dock-shadow);
   overflow: hidden;
@@ -27,7 +31,7 @@
   --dock-muted: #C0A7B5;
   --dock-active: #F8F3F7;
   --dock-icon-active: #D8C7E8;
-  --dock-indicator: linear-gradient(135deg,#A4476A40,#7E427F38,#9861D14D);
+  --dock-indicator: linear-gradient(135deg,#492436,#3D2139,#4C2E59);
   --bubble-highlight: rgba(255,255,255,.055);
   --bubble-glow: #9861D110;
   --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
@@ -40,7 +44,7 @@
     --dock-muted: #C0A7B5;
     --dock-active: #F8F3F7;
     --dock-icon-active: #D8C7E8;
-    --dock-indicator: linear-gradient(135deg,#A4476A40,#7E427F38,#9861D14D);
+    --dock-indicator: linear-gradient(135deg,#492436,#3D2139,#4C2E59);
     --bubble-highlight: rgba(255,255,255,.055);
     --bubble-glow: #9861D110;
     --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
@@ -92,7 +96,7 @@
 }
 .bottom-nav-link:active .bottom-nav-icon { transform: scale(.91); }
 .bottom-nav-label {
-  font-size: 11px; line-height: 16px; font-weight: 500; max-width:100%; text-align:center; white-space:normal; overflow-wrap:anywhere;
+  font-size: min(.75rem,3.9cqi); line-height: 1.35; font-weight: 500; max-width:100%; text-align:center; white-space:normal; overflow-wrap:anywhere;
 }
 .bottom-nav-link[aria-current='page'] .bottom-nav-label { font-weight: 600; }
 .bottom-nav-link:focus-visible { outline-offset: -3px; }
@@ -101,9 +105,19 @@
 }
 @media(max-width:340px) {
   .bottom-nav { left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); padding-inline: 5px; }
-  .bottom-nav-label { font-size: 10px; }
+  .bottom-nav-label { font-size: min(.6875rem,3.9cqi); }
 }
 @media (prefers-reduced-motion:reduce) {
   .bottom-nav-indicator,.bottom-nav-link,.bottom-nav-icon { transition: none; }
   .bottom-nav-link[aria-current='page'] .bottom-nav-icon,.bottom-nav-link:active .bottom-nav-icon { transform: none; }
+}
+
+/* A second row preserves full words at enlarged type. Keep native link order. */
+@container dock (max-width:16.95rem){
+  .bottom-nav-track{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:2px}
+  .bottom-nav-indicator{display:none}
+  .bottom-nav-link{grid-column:span 2;border-radius:24px}
+  .bottom-nav-link:nth-last-child(-n+2){grid-column:span 3}
+  .bottom-nav-link[aria-current='page']{background:var(--dock-indicator)}
+  .bottom-nav-label{font-size:min(.75rem,6.4cqi)}
 }

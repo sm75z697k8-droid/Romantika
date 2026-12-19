@@ -46,6 +46,13 @@ test('C4.4 integrated Home: chronology, interrupted sync, privacy and native key
     await evaluate('audit.prepareFocus('+JSON.stringify(theme)+','+scale+')');
     const seen=[];const context=[locale,width,height,scale,theme].join('/');
     for(let i=0;i<7;i++){
+     if(i===6){
+      assert.ok(await evaluate("document.activeElement.matches('.contribution-info[aria-expanded=false]')"),'expected collapsed contribution disclosure');
+      await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32,text:' ',unmodifiedText:' '});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32,text:' ',unmodifiedText:' '});
+      await delay(40);
+      assert.ok(await evaluate("document.activeElement.matches('.contribution-info[aria-expanded=true]')"),'Space reveals history');
+     }
      await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
      await delay(45);const x=await evaluate('audit.focus()');seen.push(x.label);checked++;
      if(!x.inside||!x.whole||!x.hit||!x.focusVisible||x.overflow)errors.push(context+' '+JSON.stringify(x));

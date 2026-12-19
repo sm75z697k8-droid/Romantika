@@ -22,6 +22,7 @@ import {clearLocalPush} from '../features/notifications/device-client';
 import {ContributionSession} from '../features/finance/ContributionSession';
 import {HomePage} from '../features/home/HomePage';
 import {SavingsPage} from '../features/finance/SavingsPage';
+import {JourneyRoute} from '../features/journey/JourneyRoute';
 
 type SessionGate = 'checking' | 'authorized' | 'unavailable';
 const MIN_CHECK_INTERVAL = 15000;
@@ -32,6 +33,7 @@ export function App(){
   const login=window.location.pathname==='/login'||recovering||activating;
   const [active,setActive]=useState(readSection);
   const [gate,setGate]=useState<SessionGate>('checking');
+  const [journeyEnabled,setJourneyEnabled]=useState(false);
   const [problem,setProblem]=useState('');
   const [busy,setBusy]=useState(false);
   const [profile,setProfile]=useState<Profile|null>(null);
@@ -84,6 +86,7 @@ export function App(){
         if(data.workspace!==null&&!isWorkspace(data.workspace))throw Error();
         if(typeof data.canCreateWorkspace!=='boolean')throw Error();
         if(revision===profileRevision.current){setProfile(data.profile);setWorkspace(data.workspace);setCanCreateWorkspace(data.canCreateWorkspace);if(!data.workspace&&!data.canCreateWorkspace)setRecipientFlow(true);setLastSynced(Date.now());}
+        setJourneyEnabled(data.journeyEnabled===true);
         lastVerified=Date.now();
         setProblem('');setGate('authorized');
       }catch{
@@ -152,9 +155,12 @@ export function App(){
     <button type="button" className="skip-to-main" onClick={()=>focusMain(true)}>{c.skip}</button>
     <Header locale={locale} pageTitle={section.label} notificationAction={<NotificationBell locale={profile.locale}/>}/><DesktopSidebar active={active} locale={locale}/>
     <main className={'preview-stage'+(active==='more'?' more-stage':active==='home'?' home-stage':active==='savings'?' finance-stage':'')} id="main-content" tabIndex={-1} aria-labelledby="section-title">
-      {active==='home'?<HomePage profile={profile} workspace={workspace}/>:active==='savings'?<SavingsPage locale={profile.locale}/>:active==='more'?<MorePage profileNotice={profileNotice} milestoneNotice={milestoneNotice} profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={localizedProblem} onOpen={(destination,focus)=>{returnScroll.current=window.scrollY;setReturnFocus(focus??destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
-        <small>{c.phase} · {section.label}</small><h1 id="section-title" tabIndex={-1}>{section.title}</h1>
-        <p>{section.description}</p><div className="preview-note">{section.phase} · {c.unbuilt}</div>
+      {active==='home'?<HomePage profile={profile} workspace={workspace}/>:active==='savings'?<SavingsPage locale={profile.locale}/>:active==='journey'&&journeyEnabled?<JourneyRoute locale={profile.locale}/>:active==='more'?<MorePage profileNotice={profileNotice} milestoneNotice={milestoneNotice} profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={localizedProblem} onOpen={(destination,focus)=>{returnScroll.current=window.scrollY;setReturnFocus(focus??destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
+        <span className="preview-emblem"><section.Icon size={36} strokeWidth={1.5} aria-hidden="true"/></span>
+        <small className="preview-note">{section.label} · {c.unbuilt}</small>
+        <h1 id="section-title" tabIndex={-1}>{section.title}</h1>
+        <p>{section.description}</p>
+        <a href="#more">{c.viewDates}</a>
       </div>}
       <RouteFocus active={active}/>
     </main><div className="bottom-page-scrim" aria-hidden="true"/><BottomNavigation active={active} locale={locale}/>

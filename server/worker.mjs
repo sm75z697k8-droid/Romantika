@@ -21,6 +21,7 @@ import {createDeviceHandler,createDeviceStore,createDeliveryRunner,revokeBrowser
 import {createPushTransport} from './notifications/web-push.mjs';
 import {createNotificationHandler,createNotificationStore} from './notifications/handler.mjs';
 import {createManagementHandler,createManagementStore} from './finance/management.mjs';
+import {createJourneyHandler,createJourneyStore} from './journey/handler.mjs';
 
 const headers={'cache-control':'no-store, private','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json; charset=utf-8'}});
@@ -67,6 +68,7 @@ export function createWorker({resolveServices=services}={}){
       if(path.startsWith('/api/')){
         const svc=await resolveServices(env);
         if(!svc)return json({error:'unavailable'},503);
+        if(path==='/api/journey'||path.startsWith('/api/journey/'))return createJourneyHandler({enabled:env.JOURNEY_ENABLED==='true'&&env.JOURNEY_SCHEMA_READY==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createJourneyStore(env.AUTH_DB),bucket:env.JOURNEY_MEDIA})(request);
         if(path.startsWith('/api/activation/'))return createActivationHandler({enabled:env.ACTIVATION_ENABLED==='true',origin:env.APP_ORIGIN,store:createActivationStore(env.AUTH_DB),rateStore:svc.store,vault:svc.vault,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path.startsWith('/api/recovery/'))return createRecoveryHandler({enabled:env.RECOVERY_ENABLED==='true',origin:env.APP_ORIGIN,store:svc.store,provider:svc.recoveryProvider,verifyIdentity:svc.verifyIdentity})(request);
         if(path==='/api/notifications/devices'){
@@ -79,7 +81,13 @@ export function createWorker({resolveServices=services}={}){
         if(path==='/api/finance/manage')return createManagementHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createManagementStore(env.AUTH_DB,{contributions:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true'})})(request);
         if(path==='/api/finance/setup')return createSetupHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSetupStore(env.AUTH_DB)})(request);
         if(path==='/api/finance/summary')return createSummaryHandler({enabled:env.FINANCE_ENABLED==='true',origin:env.APP_ORIGIN,sessions:svc.sessions,store:createSummaryStore(env.AUTH_DB,{contributions:env.FINANCE_ENABLED==='true'&&env.CONTRIBUTIONS_ENABLED==='true'})})(request);
-        if(path==='/api/profile')return createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
+        if(path==='/api/profile'){
+          const response=await createProfileHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createProfileStore(env.AUTH_DB),workspaceStore:createWorkspaceStore(env.AUTH_DB)})(request);
+          if(request.method==='GET'&&response.ok&&env.JOURNEY_ENABLED==='true'&&env.JOURNEY_SCHEMA_READY==='true'&&env.JOURNEY_MEDIA){
+            const data=await response.json();return json({...data,journeyEnabled:true});
+          }
+          return response;
+        }
         if(path==='/api/workspace')return createWorkspaceHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createWorkspaceStore(env.AUTH_DB)})(request);
         if(path==='/api/invitation'||path.startsWith('/api/invitation/'))return createInvitationHandler({origin:env.APP_ORIGIN,sessions:svc.sessions,store:createInvitationStore(env.AUTH_DB),rateStore:svc.store,emailProvider:env.ACTIVATION_ENABLED==='true'&&env.INVITATION_EMAIL_ENABLED==='true'?createInviteEmailProvider({projectUrl:env.SUPABASE_URL,secretKey:env.SUPABASE_INVITE_SECRET,origin:env.APP_ORIGIN}):null})(request);
         // Once migrated, cleanup remains active even when delivery is paused.
@@ -96,7 +104,7 @@ export function createWorker({resolveServices=services}={}){
       const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:request.method}));
       const h=new Headers(asset.headers);for(const [k,v] of Object.entries(headers))h.set(k,v);
       h.delete('etag');h.delete('last-modified');
-      h.set('content-security-policy',"default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+      h.set('content-security-policy',"default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:"+(path==='/app'&&env.JOURNEY_ENABLED==='true'&&env.JOURNEY_SCHEMA_READY==='true'&&env.JOURNEY_MEDIA?" blob:":"")+"; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
       return new Response(asset.body,{status:asset.status,headers:h});
     }catch{return json({error:'unavailable'},503);}
   }};
