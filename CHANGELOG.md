@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2.16 — In the moment · 21 December 2026
+- Open a Journey album directly in a viewport-sized photograph viewer with the main header, sidebar and mobile dock tucked away. The trail returns with its previous focus and scroll position.
+- See uploader attribution and the options menu at the top, with the album title, date, caption, story and pagination at the bottom. Long text scrolls within its own region.
+- Fit wider or differently shaped photos and fill the viewport only when cropping at most 25% of either dimension. Tap to see the complete frame and zoom. Keep the warm, neutral matte, restrained contrast scrims and swipe navigation.
+- Photo deletion remains disabled. No change to permissions, stored media, database, dependencies or delivery settings.
+
 ## 0.10.2.15 — One photograph at a time · 21 December 2026
 - Open a Journey postcard to browse its photographs one at a time. Swipe, use the arrows, or tap to view and zoom. Closing the viewer keeps the current photograph selected.
 - The three-dot menu contains shared album editing, adding photos and refreshing. Only the uploader sees caption editing and date moves for the current photo.

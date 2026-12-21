@@ -65,6 +65,10 @@ async function run(){
  await wait(()=>q('.journey-stage'),'album');
  check(!q('.journey-pager,.journey-position,.journey-sync,.journey-gallery,.journey-album .journey-back'),'single photo is quiet');
  check(!q('.journey-actions,.journey-edit-caption,.journey-manage-photo,.journey-edit-day'),'actions collapsed');
+ const options=q('.journey-options'),rect=options.getBoundingClientRect();
+ check(q('.journey-album-head').contains(options)&&rect.width===44&&rect.height===44&&rect.left>innerWidth/2,'top right menu');
+ check(options.contains(document.elementFromPoint(rect.left+22,rect.top+22)),'menu receives taps');
+ check(q('.journey-album-footer #section-title time')?.dateTime===date,'untitled album displays its date');
  const partner=await menu();
  check(!partner.querySelector('.journey-edit-caption,.journey-manage-photo'),'partner controls hidden');
  partner.closest('dialog').dispatchEvent(new Event('cancel',{cancelable:true}));
