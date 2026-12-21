@@ -43,13 +43,20 @@ export async function withMobileTouch(chrome,dir,url,run){
  }
  async function tap(x=195,y=380){await touch('touchStart',[x,y]);await touch('touchEnd')}
  const scale=()=>read('visualViewport.scale');
- try{
+ // A fresh target gives each page its own input session. Both tabs share
+ // browser storage, and a cached previous renderer cannot receive its touches.
+ async function openPage(address){
+  sessionId=undefined;
   const {targetId}=await send('Target.createTarget',{url:'about:blank'});
   ({sessionId}=await send('Target.attachToTarget',{targetId,flatten:true}));
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:820,deviceScaleFactor:2,mobile:true});
   await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
-  await send('Page.navigate',{url});
-  await run({read,until,send,touch,pinch,tap,scale});
+  await send('Page.bringToFront');
+  await send('Page.navigate',{url:address});
+ }
+ try{
+  await openPage(url);
+  await run({read,until,send,touch,pinch,tap,scale,openPage});
  }finally{
   if(child.exitCode===null&&child.signalCode===null){
    const closed=new Promise(resolve=>child.once('close',resolve));
