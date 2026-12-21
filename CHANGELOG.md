@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2.15 — One photograph at a time · 21 December 2026
+- Open a Journey postcard to browse its photographs one at a time. Swipe, use the arrows, or tap to view and zoom. Closing the viewer keeps the current photograph selected.
+- The three-dot menu contains shared album editing, adding photos and refreshing. Only the uploader sees caption editing and date moves for the current photo.
+- Keep full images in frame, limit previews to the current photo and its neighbours, and preserve the selected photo across refreshes. Support English and Bahasa Melayu, keyboard navigation and reduced motion.
+- Photo deletion stays disabled. No changes to storage, permissions, the database or notifications.
+
 ## 0.10.2.14 — Our Journey · 21 December 2026
 - Both partners can add private photos to daily albums and edit shared titles, notes and covers. Only the uploader can edit a caption or move a photo.
 - The picker explains in English and Bahasa Melayu that both partners will see uploads and deletion is temporarily unavailable. The API rejects deletion, including requests from older clients.

@@ -11,7 +11,7 @@ import {promisify} from 'node:util';
 import {createServer} from 'node:http';
 const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
 const exec=promisify(execFile);
-test('J1 postcard trail: daily albums, photo viewer and responsive layout',{skip:!chrome,timeout:90000},async()=>{
+test('J1 postcard trail: swipe, keyboard, viewer and 104 responsive album cases',{skip:!chrome,timeout:90000},async()=>{
  const dir=mkdtempSync(join(tmpdir(),'romantika-journey-'));
  let server;
  try{
@@ -29,6 +29,6 @@ test('J1 postcard trail: daily albums, photo viewer and responsive layout',{skip
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const url='http://127.0.0.1:'+server.address().port+'/';
   const {stdout}=await exec(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--force-prefers-reduced-motion','--window-size=1600,1000','--virtual-time-budget=30000','--user-data-dir='+join(dir,'profile'),'--dump-dom',url],{encoding:'utf8',timeout:65000,maxBuffer:4*1024*1024});
-  assert.match(stdout,/<pre id="result">J1_PASS 40<\/pre>/,stdout.match(/<pre id="result">.*?<\/pre>/s)?.[0]||stdout.slice(0,500));
+  assert.match(stdout,/<pre id="result">J1_PASS 104<\/pre>/,stdout.match(/<pre id="result">.*?<\/pre>/s)?.[0]||stdout.slice(0,500));
  }finally{if(server)await new Promise(resolve=>server.close(resolve));rmSync(dir,{recursive:true,force:true});}
 });

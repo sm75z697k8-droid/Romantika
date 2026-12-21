@@ -19,11 +19,33 @@ async function run(){
  check(all('.journey-postcard time')[0].dateTime==='2025-03-28','chronology');
  check(all('.journey-cover img')[1].alt==='Synthetic photograph 3','chosen cover');
  const card=all('.journey-postcard')[1];card.focus();card.click();
- await wait(()=>all('.journey-thumb').length===6,'daily album');
+ await wait(()=>q('.journey-stage'),'daily album');
  check(q('#section-title').textContent==='A day together','day title');
  check(document.activeElement===q('#section-title'),'album focus');
- check(all('.journey-author').some(e=>e.textContent.includes('Synthetic partner')),'partner photos');
- const thumb=all('.journey-thumb')[0];thumb.click();
+ const visible=()=>q('.journey-slide[aria-hidden=false] img');
+ const current=()=>q('.journey-position').textContent;
+ const stage=q('.journey-stage'),key=name=>stage.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:name}));
+ check(visible().alt==='Synthetic photograph 0'&&current()==='1/6','first photo');
+ check(!q('.journey-gallery,.journey-thumb')&&all('.journey-slide').length===2,'one preview, one neighbour');
+ check(q('.journey-note').textContent==='Synthetic journal note','album note');
+ function drag(dx,dy,cancel=false){
+  const pointer=(name,x,y)=>stage.dispatchEvent(new PointerEvent(name,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:9,clientX:x,clientY:y}));
+  pointer('pointerdown',130,80);pointer('pointermove',130+dx,80+dy);pointer(cancel?'pointercancel':'pointerup',130+dx,80+dy);
+ }
+ drag(-95,4);await wait(()=>current()==='2/6','swipe forward');
+ check(q('.journey-author').textContent.includes('Synthetic partner')&&q('.journey-caption').textContent==='Caption 1','active byline only');
+ check(all('.journey-slide').length===3&&all('.journey-slide[aria-hidden=false]').length===1,'neighbours hidden');
+ drag(-12,3);drag(-95,120);drag(-95,4,true);await pause();
+ check(current()==='2/6'&&!q('dialog[open]'),'small, vertical and cancelled drags');
+ drag(90,-2);await wait(()=>current()==='1/6','swipe back');
+ drag(95,0);await pause();check(current()==='1/6','clamp first');
+ key('End');await wait(()=>current()==='6/6','last via keyboard');
+ key('ArrowRight');await pause();check(current()==='6/6','clamp last');
+ key('ArrowLeft');await wait(()=>current()==='5/6','keyboard arrow');
+ key('Home');await wait(()=>current()==='1/6','first via keyboard');
+ q('.journey-next').click();await wait(()=>current()==='2/6','next button');
+ q('.journey-prev').click();await wait(()=>current()==='1/6','previous button');
+ stage.focus();stage.click();
  await wait(()=>q('dialog[open]'),'viewer opens');
  check(q('.journey-viewer-top span').textContent==='1 / 6','first photograph');
  q('.journey-viewer-controls button:last-child').click();
@@ -32,19 +54,32 @@ async function run(){
  await wait(()=>q('.journey-viewer-image.zoomed'),'zoom');
  q('.journey-viewer-top button').click();
  await wait(()=>!q('dialog[open]'),'viewer closes');
- check(document.activeElement===thumb,'viewer return focus');
+ check(document.activeElement===stage,'viewer return focus');
+ check(current()==='2/6'&&visible().alt==='Synthetic photograph 1','full screen keeps place');
+ stage.click();await wait(()=>q('.journey-viewer[open]'),'reopen');
+ check(q('.journey-viewer-top span').textContent==='2 / 6'&&!q('.zoomed'),'reopen current, zoom reset');
+ q('.journey-viewer-top button').click();await wait(()=>!q('dialog[open]'),'close again');
  q('.journey-add').click();check(adds[0]==='2026-12-12','add to same date');
- q('.journey-back').click();await wait(()=>all('.journey-postcard').length===2,'return trail');
+ q('.journey-return').click();await wait(()=>all('.journey-postcard').length===2,'return trail');
  check(document.activeElement===all('.journey-postcard')[1],'postcard return focus');
  let cases=0;
- for(const locale of ['en','ms'])for(const width of [280,335,390,560,760])for(const scale of [1,2])for(const theme of ['light','dark']){
-  configure(s=>({...s,locale}));frameElement.style.width=width+'px';host.style.width='100%';document.documentElement.style.fontSize=16*scale+'px';document.documentElement.dataset.theme=theme;await pause();
+ for(const locale of ['en','ms'])for(const width of [280,320,335,375,390,402,420,430,560,768,874,1024,1440])for(const scale of [1,2])for(const theme of ['light','dark']){
+  configure(s=>({...s,locale}));frameElement.style.width=width+'px';frameElement.style.height=(width===874?402:width===420?912:820)+'px';host.style.width='100%';document.documentElement.style.fontSize=16*scale+'px';document.documentElement.dataset.theme=theme;await pause();
   const section=q('.journey-page'),ctx=[locale,width,scale,theme].join('/');
   check(window.innerWidth===width,'viewport '+ctx);check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'page overflow '+ctx);check(section.scrollWidth<=section.clientWidth+1,'trail overflow '+ctx);
   for(const e of all('.journey-postcard')){check(e.getBoundingClientRect().height>=44,'tap '+ctx);check(e.scrollWidth<=e.clientWidth+1,'postcard overflow '+ctx);const a=e.getBoundingClientRect(),b=e.querySelector('.journey-print').getBoundingClientRect();check(b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1,'rotated print clearance '+ctx)}
-  all('.journey-postcard')[1].click();await wait(()=>all('.journey-thumb').length===6,'album '+ctx);
+  all('.journey-postcard')[1].click();await wait(()=>q('.journey-stage'),'album '+ctx);
+  const frame=q('.journey-stage'),image=visible();
+  await wait(()=>image.complete&&image.naturalWidth>0,'image decode '+ctx);
+  check(all('.journey-slide[aria-hidden=false]').length===1,'one active image '+ctx);
+  check(frame.clientWidth>90&&frame.clientHeight>=88&&getComputedStyle(image).objectFit==='contain','uncropped photo '+ctx);
+  check(q('.journey-next').ariaLabel===(locale==='ms'?'Gambar seterusnya':'Next photograph'),'translated action '+ctx);
+  for(const b of all('.journey-album button:not(dialog *)'))check(b.offsetWidth>=44&&b.offsetHeight>=44,'album tap '+ctx);
+  const box=frame.getBoundingClientRect(),picture=image.getBoundingClientRect();
+  check(Math.abs(box.left-picture.left)<=1&&Math.abs(box.right-picture.right)<=1,'active image centered '+ctx);
+  check(getComputedStyle(frame).transitionDuration==='0s','reduced motion '+ctx);
   check(section.scrollWidth<=section.clientWidth+1,'album overflow '+ctx);check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'album page overflow '+ctx);
-  q('.journey-back').click();await wait(()=>all('.journey-postcard').length===2,'return '+ctx);cases++;
+  q('.journey-return').click();await wait(()=>all('.journey-postcard').length===2,'return '+ctx);cases++;
  }
  configure(s=>({...s,mode:'empty'}));await wait(()=>q('.journey-empty'),'empty state');check(!q('.journey-postcard'),'empty has fake posts');
  configure(s=>({...s,mode:'loading'}));await wait(()=>q('.journey-loading'),'loading state');check(!q('.journey-add'),'loading add action');

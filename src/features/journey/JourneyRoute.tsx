@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {RefreshCw,ImagePlus} from 'lucide-react';
-import {JourneyPage,type JourneyDay,type JourneyPhoto} from './JourneyPage';
+import {BookOpen,CalendarDays,ImagePlus,Pencil,RefreshCw} from 'lucide-react';
+import {SettingsSheet} from '../../components/SettingsEditor/SettingsEditor';
+import {JourneyPage,type Album,type JourneyDay,type JourneyPhoto} from './JourneyPage';
 import {prepareJourneyPhoto,uploadJourneyPhoto,type PreparedPhoto} from './upload';
 import './journey.css';
 type Locale='en'|'ms';
@@ -10,7 +11,8 @@ const words={
 };
 type Copy=typeof words.en;
 type Snapshot={photos:JourneyPhoto[];days:JourneyDay[]};
-type Editor={kind:'upload';date?:string}|{kind:'day';day:JourneyDay;photos:readonly JourneyPhoto[]}|{kind:'caption';photo:JourneyPhoto}|{kind:'manage';photo:JourneyPhoto};
+type Options={kind:'options';album:Album;photo:JourneyPhoto};
+type Editor=Options|{kind:'upload';date?:string}|{kind:'day';day:JourneyDay;photos:readonly JourneyPhoto[]}|{kind:'caption';photo:JourneyPhoto}|{kind:'manage';photo:JourneyPhoto};
 const idPattern=/^[a-f0-9]{64}$/;
 function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=(k:string)=>parts.find(p=>p.type===k)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
 function validDate(value:unknown):value is string{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const t=new Date(value+'T00:00:00Z');return Number.isFinite(t.getTime())&&t.toISOString().slice(0,10)===value}
@@ -132,18 +134,53 @@ export function JourneyRoute({locale}:{locale:Locale}){
   document.addEventListener('visibilitychange',visible);window.addEventListener('pointerdown',activity);window.addEventListener('keydown',activity);
   return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',visible);window.removeEventListener('pointerdown',activity);window.removeEventListener('keydown',activity)}
  },[editor,refresh]);
- function open(e:Editor){source.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setEditor(e)}
+ function open(e:Editor,trigger?:HTMLButtonElement){
+  source.current=trigger??(document.activeElement instanceof HTMLElement?document.activeElement:null);
+  setEditor(e);
+ }
+ const options=editor?.kind==='options'?editor:null;
+ const editing=editor!==null&&editor.kind!=='options';
+ const ms=locale==='ms',moveLabel=ms?'Pindah ke tarikh lain':'Move to another date';
  function close(){setEditor(null)}
  function finish(){close();void refresh()}
  function deny(){setSnapshot(null);setError(c.auth);close()}
- useEffect(()=>{const d=dialog.current;if(!d)return;if(editor&&!d.open)d.showModal();else if(!editor&&d.open){d.close();source.current?.focus({preventScroll:true});source.current=null}},[editor]);
+ useEffect(()=>{const d=dialog.current;if(!d)return;if(editing&&!d.open)d.showModal();else if(!editing&&d.open){d.close();source.current?.focus({preventScroll:true});source.current=null}},[editing]);
  return <div className="journey-route">
   {error&&!snapshot?<section className="journey-page journey-empty"><h1 id="section-title" tabIndex={-1}>{locale==='ms'?'Kisah kita, bersama.':'The story of us.'}</h1><p role="alert">{error}</p><button type="button" className="journey-add" onClick={()=>void refresh()} disabled={refreshing}>{c.retry}</button></section>:<>
-   <div className="journey-sync"><button className="journey-back" type="button" disabled={refreshing||!!editor} onClick={()=>void refresh()}><RefreshCw size={16} aria-hidden="true"/>{refreshing?c.refreshing:c.refresh}</button></div>
-   <JourneyPage locale={locale} photos={snapshot?.photos??[]} days={snapshot?.days??[]} loading={!snapshot} onAdd={snapshot?date=>open({kind:'upload',date}):undefined} onEditDay={snapshot?(day,photos)=>open({kind:'day',day,photos}):undefined} onEditCaption={snapshot?photo=>open({kind:'caption',photo}):undefined} onManagePhoto={snapshot?photo=>open({kind:'manage',photo}):undefined}/>
+   <JourneyPage locale={locale} photos={snapshot?.photos??[]} days={snapshot?.days??[]} loading={!snapshot}
+    sync={<div className="journey-sync"><button className="journey-back" type="button"
+     disabled={refreshing||!!editor} onClick={()=>void refresh()}><RefreshCw size={16} aria-hidden="true"/>
+     {refreshing?c.refreshing:c.refresh}</button></div>}
+    onAdd={snapshot?date=>open({kind:'upload',date}):undefined}
+    onOptions={snapshot?(album,photo,trigger)=>open({kind:'options',album,photo},trigger):undefined}/>
   </>}
-  <dialog className="journey-editor" ref={dialog} aria-label={editor?.kind==='upload'?c.add:editor?.kind==='day'?c.edit:editor?.kind==='manage'?(locale==='ms'?'Urus gambar':'Manage photo'):c.caption} onCancel={e=>e.preventDefault()}>
-   {editor&&<><h2>{editor.kind==='upload'?c.add:editor.kind==='day'?c.edit:editor.kind==='manage'?(locale==='ms'?'Urus gambar':'Manage photo'):c.caption}</h2>{editor.kind==='upload'?<UploadEditor c={c} date={editor.date} onFinish={finish} onClose={finish} onDenied={deny}/>:editor.kind==='manage'?<ManageEditor photo={editor.photo} locale={locale} onFinish={finish} onClose={close} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
+  {/* Keep one modal active. Selecting an action unmounts the sheet before opening its editor.
+      Preserve the original ellipsis as the return target across both steps. */}
+  {snapshot&&!editing&&<SettingsSheet open={!!options} id="journey-actions-title"
+   title={ms?'Pilihan gambar dan album':'Photo and album options'} closeText={ms?'Tutup pilihan':'Close options'}
+   trigger={source} onClose={close}>
+   {options&&<div className="journey-actions" lang={locale}>
+    {options.photo.canEdit&&<>
+     <button type="button" className="journey-edit-caption" onClick={()=>setEditor({kind:'caption',photo:options.photo})}>
+      <Pencil aria-hidden="true"/>{c.caption}
+     </button>
+     <button type="button" className="journey-manage-photo" onClick={()=>setEditor({kind:'manage',photo:options.photo})}>
+      <CalendarDays aria-hidden="true"/>{moveLabel}
+     </button>
+    </>}
+    <button type="button" className="journey-edit-day" onClick={()=>setEditor({kind:'day',day:options.album,photos:options.album.photos})}>
+     <BookOpen aria-hidden="true"/>{c.edit}
+    </button>
+    <button type="button" className="journey-add-to-day" onClick={()=>setEditor({kind:'upload',date:options.album.date})}>
+     <ImagePlus aria-hidden="true"/>{ms?'Tambah gambar':'Add photographs'}
+    </button>
+    <button type="button" disabled={refreshing} className="journey-refresh-day" onClick={finish}>
+     <RefreshCw aria-hidden="true"/>{refreshing?c.refreshing:c.refresh}
+    </button>
+   </div>}
+  </SettingsSheet>}
+  <dialog className="journey-editor" ref={dialog} aria-label={editor?.kind==='upload'?c.add:editor?.kind==='day'?c.edit:editor?.kind==='manage'?moveLabel:c.caption} onCancel={e=>e.preventDefault()}>
+   {editor&&editor.kind!=='options'&&<><h2>{editor.kind==='upload'?c.add:editor.kind==='day'?c.edit:editor.kind==='manage'?moveLabel:c.caption}</h2>{editor.kind==='upload'?<UploadEditor c={c} date={editor.date} onFinish={finish} onClose={finish} onDenied={deny}/>:editor.kind==='manage'?<ManageEditor photo={editor.photo} locale={locale} onFinish={finish} onClose={close} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
   </dialog>
  </div>
 }
