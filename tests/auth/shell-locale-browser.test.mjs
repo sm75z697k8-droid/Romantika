@@ -83,7 +83,10 @@ test('C1 actual App: English/Malay, route focus and responsive shared navigation
     await send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
     await until(mode+"==='off'",'guard resumes at 1x');
     await pinch(380);
-    assert.equal(await scale(),1,'signed-out page fixed again');
+    assert.equal(await scale(),1,'second pinch immediately after returning to 1x');
+    assert.equal(await read("getComputedStyle(document.documentElement).touchAction"),'pan-x pan-y','page guard active');
+    await pinch(380);
+    assert.equal(await scale(),1,'signed-out page fixed after paint');
     await read("document.querySelector('#login-email').focus()");
     assert.equal(await read('document.activeElement.id'),'login-email');
    });

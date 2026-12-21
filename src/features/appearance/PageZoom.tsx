@@ -42,14 +42,6 @@ export function usePageGestures() {
   useLayoutEffect(() => {
     const root = document.documentElement;
     const viewport = window.visualViewport;
-    // If already magnified, leave a way to pinch back out before locking.
-    function apply() {
-      const mode = allow || (viewport?.scale ?? 1) > 1.01 ? 'on' : 'off';
-      if (root.dataset.pagePinch !== mode) root.dataset.pagePinch = mode;
-    }
-    apply();
-    if (!allow) viewport?.addEventListener('resize', apply);
-
     // WebKit's legacy gesture events can bypass touch-action. Leave single
     // touches, keyboard and wheel events to the browser.
     function block(event: Event) {
@@ -60,7 +52,28 @@ export function usePageGestures() {
     function blockMulti(event: TouchEvent) {
       if (event.touches.length > 1) block(event);
     }
-    if (!allow && navigator.maxTouchPoints > 0) {
+    const touch = navigator.maxTouchPoints > 0;
+    let frame = 0;
+    function releaseGuard() {
+      root.removeEventListener('touchstart', blockMulti);
+    }
+    function apply() {
+      // Keep pinch available until a magnified page has returned to 1×.
+      const mode = allow || (viewport?.scale ?? 1) > 1.01 ? 'on' : 'off';
+      if (mode === root.dataset.pagePinch) return;
+      root.dataset.pagePinch = mode;
+      if (!touch || allow) return;
+      // The compositor can still use the previous touch-action until paint.
+      // Guard a second pinch in that interval only, then resume native scroll.
+      root.addEventListener('touchstart', blockMulti, {passive: false});
+      cancelAnimationFrame(frame);
+      if (mode === 'off') {
+        frame = requestAnimationFrame(() => { frame = requestAnimationFrame(releaseGuard); });
+      }
+    }
+    apply();
+    if (!allow) viewport?.addEventListener('resize', apply);
+    if (!allow && touch) {
       root.addEventListener('gesturestart', block, {passive: false});
       root.addEventListener('gesturechange', block, {passive: false});
       if (!window.CSS?.supports('touch-action', 'pan-x pan-y')) {
@@ -68,6 +81,8 @@ export function usePageGestures() {
       }
     }
     return () => {
+      cancelAnimationFrame(frame);
+      releaseGuard();
       viewport?.removeEventListener('resize', apply);
       root.removeEventListener('gesturestart', block);
       root.removeEventListener('gesturechange', block);
