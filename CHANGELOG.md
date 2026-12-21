@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2.14 — Our Journey · 21 December 2026
+- Both partners can add private photos to daily albums and edit shared titles, notes and covers. Only the uploader can edit a caption or move a photo.
+- The picker explains in English and Bahasa Melayu that both partners will see uploads and deletion is temporarily unavailable. The API rejects deletion, including requests from older clients.
+- Use the dedicated private photo bucket and staged migrations 013–016 with the existing 001–010 database. Keep notifications, push and cleanup jobs off. No change to savings, dates, invitations or authentication.
+
 ## Unreleased — Shared milestones
 - Both connected accounts can edit the anniversary and target wedding date in More. The editor keeps a stale draft for review when the other person has saved changes.
 - Only the date permission changes. No schema, financial, invitation or notification changes.

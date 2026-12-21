@@ -31,12 +31,11 @@ window.fetch=async(url,options={})=>{
    if(conflictOnce){conflictOnce=false;rows=rows.map(r=>({...r,title:'Partner update',dayRevision:1}));return reply({error:'memory_changed_or_not_permitted'},409)}
    check(p.expectedRevision===1,'fresh revision');rows=rows.map(r=>({...r,title:p.title,note:p.note,coverId:p.coverId,dayRevision:2}));return reply({saved:{revision:2}})
   }
-  if(p.action==='move'||p.action==='delete'){
+  if(p.action==='move'){
    const row=rows.find(r=>r.id===p.id);
    check(row?.canEdit===1&&row.revision===p.expectedRevision,'own revision-checked lifecycle');
    const oldDate=row.date;
-   if(p.action==='move')rows=rows.map(r=>r.id===p.id?{...r,date:p.date,title:'',note:'',coverId:null,dayRevision:0,revision:r.revision+1}:r);
-   else rows=rows.filter(r=>r.id!==p.id);
+   rows=rows.map(r=>r.id===p.id?{...r,date:p.date,title:'',note:'',coverId:null,dayRevision:0,revision:r.revision+1}:r);
    rows=rows.map(r=>r.date===oldDate?{...r,coverId:r.coverId===p.id?null:r.coverId,dayRevision:r.dayRevision+1}:r);
    return reply({saved:{revision:p.expectedRevision+1}})
   }
@@ -50,6 +49,7 @@ async function run(){
  await wait(()=>q('.journey-postcard'),'initial postcard');q('.journey-postcard').click();
  await wait(()=>q('.journey-thumb'),'album');check(all('.journey-edit-caption').length===0,'partner caption hidden');
  q('.journey-add').click();await wait(()=>q('.journey-editor[open] input[type=file]'),'picker');
+ check(q('#journey-sharing')?.textContent.includes('can’t delete')&&q('input[type=file]').getAttribute('aria-describedby')==='journey-sharing','disclosure before upload');
  check(q('input[type=file]').multiple,'multiple picker');check(q('input[type=date]').value===date&&q('input[type=date]').disabled,'same date fixed');
  const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24;const ctx=canvas.getContext('2d');ctx.fillStyle='#9a6981';ctx.fillRect(0,0,32,24);
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));const dt=new DataTransfer();dt.items.add(new File([blob],'one.png',{type:'image/png'}));dt.items.add(new File([blob],'two.png',{type:'image/png'}));
@@ -80,7 +80,7 @@ async function run(){
  const cover=await wait(()=>{const img=q('.journey-cover img');return img?.complete&&img.naturalWidth>0?img:null},'updated cover must decode');
  check(cover.getAttribute('src')==='/api/journey/photo/'+key(2),'correct selected cover ID');
  check(cover.alt==='My caption','updated cover caption');
- // J4 native date and explicit deletion confirmation.
+ // J5.5 launches with editing and movement only.
  q('.journey-postcard').click();await wait(()=>all('.journey-thumb').length===3,'reopen for management');
  check(all('.journey-manage-photo').length===2,'only uploader management');
  q('.journey-manage-photo').click();await wait(()=>q('.journey-editor[open] input[type=date]'),'move editor');
@@ -88,10 +88,10 @@ async function run(){
  q('.journey-editor .journey-add').click();
  await wait(()=>!q('.journey-editor[open]')&&all('.journey-thumb').length===2,'move reflected');
  check(!rows.some(r=>r.id===key(2)&&r.date===date),'photo moved');
- q('.journey-manage-photo').click();await wait(()=>q('.journey-editor[open] input[type=checkbox]'),'delete editor');
- check(q('.journey-danger').disabled,'deletion requires confirmation');
- q('.journey-editor input[type=checkbox]').click();await wait(()=>!q('.journey-danger').disabled,'delete confirmed');
- q('.journey-danger').click();await wait(()=>!q('.journey-editor[open]')&&all('.journey-thumb').length===1,'removed from album');
+ q('.journey-manage-photo').click();await wait(()=>q('.journey-editor[open] input[type=date]'),'move only');
+ check(!q('.journey-editor input[type=checkbox],.journey-danger')&&!q('.journey-editor').textContent.includes('Delete photograph'),'no deletion control');
+ q('.journey-editor .journey-back').click();await wait(()=>!q('.journey-editor[open]'),'cancel move');
+ check(rows.length===3&&!patches.some(p=>p.action==='delete'),'every uploaded photo remains');
  q('.journey-album-head button').click();await wait(()=>all('.journey-postcard').length===2,'two memory dates');
  // Synthetic larger collection: bounded DOM and explicit access to more entries.
  const template=rows[0];rows=[...rows,...Array.from({length:60},(_,i)=>({...template,id:key(100+i),date:'2025-03-28'})),...Array.from({length:45},(_,i)=>({...template,id:key(200+i),date:new Date(Date.UTC(2025,3,i+1)).toISOString().slice(0,10)}))];
@@ -99,7 +99,7 @@ async function run(){
  q('.journey-sync button').click();await wait(()=>all('.journey-postcard').length===36,'bounded trail');
  q('.journey-more-days').click();await wait(()=>all('.journey-postcard').length===47,'remaining dates');
  all('.journey-postcard')[0].click();await wait(()=>all('.journey-thumb').length===48,'bounded gallery');
- q('.journey-more-photos').click();await wait(()=>all('.journey-thumb').length===61,'remaining photos');
+ q('.journey-more-photos').click();await wait(()=>all('.journey-thumb').length===62,'remaining photos');
  return 'J3_PASS';
 }
 // Report through the parent (unmocked) fetch once the real browser work completes.

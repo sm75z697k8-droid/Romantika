@@ -41,12 +41,12 @@ export function createJourneyStore(db,{quota=JOURNEY_LAUNCH_BYTES,maxPhotos=2000
   async editCaption(subject,hash,entry,now){
    return db.prepare(`UPDATE journey_photos SET caption=?,revision=revision+1 WHERE id=? AND author_id=? AND revision=? AND state='ready' AND deleted_at IS NULL AND ${guard} AND EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=journey_photos.workspace_id AND m.user_id=?) RETURNING id,caption,revision`).bind(entry.caption,entry.id,subject,entry.expectedRevision,...args(subject,hash,now),subject).first();
   },
-  async managePhoto(subject,hash,entry,now){
-   const moving=entry.action==='move';
-   return db.prepare(`UPDATE journey_photos SET ${moving?'memory_date=?':'deleted_at=?'},revision=revision+1
+  async movePhoto(subject,hash,entry,now){
+   if(entry.action!=='move')return null;
+   return db.prepare(`UPDATE journey_photos SET memory_date=?,revision=revision+1
     WHERE id=? AND author_id=? AND revision=? AND state='ready' AND deleted_at IS NULL AND ${guard}
     AND EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=journey_photos.workspace_id AND m.user_id=?)
-    RETURNING id,memory_date AS date,revision`).bind(moving?entry.date:now,entry.id,subject,entry.expectedRevision,...args(subject,hash,now),subject).first();
+    RETURNING id,memory_date AS date,revision`).bind(entry.date,entry.id,subject,entry.expectedRevision,...args(subject,hash,now),subject).first();
   },
   async list(subject,hash,now,after){
    const r=await db.prepare(`SELECT p.id,p.memory_date AS date,p.width,p.height,p.caption,p.revision,(p.author_id=m.user_id) AS canEdit,profiles.display_name AS author,COALESCE(d.title,'') AS title,COALESCE(d.note,'') AS note,d.cover_id AS coverId,COALESCE(d.revision,0) AS dayRevision FROM journey_photos p JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=? JOIN profiles ON profiles.user_id=p.author_id LEFT JOIN journey_days d ON d.workspace_id=p.workspace_id AND d.memory_date=p.memory_date WHERE p.state='ready' AND p.deleted_at IS NULL AND ${guard} AND (p.memory_date>? OR (p.memory_date=? AND p.id>?)) ORDER BY p.memory_date,p.id LIMIT 101`).bind(subject,...args(subject,hash,now),after.date,after.date,after.id).all();
@@ -85,22 +85,27 @@ export function createJourneyHandler({enabled,origin,sessions,store,bucket,now=(
     const rows=await store.list(subject,hash,now(),after);if(!await store.membership(subject,hash,now()))return json({error:'not_permitted'},403);
     const items=rows.slice(0,100),last=items.at(-1);return json({photos:items.map(p=>({...p,src:'/api/journey/photo/'+p.id})),next:rows.length>100?last.date+':'+last.id:null});
    }
+   let body;
+   if(request.method==='PATCH'){
+    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
+    const raw=await readBounded(request,16384);if(!raw)return json({error:'invalid_request'},413);
+    try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))}catch{return json({error:'invalid_request'},400)}
+    if(!body||typeof body!=='object'||Array.isArray(body)||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||body.expectedRevision>=Number.MAX_SAFE_INTEGER)return json({error:'invalid_request'},400);
+    // J5.5 launch has no photo deletion path, even for an older client.
+    if(body.action==='delete')return json({error:'photo_deletion_disabled'},403);
+   }
    // Acquire a durable lease before any metadata or object mutation.
    lease=await store.beginMutation(now());if(!lease)return json({error:'journey_maintenance'},503);
    if(!await store.membership(subject,hash,now()))return json({error:'not_permitted'},403);
    if(request.method==='PATCH'){
-    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||''))return json({error:'invalid_request'},415);
-    const raw=await readBounded(request,16384);if(!raw)return json({error:'invalid_request'},413);
-    let body;try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))}catch{return json({error:'invalid_request'},400)}
     const validText=(v,max)=>typeof v==='string'&&Array.from(v).length<=max&&!v.includes('\u0000');
-    if(!body||typeof body!=='object'||Array.isArray(body)||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||body.expectedRevision>=Number.MAX_SAFE_INTEGER)return json({error:'invalid_request'},400);
     let saved;
     if(body.action==='day'&&Object.keys(body).length===6&&isDate(body.date)&&body.date<=localToday(now())&&validText(body.title,100)&&validText(body.note,2000)&&(body.coverId===null||typeof body.coverId==='string'&&HEX.test(body.coverId))){
      saved=await store.editDay(subject,hash,body,now());
     }else if(body.action==='caption'&&Object.keys(body).length===4&&typeof body.id==='string'&&HEX.test(body.id)&&validText(body.caption,500)){
      saved=await store.editCaption(subject,hash,body,now());
-    }else if(body.action==='delete'&&Object.keys(body).length===3&&typeof body.id==='string'&&HEX.test(body.id)||body.action==='move'&&Object.keys(body).length===4&&typeof body.id==='string'&&HEX.test(body.id)&&isDate(body.date)&&body.date<=localToday(now())){
-     saved=await store.managePhoto(subject,hash,body,now());
+    }else if(body.action==='move'&&Object.keys(body).length===4&&typeof body.id==='string'&&HEX.test(body.id)&&isDate(body.date)&&body.date<=localToday(now())){
+     saved=await store.movePhoto(subject,hash,body,now());
     }else return json({error:'invalid_request'},400);
     return saved?json({saved}):json({error:'memory_changed_or_not_permitted'},409);
    }

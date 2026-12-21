@@ -17,6 +17,12 @@
       "database_id": "6965156a-f527-4992-bab3-3f4f18ce5e5f"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "JOURNEY_MEDIA",
+      "bucket_name": "romantika-journey-private-v1"
+    }
+  ],
   "vars": {
     "SUPABASE_URL": "https://umxwhyxiosuamcwoukwn.supabase.co",
     "APP_ORIGIN": "https://romantika.4b9fgkmtpy.workers.dev",
@@ -28,8 +34,8 @@
     "NOTIFICATIONS_ENABLED": "false",
     "PUSH_ENABLED": "false",
     "PUSH_SCHEMA_READY": "false",
-    "JOURNEY_ENABLED": "false",
-    "JOURNEY_SCHEMA_READY": "false"
+    "JOURNEY_ENABLED": "true",
+    "JOURNEY_SCHEMA_READY": "true"
   },
   "preview_urls": false
 }

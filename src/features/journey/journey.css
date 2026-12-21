@@ -85,7 +85,4 @@
 .journey-upload-list li span:last-child{color:var(--text-muted)}
 
 .journey-manage-photo{width:100%;margin-top:6px;font-size:.75rem}
-.journey-form .journey-confirm{display:flex;align-items:center;gap:10px;min-height:44px}
-.journey-form .journey-confirm input{width:24px;min-width:24px;height:24px;min-height:24px;accent-color:var(--accent)}
-.journey-form .journey-danger{color:var(--danger);border-color:var(--danger)}
 .journey-more-days,.journey-more-photos{margin:16px auto;max-width:100%}

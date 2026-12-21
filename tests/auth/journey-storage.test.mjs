@@ -129,10 +129,20 @@ test('J2 local D1/R2: shared daily photos, isolation, retries, quota, failed wri
  assert.equal((await patch(1,{...day,expectedRevision:2})).status,409);
  assert.equal((await patch(1,{...day,expectedRevision:3})).status,409);
  const remove={action:'delete',id:a.id,expectedRevision:1};
- assert.equal((await patch(2,remove)).status,409);
- assert.equal((await patch(1,{...remove,expectedRevision:0})).status,409);
- assert.equal((await patch(1,remove)).status,200);
- assert.equal((await patch(1,remove)).status,409);
+ // A previous client cannot retire anyone's photo, even with a fresh revision.
+ for(const who of [1,2]){
+  const rejected=await patch(who,remove);
+  assert.equal(rejected.status,403);
+  assert.equal((await rejected.json()).error,'photo_deletion_disabled');
+  assert.equal((await call('/api/journey/photo/'+a.id,who)).status,200);
+ }
+ assert.equal((await patch(1,{...remove,expectedRevision:0})).status,403);
+ assert.equal((await call('/api/journey',1,{method:'DELETE'})).status,405);
+ const intact=await db.prepare('SELECT revision,deleted_at,purged_at FROM journey_photos WHERE id=?').bind(a.id).first();
+ assert.equal(intact.revision,1);assert.equal(intact.deleted_at,null);assert.equal(intact.purged_at,null);
+ // Seed an already retired historical row only in the synthetic database.
+ // Continue exercising legacy cleanup, cover and retry protections.
+ await db.prepare('UPDATE journey_photos SET deleted_at=?,revision=revision+1 WHERE id=?').bind(now,a.id).run();
  for(const who of [1,2]){
   assert.equal((await call('/api/journey/photo/'+a.id,who)).status,404);
   assert.ok(!(await (await call('/api/journey',who)).json()).photos.some(p=>p.id===a.id));
