@@ -6,7 +6,7 @@ The approved touch default keeps the page at its normal size during pinch and do
 
 - The preference belongs to the browser or installed app. Only an enabled flag is stored locally. If storage fails, the choice lasts for the visit. Other tabs sharing that storage receive changes. No profile or server update is required.
 - The touch default is an approved exception to the general pinch guidance. Keep the scalable viewport, keyboard and browser controls, OS magnification and larger text. Touch panning remains native. Permit pinch on ordinary pages when enabled. When disabled above 1×, defer the restriction until the user has zoomed out.
-- Keep the WebKit guard specific to touch devices and the disabled state. A multi-touch move fallback is only needed without directional touch-action support. Leave single touches, pointer delivery to photo gestures and sheet handles, and keyboard events alone.
+- Keep the WebKit guard specific to touch devices and the disabled state. Guard the transition from magnified pages back to 1× until touch-action repaints. Retain the multi-touch fallback on browsers without directional touch-action support. Leave single touches, pointer delivery to photo gestures and sheet handles, and keyboard events alone.
 - Text controls use at least 16px to reduce focus magnification. Savings normalizes viewport height for pinch scale before checking keyboard visibility.
 - No change to the album composition, deletion restrictions, data, permissions, notifications or deployment configuration.
 

@@ -77,16 +77,35 @@ test('C1 actual App: English/Malay, route focus and responsive shared navigation
     assert.equal(await read("[...document.querySelectorAll('.login-field input')].every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)"),true);
     await pinch(380);
     await until('visualViewport.scale>1.05','opt-in pinch actually scales the page');
-    await toggle();
-    assert.equal(await read("document.querySelector('#appearance-panel [role=switch]').getAttribute('aria-checked')"),'false');
-    assert.equal(await read(mode),'on','can still pinch back out');
-    await send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
-    await until(mode+"==='off'",'guard resumes at 1x');
-    await pinch(380);
-    assert.equal(await scale(),1,'second pinch immediately after returning to 1x');
-    assert.equal(await read("getComputedStyle(document.documentElement).touchAction"),'pan-x pan-y','page guard active');
-    await pinch(380);
-    assert.equal(await scale(),1,'signed-out page fixed after paint');
+    await read(`window.gestures=[]; for(const name of ['touchstart','touchmove']){
+     window.addEventListener(name,e=>window.gestures.push([name,e.touches.length,e.cancelable,e.defaultPrevented,document.documentElement.dataset.pagePinch,visualViewport.scale]),{passive:true});
+    }`);
+    for(const reset of ['touch','browser']){
+     if(reset==='browser'){
+      await toggle();
+      await until(mode+"==='on'",'enable page zoom again');
+      await read("requestAnimationFrame(()=>requestAnimationFrame(()=>window.modePainted=true))");
+      await until('window.modePainted','browser painted the enabled rule');
+      await pinch(380);
+      await until('visualViewport.scale>1.05','re-enabled page pinch');
+     }
+     await toggle();
+     assert.equal(await read("document.querySelector('#appearance-panel [role=switch]').getAttribute('aria-checked')"),'false');
+     assert.equal(await read(mode),'on','can still pinch back out');
+     if(reset==='touch'){
+      await touch('touchStart',[45,380],[345,380]);
+      for(const d of [125,100,75,50,25])await touch('touchMove',[195-d,380],[195+d,380]);
+      await touch('touchEnd');
+     }else{
+      await send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+     }
+     await until(mode+"==='off' && visualViewport.scale===1",'guard resumes at 1x via '+reset);
+     await pinch(380);
+     assert.equal(await scale(),1,'immediate second pinch after '+reset+' reset '+JSON.stringify(await read('window.gestures.slice(-8)')));
+     assert.equal(await read("getComputedStyle(document.documentElement).touchAction"),'pan-x pan-y','page guard active');
+     await pinch(380);
+     assert.equal(await scale(),1,'signed-out page fixed after paint');
+    }
     await read("document.querySelector('#login-email').focus()");
     assert.equal(await read('document.activeElement.id'),'login-email');
    });
