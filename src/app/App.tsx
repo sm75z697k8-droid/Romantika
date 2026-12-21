@@ -23,11 +23,13 @@ import {ContributionSession} from '../features/finance/ContributionSession';
 import {HomePage} from '../features/home/HomePage';
 import {SavingsPage} from '../features/finance/SavingsPage';
 import {JourneyRoute} from '../features/journey/JourneyRoute';
+import {usePageGestures} from '../features/appearance/PageZoom';
 
 type SessionGate = 'checking' | 'authorized' | 'unavailable';
 const MIN_CHECK_INTERVAL = 15000;
 
 export function App(){
+  usePageGestures();
   const recovering=window.location.pathname==='/recover';
   const activating=window.location.pathname==='/activate';
   const login=window.location.pathname==='/login'||recovering||activating;

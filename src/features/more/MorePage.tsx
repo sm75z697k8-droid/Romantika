@@ -7,6 +7,7 @@ import {connectionState,parseInvitationStatus,type InvitationStatus} from './con
 import {recoveryUrl} from '../auth/session-navigation';
 import {useRetainedSheet,useSheetMotion} from '../../components/SettingsEditor/useSheetMotion';
 import {SettingsRow} from '../../components/SettingsRow/SettingsRow';
+import {PageZoomSwitch, setPagePinch, usePagePinch} from '../appearance/PageZoom';
 import './more.css';
 declare const __ROMANTIKA_VERSION__:string;
 export type MoreDestination='edit'|'workspace-edit'|'invitation';
@@ -20,6 +21,8 @@ type Sheet='appearance'|'security'|'privacy'|'about'|'signout';
 export function MorePage({profileNotice,milestoneNotice,profile,workspace,syncing,lastSynced,busy,problem,onOpen,onRefresh,onSignOut,returnFocus,returnScroll,onFocusRestored}:Props){
  const locale=profile.locale,c=copy[locale],partner=workspace.partnerName??null,owner=workspace.role==='owner';
  const {theme,setTheme}=useAppearance();
+ const pagePinch=usePagePinch();
+ const [pinchDraft,setPinchDraft]=useState<boolean|null>(null);
  const [requestedSheet,setSheet]=useState<Sheet|null>(null),[draft,setDraft]=useState<Theme>(theme);
  const sheet=useRetainedSheet(requestedSheet!==null,requestedSheet);
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLElement|null>(null),sheetHeading=useRef<HTMLHeadingElement>(null),stay=useRef<HTMLButtonElement>(null);
@@ -38,7 +41,7 @@ export function MorePage({profileNotice,milestoneNotice,profile,workspace,syncin
  const status=state==='connected'?c.both:c[state];
  const title=state==='connected'?c.connected:state==='pending'?c.pendingTitle:c.waiting;
  const checked=lastSynced===null?c.notChecked:c.checked+' '+new Intl.DateTimeFormat(locale==='ms'?'ms-MY':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(lastSynced))+' MYT';
- function open(next:Sheet,source?:HTMLElement){trigger.current=source??document.activeElement as HTMLElement;if(next==='appearance')setDraft(theme);setSheet(next);}
+ function open(next:Sheet,source?:HTMLElement){trigger.current=source??document.activeElement as HTMLElement;if(next==='appearance'){setDraft(theme);setPinchDraft(null);}setSheet(next);}
  function close(){if(!busy)setSheet(null);}
  const motion=useSheetMotion({open:requestedSheet!==null,dialog,initial:sheet==='signout'?stay:sheetHeading,trigger});
  const initial=(name:string)=>Array.from(name.trim())[0]?.toLocaleUpperCase(locale)||'';
@@ -73,7 +76,13 @@ export function MorePage({profileNotice,milestoneNotice,profile,workspace,syncin
   <dialog className="more-dialog romantika-sheet" ref={dialog} aria-labelledby="more-dialog-title" onCancel={e=>motion.cancel(e,close)} onClick={e=>motion.backdrop(e,close)} onKeyDownCapture={motion.blockClosing} onClickCapture={motion.blockClosing} onSubmitCapture={motion.blockClosing}>
    <div className="more-dialog-handle romantika-sheet-handle" aria-hidden="true" onPointerDown={motion.pointerDown} onPointerUp={e=>motion.pointerUp(e,close)} onPointerCancel={motion.pointerCancel}/><div className="more-dialog-top"><span className="more-icon">{sheet==='appearance'?<Sun size={21}/>:sheet==='privacy'?<Database size={21}/>:sheet==='about'?<Info size={21}/>:<LockKeyhole size={21}/>}</span><button type="button" className="more-dialog-close romantika-sheet-close" aria-label={c.close} disabled={busy} onClick={close}><X size={20}/></button></div>
    <h2 id="more-dialog-title" ref={sheetHeading} tabIndex={-1}>{sheetTitle}</h2>
-   {sheet==='appearance'?<><p>{c.appearanceNote}</p><div className="more-theme-options" role="group" aria-label={c.appearance}>{([{value:'light',Icon:Sun},{value:'dark',Icon:Moon},{value:'system',Icon:Monitor}] as const).map(({value,Icon})=><button type="button" className="more-theme-option" key={value} aria-pressed={draft===value} onClick={()=>setDraft(value)}><span className={'more-theme-preview '+value} aria-hidden="true"><Icon size={17}/><i/><i/><i/></span><span>{c[value]} {draft===value&&<Check size={14} aria-hidden="true"/>}</span></button>)}</div><button className="more-dialog-out more-full" type="button" onClick={()=>{setTheme(draft);close();}}>{c.apply}</button></>:sheet==='security'?<><p>{c.securityNote}</p><a className="more-dialog-out more-full" href="/recover">{c.recover}</a></>:sheet==='privacy'?<p>{c.dataNote}</p>:sheet==='about'?<><p>V{__ROMANTIKA_VERSION__}</p><p>{c.release}</p></>:<><p>{c.confirmNote}</p>{problem&&<p className="more-error" role="alert">{problem}</p>}<div className="more-dialog-actions"><button className="more-dialog-stay" type="button" ref={stay} disabled={busy} onClick={close}>{c.stay}</button><button type="button" className="more-dialog-out" onClick={onSignOut} disabled={busy}>{busy?c.signing:c.out}</button></div></>}
+   {sheet==='appearance'?<><p>{c.appearanceNote}</p><div className="more-theme-options" role="group" aria-label={c.appearance}>{([{value:'light',Icon:Sun},{value:'dark',Icon:Moon},{value:'system',Icon:Monitor}] as const).map(({value,Icon})=><button type="button" className="more-theme-option" key={value} aria-pressed={draft===value} onClick={()=>setDraft(value)}><span className={'more-theme-preview '+value} aria-hidden="true"><Icon size={17}/><i/><i/><i/></span><span>{c[value]} {draft===value&&<Check size={14} aria-hidden="true"/>}</span></button>)}</div>
+    <PageZoomSwitch locale={locale} checked={pinchDraft??pagePinch} onChange={setPinchDraft}/>
+    <button className="more-dialog-out more-full" type="button" onClick={()=>{
+     setTheme(draft);
+     if(pinchDraft!==null)setPagePinch(pinchDraft);
+     close();
+    }}>{c.apply}</button></>:sheet==='security'?<><p>{c.securityNote}</p><a className="more-dialog-out more-full" href="/recover">{c.recover}</a></>:sheet==='privacy'?<p>{c.dataNote}</p>:sheet==='about'?<><p>V{__ROMANTIKA_VERSION__}</p><p>{c.release}</p></>:<><p>{c.confirmNote}</p>{problem&&<p className="more-error" role="alert">{problem}</p>}<div className="more-dialog-actions"><button className="more-dialog-stay" type="button" ref={stay} disabled={busy} onClick={close}>{c.stay}</button><button type="button" className="more-dialog-out" onClick={onSignOut} disabled={busy}>{busy?c.signing:c.out}</button></div></>}
   </dialog>
  </div>;
 }

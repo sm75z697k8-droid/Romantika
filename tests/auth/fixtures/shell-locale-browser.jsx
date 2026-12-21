@@ -10,6 +10,7 @@ let profileReads=0;
 const writes=[];
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
 window.fetch=async(url,opts={})=>{
+ if(url==='/api/auth/status')return response({ready:true});
  if(url==='/api/profile'){
   if(opts.method==='PATCH'){
    const body=JSON.parse(opts.body);
@@ -28,8 +29,8 @@ window.fetch=async(url,opts={})=>{
  throw Error('unexpected request '+url);
 };
 const result=window.parent.document.getElementById('result');
-window.addEventListener('error',e=>{result.textContent='ERROR: '+e.message;});
-window.addEventListener('unhandledrejection',e=>{result.textContent='ERROR: '+String(e.reason);});
+if(result)window.addEventListener('error',e=>{result.textContent='ERROR: '+e.message;});
+if(result)window.addEventListener('unhandledrejection',e=>{result.textContent='ERROR: '+String(e.reason);});
 createRoot(document.getElementById('root')).render(<App/>);
 const pause=()=>new Promise(r=>setTimeout(r,40));
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -109,6 +110,16 @@ async function run(){
  await wait(()=>heading()&&nav(),'authorized shell');
  check(document.documentElement.lang==='en'&&document.title==='Home · Romantika','initial locale/title');
  check(document.activeElement!==heading(),'initial navigation stole focus');
+ const root=document.documentElement;
+ const zoom=()=>document.querySelector('#appearance-panel [role="switch"]');
+ check(root.dataset.pagePinch==='off'&&getComputedStyle(root).touchAction==='pan-x pan-y','default touch action');
+ document.querySelector('.theme-button').click();await pause();
+ check(zoom().textContent==='Pinch to zoom pages'&&zoom().getAttribute('aria-checked')==='false','English zoom switch');
+ check(zoom().getBoundingClientRect().height>=44,'zoom touch target');
+ zoom().click();await pause();
+ check(zoom().getAttribute('aria-checked')==='true'&&root.dataset.pagePinch==='on'&&getComputedStyle(root).touchAction==='manipulation','page pinch enabled');
+ check(localStorage.getItem('romantika.pagePinch')==='true','local zoom preference');
+ document.querySelector('.theme-button').click();await pause();
  await route('savings');check(heading().tabIndex===-1,'savings heading not focusable');
  await route('wedding');check(heading().textContent==='The day we dream of.'&&document.querySelector('.section-preview a[href="#more"]')?.textContent==='View dates in More','English placeholder');
  window.history.back();await wait(()=>link('savings')?.getAttribute('aria-current')==='page'&&document.activeElement===heading(),'browser Back');
@@ -125,13 +136,38 @@ async function run(){
  check(heading().textContent==='Kisah kita, bersama.'&&document.querySelector('.preview-note').textContent.includes('Dalam pembangunan')&&document.querySelector('.section-preview a[href="#more"]')?.textContent==='Lihat tarikh di Lagi','Malay placeholder');
  const appearance=document.querySelector('.theme-wrap .theme-button');check(appearance.getAttribute('aria-label')==='Paparan','Malay appearance name');appearance.click();await pause();
  check(document.querySelector('.theme-panel').getAttribute('aria-label')==='Pilihan paparan'&&document.querySelector('.theme-description').textContent==='Pilih tema pilihan anda.','Malay appearance panel');
+ check(zoom().textContent==='Cubit untuk zum halaman'&&zoom().getAttribute('aria-checked')==='true','Malay zoom preference after navigation');
+ frameElement.style.width='320px';frameElement.style.height='300px';root.style.fontSize='32px';await pause();
+ const panel=document.querySelector('#appearance-panel');
+ zoom().focus();zoom().scrollIntoView({block:'nearest'});await pause();
+ const b=zoom().getBoundingClientRect();
+ check(panel.scrollWidth<=panel.clientWidth+1&&b.left>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1,'zoom switch reachable on a short screen at 200%');
+ frameElement.style.width='390px';frameElement.style.height='820px';root.style.fontSize='';await pause();
  const options=[...document.querySelectorAll('.theme-option')].map(x=>x.textContent.trim());check(options.join(',')==='Sistem,Pearl,Midnight','theme names');
  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await pause();
  check(document.querySelector('.theme-panel').hidden&&document.activeElement===appearance,'appearance Escape focus');
+ await route('more');
+ const row=document.querySelectorAll('.more-row')[2];
+ const openZoom=async()=>{
+  row.click();
+  return wait(()=>document.querySelector('dialog[open] [role="switch"]'),'More pinch switch');
+ };
+ const draft=await openZoom();
+ check(draft.getAttribute('aria-checked')==='true'&&draft.textContent==='Cubit untuk zum halaman','same preference in More');
+ draft.click();await pause();
+ check(draft.getAttribute('aria-checked')==='false'&&root.dataset.pagePinch==='on','draft is local to sheet');
+ document.querySelector('dialog[open] .more-dialog-close').click();
+ await wait(()=>!document.querySelector('dialog[open]')&&document.activeElement===row,'cancel and focus');
+ const restored=await openZoom();
+ check(restored.getAttribute('aria-checked')==='true','cancel discards draft');
+ restored.click();await pause();
+ document.querySelector('dialog[open] .more-full').click();
+ await wait(()=>!document.querySelector('dialog[open]')&&document.activeElement===row,'apply and focus');
+ check(root.dataset.pagePinch==='off'&&zoom().getAttribute('aria-checked')==='false'&&localStorage.getItem('romantika.pagePinch')===null,'applied across Appearance controls');
  await verifySizes('ms');
  await language('en');
  check(writes.length===2,'unexpected profile mutations');
  check(!document.querySelector('.notification-bell'),'disabled notifications visible');
  result.textContent='C1_PASS';
 }
-run().catch(e=>{result.textContent='ERROR: '+e.message;});
+if(window!==window.parent)run().catch(e=>{result.textContent='ERROR: '+e.message;});

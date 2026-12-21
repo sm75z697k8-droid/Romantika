@@ -1,0 +1,63 @@
+/* The page owns scrolling. Journey and the sheet handles keep their more
+   specific gesture rules. The viewport itself remains scalable. */
+@supports (touch-action: pan-x pan-y) {
+  html[data-page-pinch="off"] { --page-touch: pan-x pan-y; }
+}
+:where(html, body, #root, dialog, button, a, summary, input, textarea, select) {
+  touch-action: var(--page-touch, manipulation);
+}
+
+/* Avoid focus magnification on iPhone while respecting larger text settings. */
+#root :where(input:not([type="file"], [type="checkbox"], [type="radio"], [type="hidden"]), textarea, select) {
+  font-size: max(16px, 1rem);
+}
+
+.page-zoom-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  margin-top: var(--space-1);
+  padding: var(--space-3) 10px var(--space-2);
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.page-zoom-switch:focus-visible { outline-offset: -2px; }
+.page-zoom-track {
+  flex: 0 0 40px;
+  height: 24px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--control-border);
+  background: var(--surface-soft);
+}
+.page-zoom-track::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.page-zoom-switch[aria-checked="true"] .page-zoom-track {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.page-zoom-switch[aria-checked="true"] .page-zoom-track::before {
+  transform: translateX(16px);
+  background: var(--surface);
+}
+@media (forced-colors: active) {
+  .page-zoom-track::before { forced-color-adjust: none; background: ButtonText !important; }
+}

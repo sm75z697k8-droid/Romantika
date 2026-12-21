@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2.18 — Page and photo gestures · 21 December 2026
+- Keep pages steady during a pinch or double tap by default. Journey photos still support pinch, double tap and pan. Text entry keeps a 16px minimum and follows larger text settings.
+- Enable **Pinch to zoom pages** in the header or under **More → Appearance**. This preference stays in the current browser or installed app. If you switch it off while magnified, pinch back to 1× to finish.
+- Keep scrolling, keyboard zoom and system magnification available. Savings accounts for page scale when checking whether the keyboard is open. No changes to shared records, notification delivery or photo permissions. Deletion stays disabled.
+
 ## 0.10.2.17 — Photo-only zoom · 21 December 2026
 - Pinch from 1× to 4× in the Journey album or complete photo view. Double-tap for 2× or to reset. Pan a zoomed photo with one finger. At 1×, swipe between photos or tap the album photo to see the full frame.
 - Keep titles, captions, attribution, pagination and controls in place. Long captions scroll independently. The editor uses at least 16px for text entry.

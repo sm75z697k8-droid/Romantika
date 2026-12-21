@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import './header.css';
+import {PageZoomSwitch, setPagePinch, usePagePinch} from '../../features/appearance/PageZoom';
 import {shellCopy,type ShellLocale} from '../../app/shell-locale';
 const options = [{value:'system', Icon:Monitor},{value:'light',Icon:Sun},{value:'dark',Icon:Moon}] as const;
 import {useAppearance} from '../../features/appearance/appearance';
 export function Header({notificationAction,locale='en',pageTitle}:{notificationAction?:ReactNode;locale?:ShellLocale;pageTitle?:string}={}){
   const c=shellCopy[locale];
+  const pagePinch=usePagePinch();
   useLayoutEffect(()=>{document.documentElement.lang=locale;if(pageTitle)document.title=pageTitle+' · Romantika';},[locale,pageTitle]);
   const {theme,setTheme}=useAppearance(); const [open,setOpen]=useState(false); const wrap=useRef<HTMLDivElement>(null); const trigger=useRef<HTMLButtonElement>(null);
   useEffect(()=>{ if(!open)return; const outside=(e:PointerEvent)=>{if(!wrap.current?.contains(e.target as Node))setOpen(false);}; const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setOpen(false);trigger.current?.focus();}}; document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);}; },[open]);
@@ -33,6 +35,7 @@ export function Header({notificationAction,locale='en',pageTitle}:{notificationA
                   <Icon size={18} strokeWidth={1.65} aria-hidden="true"/><span lang={value==='system'?locale:'en'}>{c[value]}</span><Check className="selection" size={16} aria-hidden="true"/>
                 </button>
               ))}
+              <PageZoomSwitch locale={locale} checked={pagePinch} onChange={setPagePinch}/>
             </div>
           </div>
         </div>

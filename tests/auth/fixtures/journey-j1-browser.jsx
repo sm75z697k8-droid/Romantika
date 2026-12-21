@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {usePageGestures} from '../../../src/features/appearance/PageZoom';
 import {createRoot} from 'react-dom/client';
 import {JourneyPage,groupJourneyPhotos} from '../../../src/features/journey/JourneyPage';
 import '../../../src/styles/tokens.css';
@@ -15,7 +16,7 @@ const image=n=>{
 const photos=Array.from({length:8},(_,i)=>({id:'p'+i,date:i<6?'2026-12-12':'2025-03-28',src:image(i),alt:'Synthetic photograph '+i,author:i%2?'Synthetic partner':'Synthetic owner',caption:'Caption '+i}));
 const days=[{date:'2026-12-12',title:'A day together',coverId:'p3',note:'Synthetic journal note'},{date:'2025-03-28',title:'The beginning'}];
 let configure,adds=[];
-function Fixture(){const [s,set]=useState({locale:'en',mode:'ready'});configure=set;return <div className="app-shell">
+function Fixture(){usePageGestures();const [s,set]=useState({locale:'en',mode:'ready'});configure=set;return <div className="app-shell">
   <header className="app-header">Synthetic header</header><aside className="desktop-sidebar">Synthetic sidebar</aside>
   <main className="preview-stage"><JourneyPage locale={s.locale} photos={s.mode==='empty'?[]:s.mode==='long'?photos.map(p=>({...p,caption:'Long text '.repeat(50)})):photos}
     days={s.mode==='long'?days.map(d=>({...d,note:'Long album story '.repeat(100)})):days} loading={s.mode==='loading'} onAdd={date=>adds.push(date??null)}/></main>
