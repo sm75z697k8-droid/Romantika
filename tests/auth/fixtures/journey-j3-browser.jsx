@@ -99,6 +99,7 @@ async function run(){
  q('.journey-next').click();await wait(()=>position()==='2/3','select own second photo');
  check(active()==='/api/journey/photo/'+key(2),'selected ID');
  await choose('.journey-edit-caption');await wait(()=>q('.journey-editor[open] textarea'),'caption editor');
+ check(parseFloat(getComputedStyle(q('.journey-editor textarea')).fontSize)>=16,'caption field avoids small-input focus zoom');
  inputValue(q('.journey-editor textarea'),'My caption');await pause();q('.journey-editor button[type=submit]').click();
  await wait(()=>!q('.journey-editor[open]')&&all('.journey-caption').some(x=>x.textContent==='My caption'),'saved caption');
  check(position()==='2/3'&&document.activeElement===q('.journey-options'),'selection and focus after caption save');

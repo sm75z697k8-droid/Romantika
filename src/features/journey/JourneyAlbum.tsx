@@ -1,5 +1,6 @@
-import {useLayoutEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent,type RefObject} from 'react';
+import {useLayoutEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type RefObject} from 'react';
 import {ChevronLeft,ChevronRight,Ellipsis,Image as ImageIcon,Plus,X,ZoomIn,ZoomOut} from 'lucide-react';
+import {useAlbumTouchBoundary,usePhotoGestures} from './usePhotoGestures';
 import type {Album,JourneyPhoto} from './JourneyPage';
 
 const labels={
@@ -43,47 +44,6 @@ type AlbumProps={
  onBack:()=>void;onOptions?:(album:Album,photo:JourneyPhoto,trigger:HTMLButtonElement)=>void;onAdd?:(date?:string)=>void;
 };
 
-// Follow a horizontal drag without taking over vertical scroll, pinch zoom or a tap.
-function usePhotoSwipe(id:string,index:number,total:number,move:(delta:number)=>void){
- type Drag={pointer:number;startX:number;startY:number;swiping:boolean;node:HTMLButtonElement};
- const drag=useRef<Drag|null>(null),ignoreClick=useRef(false);
- function reset(){
-  const node=drag.current?.node;
-  if(node){delete node.dataset.dragging;node.style.removeProperty('--drag-x')}
-  drag.current=null;
- }
- useLayoutEffect(()=>reset,[id]);
- function start(e:PointerEvent<HTMLButtonElement>){
-  reset();
-  ignoreClick.current=!e.isPrimary;
-  if(!e.isPrimary||e.button!==0)return;
-  drag.current={pointer:e.pointerId,startX:e.clientX,startY:e.clientY,swiping:false,node:e.currentTarget};
- }
- function track(e:PointerEvent<HTMLButtonElement>){
-  const d=drag.current;
-  if(!d||d.pointer!==e.pointerId)return;
-  const dx=e.clientX-d.startX,dy=e.clientY-d.startY;
-  if(!d.swiping){
-   if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
-   ignoreClick.current=true;
-   if(Math.abs(dx)<=Math.abs(dy)){reset();return}
-   d.swiping=true;
-   if(d.node.hasPointerCapture(e.pointerId)===false&&e.pointerType==='mouse'&&e.isTrusted)d.node.setPointerCapture(e.pointerId);
-   d.node.dataset.dragging='true';
-  }
-  const edge=(index===0&&dx>0)||(index===total-1&&dx<0);
-  d.node.style.setProperty('--drag-x',(edge?dx*.15:dx)+'px');
- }
- function end(e:PointerEvent<HTMLButtonElement>){
-  const d=drag.current;
-  if(!d||d.pointer!==e.pointerId)return;
-  const dx=e.clientX-d.startX;
-  reset();
-  if(d.swiping&&Math.abs(dx)>Math.min(56,d.node.clientWidth*.16))move(dx<0?1:-1);
- }
- return {events:{onPointerDown:start,onPointerMove:track,onPointerUp:end,onPointerCancel:reset,onLostPointerCapture:reset},ignoreClick};
-}
-
 function PageDots({index,total}:{index:number;total:number}){
  const first=Math.max(0,Math.min(index-2,total-5));
  return <span className="journey-dots" aria-hidden="true">
@@ -97,23 +57,28 @@ function PageDots({index,total}:{index:number;total:number}){
 export function JourneyAlbum({album,locale,dateLabel,heading,onBack,onOptions,onAdd}:AlbumProps){
  const c=labels[locale],{photos}=album,total=photos.length;
  const [selected,select]=useState({id:photos[0].id,index:0});
- const [viewer,setViewer]=useState(false),[zoom,setZoom]=useState(false);
+ const [viewer,setViewer]=useState(false);
  const details=useRef<HTMLDivElement>(null),preview=useRef<HTMLButtonElement>(null),dialog=useRef<HTMLDialogElement>(null),close=useRef<HTMLButtonElement>(null);
- const touch=useRef<{x:number;y:number}|null>(null);
+ const albumSurface=useRef<HTMLDivElement>(null),complete=useRef<HTMLDivElement>(null);
+ useAlbumTouchBoundary(albumSurface);
  // Keep the same photograph after a refresh. If it moved, choose its nearest neighbour.
  const found=photos.findIndex(p=>p.id===selected.id);
  const index=found<0?Math.min(selected.index,total-1):found,photo=photos[index];
  useLayoutEffect(()=>{
   if(selected.id!==photo.id||selected.index!==index)select({id:photo.id,index});
-  if(found<0){setViewer(false);setZoom(false)}
+  if(found<0)setViewer(false);
  },[found,index,photo.id,selected]);
 
  function go(to:number){
   if(!photos[to]||to===index)return;
-  setZoom(false);select({id:photos[to].id,index:to});
+  select({id:photos[to].id,index:to});
  }
  function move(delta:number){go(index+delta)}
+ const gestures={id:photo.id,index,total,move};
+ const stage=usePhotoGestures(preview,{...gestures,enabled:!viewer,open:()=>setViewer(true)});
+ const full=usePhotoGestures(complete,{...gestures,enabled:viewer});
  function keys(e:KeyboardEvent){
+  if((viewer?full:e.currentTarget===preview.current?stage:null)?.key(e)){e.preventDefault();return}
   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
   switch(e.key){
    case 'ArrowLeft':move(-1);break;
@@ -124,7 +89,6 @@ export function JourneyAlbum({album,locale,dateLabel,heading,onBack,onOptions,on
   }
   e.preventDefault();
  }
- const swipe=usePhotoSwipe(photo.id,index,total,move);
  useLayoutEffect(()=>{if(details.current)details.current.scrollTop=0},[photo.id]);
  const [ratios,setRatios]=useState<Record<string,number>>({});
  const [frameRatio,setFrameRatio]=useState(0);
@@ -146,7 +110,7 @@ export function JourneyAlbum({album,locale,dateLabel,heading,onBack,onOptions,on
    return next;
   });
  }
- function dismiss(){setViewer(false);setZoom(false)}
+ function dismiss(){setViewer(false)}
  useLayoutEffect(()=>{
   const node=dialog.current;
   if(!node)return;
@@ -163,8 +127,10 @@ export function JourneyAlbum({album,locale,dateLabel,heading,onBack,onOptions,on
  </span>{photo.caption&&<> <span className="journey-caption">{photo.caption}</span></>}</p>;
  const position=c.position(index+1,total);
  const first=Math.max(0,index-1);
- return <div className="journey-album" onKeyDown={e=>{
-  if(e.key==='Escape'&&!viewer&&!document.querySelector('dialog[open]')){e.preventDefault();onBack()}
+ return <div ref={albumSurface} className="journey-album" onKeyDown={e=>{
+  if(e.key==='Escape'&&!viewer&&!document.querySelector('dialog[open]')){
+   e.preventDefault();if(stage.zoomed)stage.toggle();else onBack();
+  }
  }}>
   <header className="journey-album-head">
    <button type="button" className="journey-icon journey-return" aria-label={c.back} onClick={onBack}>
@@ -174,9 +140,9 @@ export function JourneyAlbum({album,locale,dateLabel,heading,onBack,onOptions,on
    {onOptions&&<button type="button" className="journey-icon journey-options" aria-label={c.options} aria-haspopup="dialog"
     onClick={e=>onOptions(album,photo,e.currentTarget)}><Ellipsis size={20} strokeWidth={1.7} aria-hidden="true"/></button>}
   </header>
-  <button type="button" ref={preview} className="journey-stage" aria-haspopup="dialog"
-   aria-label={c.open+', '+position+', '+photo.alt} {...swipe.events} onKeyDown={keys}
-   onClick={e=>{if(!e.detail||!swipe.ignoreClick.current)setViewer(true)}}>
+  <button type="button" ref={preview} className={'journey-stage'+(stage.zoomed?' zoomed':'')}
+   aria-haspopup={stage.zoomed?undefined:'dialog'} aria-label={(stage.zoomed?c.unzoom:c.open)+', '+position+', '+photo.alt}
+   {...stage.events} onKeyDown={keys}>
    {photos.slice(first,index+2).map((item,i)=>{
     const offset=first+i-index;
     return <span className="journey-slide" key={item.id} aria-hidden={offset!==0}
@@ -214,18 +180,12 @@ export function JourneyAlbum({album,locale,dateLabel,heading,onBack,onOptions,on
     <div className="journey-viewer-top"><span aria-live="polite">{index+1} / {total}</span>
      <button type="button" ref={close} aria-label={c.close} onClick={dismiss}><X aria-hidden="true"/></button>
     </div>
-    <div className={'journey-viewer-image'+(zoom?' zoomed':'')} key={photo.id}
-     onTouchStart={e=>{touch.current=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null}}
-     onTouchCancel={()=>{touch.current=null}}
-     onTouchEnd={e=>{
-      const start=touch.current,t=e.changedTouches[0];touch.current=null;
-      if(!zoom&&start&&t&&Math.abs(t.clientX-start.x)>55&&Math.abs(t.clientY-start.y)<45)move(t.clientX<start.x?1:-1);
-     }}>
+    <div ref={complete} className={'journey-viewer-image'+(full.zoomed?' zoomed':'')} key={photo.id} {...full.events}>
      <Picture photo={photo} full missing={c.missing}/>
     </div>
     <div className="journey-viewer-controls">
      <button type="button" aria-label={c.prev} aria-disabled={index===0} onClick={()=>move(-1)}><ChevronLeft aria-hidden="true"/></button>
-     <button type="button" aria-label={zoom?c.unzoom:c.zoom} aria-pressed={zoom} onClick={()=>setZoom(v=>!v)}>{zoom?<ZoomOut aria-hidden="true"/>:<ZoomIn aria-hidden="true"/>}</button>
+     <button type="button" aria-label={full.zoomed?c.unzoom:c.zoom} aria-pressed={full.zoomed} onClick={()=>full.toggle()}>{full.zoomed?<ZoomOut aria-hidden="true"/>:<ZoomIn aria-hidden="true"/>}</button>
      <button type="button" aria-label={c.next} aria-disabled={index===total-1} onClick={()=>move(1)}><ChevronRight aria-hidden="true"/></button>
     </div>
     {byline}

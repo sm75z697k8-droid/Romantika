@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2.17 — Photo-only zoom · 21 December 2026
+- Pinch from 1× to 4× in the Journey album or complete photo view. Double-tap for 2× or to reset. Pan a zoomed photo with one finger. At 1×, swipe between photos or tap the album photo to see the full frame.
+- Keep titles, captions, attribution, pagination and controls in place. Long captions scroll independently. The editor uses at least 16px for text entry.
+- Keep the existing zoom button and keyboard controls. Page zoom settings elsewhere, photo permissions, private storage and notification settings are unchanged. Deletion stays disabled.
+
 ## 0.10.2.16 — In the moment · 21 December 2026
 - Open a Journey album directly in a viewport-sized photograph viewer with the main header, sidebar and mobile dock tucked away. The trail returns with its previous focus and scroll position.
 - See uploader attribution and the options menu at the top, with the album title, date, caption, story and pagination at the bottom. Long text scrolls within its own region.

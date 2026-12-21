@@ -53,6 +53,34 @@ async function run(){
   const pointer=(name,x,y)=>stage.dispatchEvent(new PointerEvent(name,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:9,clientX:x,clientY:y}));
   pointer('pointerdown',130,80);pointer('pointermove',130+dx,80+dy);pointer(cancel?'pointercancel':'pointerup',130+dx,80+dy);
  }
+ const pointer=(surface,name,id,x,y)=>surface.dispatchEvent(new PointerEvent('pointer'+name,
+  {bubbles:true,isPrimary:id===1,pointerType:'touch',pointerId:id,clientX:x,clientY:y}));
+ function pinch(surface,spread){
+  pointer(surface,'down',1,120,380);pointer(surface,'down',2,200,380);
+  pointer(surface,'move',1,160-spread,380);pointer(surface,'move',2,160+spread,380);
+  pointer(surface,'up',2,160+spread,380);
+  pointer(surface,'move',1,160-spread-160,390);pointer(surface,'up',1,160-spread-160,390);
+  surface.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+ }
+ const transform=img=>new DOMMatrix(getComputedStyle(img).transform);
+ const bounds=selector=>JSON.stringify(all(selector).map(el=>el.getBoundingClientRect().toJSON()));
+ const chrome='.journey-author-line,#section-title,.journey-caption,.journey-pager';
+ const fixed=bounds(chrome);
+ check(getComputedStyle(stage).touchAction==='none'&&getComputedStyle(q('.journey-album-details')).touchAction==='pan-y','separate gesture ownership');
+ pinch(stage,80);await wait(()=>stage.classList.contains('zoomed'),'pinch');
+ check(transform(visible()).a===2&&transform(visible()).e===-125&&transform(visible()).f===0,'pinch anchor, remaining finger pan, centered letterbox');
+ check(current()==='1/6'&&bounds(chrome)===fixed&&!q('dialog[open]'),'no swipe, overlay movement or ghost tap');
+ check(getComputedStyle(q('.journey-slide[aria-hidden=true] img')).transform==='none','only active image transforms');
+ key('ArrowLeft');await pause();check(transform(visible()).e===-77,'keyboard pan');
+ drag(-300,0);await pause();check(transform(visible()).e===-195&&current()==='1/6','clamped pan without swipe');
+ pinch(stage,160);await pause();check(transform(visible()).a===4,'maximum zoom');
+ pinch(stage,8);await wait(()=>!stage.classList.contains('zoomed'),'pinch back to fit');
+ check(getComputedStyle(visible()).transform==='none'&&bounds(chrome)===fixed,'image and text restored');
+ const caption=q('.journey-caption');
+ check(!caption.dispatchEvent(new Event('gesturestart',{cancelable:true,bubbles:true})),'WebKit pinch guard on caption');
+ check(caption.dispatchEvent(new TouchEvent('touchmove',{cancelable:true,bubbles:true})),'caption scroll remains native');
+ key('+');await wait(()=>stage.classList.contains('zoomed'),'keyboard zoom');
+ key('Escape');await wait(()=>!stage.classList.contains('zoomed'),'escape resets image before leaving album');
  drag(-95,4);await wait(()=>current()==='2/6','swipe forward');
  await wait(()=>q('.journey-slide[aria-hidden=false]').dataset.fit==='fill','portrait uses full frame');
  const nextFrame=stage.getBoundingClientRect();
@@ -72,8 +100,16 @@ async function run(){
  stage.focus();stage.click();
  await wait(()=>q('dialog[open]'),'viewer opens');
  check(q('.journey-viewer-top span').textContent==='1 / 6','first photograph');
+ const complete=q('.journey-viewer-image'),controls='.journey-viewer-top,.journey-byline,.journey-viewer-controls';
+ await wait(()=>complete.querySelector('img').naturalWidth>0,'viewer image');
+ const originalControls=bounds(controls);
+ pinch(complete,80);await wait(()=>q('.journey-viewer-image.zoomed'),'complete-frame pinch');
+ check(bounds(controls)===originalControls&&transform(complete.querySelector('img')).a===2,'viewer text and buttons anchored');
+ check(q('.journey-viewer-controls button:nth-child(2)').ariaPressed==='true','zoom state synced');
  q('.journey-viewer-controls button:last-child').click();
  await wait(()=>q('.journey-viewer-top span').textContent==='2 / 6','next photo');
+ check(!q('.zoomed')&&q('.journey-viewer-controls button:nth-child(2)').ariaPressed==='false','new photo resets zoom');
+ await wait(()=>q('.journey-viewer-image img').naturalWidth>0,'next viewer image');
  q('.journey-viewer-controls button:nth-child(2)').click();
  await wait(()=>q('.journey-viewer-image.zoomed'),'zoom');
  q('.journey-viewer-top button').click();
@@ -86,6 +122,7 @@ async function run(){
  q('.journey-add').click();check(adds[0]==='2026-12-12','add to same date');
  q('.journey-return').click();await wait(()=>all('.journey-postcard').length===2,'return trail');
  check(document.activeElement===all('.journey-postcard')[1],'postcard return focus');
+ check(caption.dispatchEvent(new Event('gesturestart',{bubbles:true,cancelable:true})),'album gesture listener removed');
  check(getComputedStyle(q('.app-header')).display!=='none'&&getComputedStyle(q('.bottom-nav')).display!=='none','shell restored');
  configure(s=>({...s,mode:'long'}));await pause();
  all('.journey-postcard')[1].click();await wait(()=>q('.journey-album-details'),'long caption album');
@@ -134,4 +171,4 @@ async function run(){
  configure(s=>({...s,mode:'loading'}));await wait(()=>q('.journey-loading'),'loading state');check(!q('.journey-add'),'loading add action');
  result.textContent='J1_PASS '+cases;
 }
-run().catch(e=>{result.textContent='ERROR: '+e.message});
+if(window!==window.parent)run().catch(e=>{result.textContent='ERROR: '+e.message});
