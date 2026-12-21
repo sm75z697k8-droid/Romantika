@@ -46,10 +46,14 @@ async function run(){
  const top=q('.journey-album-head').getBoundingClientRect(),bottom=q('.journey-album-footer').getBoundingClientRect();
  check(top.top===0&&bottom.bottom===innerHeight&&bottom.top>top.bottom,'top and bottom overlays');
  check(q('.journey-album-head').contains(q('.journey-author'))&&q('.journey-album-footer').contains(q('#section-title'))&&q('.journey-album-footer').contains(q('.journey-caption')),'sketch placement');
- check(q('.journey-author-line').textContent.startsWith('Added by'),'visible uploader label');
- check(getComputedStyle(q('.journey-author-line')).fontSize==='14px'&&getComputedStyle(q('.journey-caption')).fontSize==='14px'&&getComputedStyle(q('#section-title')).fontSize==='28px','phone text sizes');
+ check(q('.journey-author-line').textContent.startsWith('Added by'),'accessible uploader label');
+ check(getComputedStyle(q('.journey-author-line')).fontSize==='14px'&&getComputedStyle(q('.journey-caption')).fontSize==='15px'&&getComputedStyle(q('#section-title')).fontSize==='28px','phone text sizes');
  check(!q('.journey-gallery,.journey-thumb')&&all('.journey-slide').length===2,'one preview, one neighbour');
+ check(q('.journey-initial').textContent==='S'&&!q('.journey-caption-row button'),'initial and unclipped short caption');
+ q('.journey-story').click();await wait(()=>q('.settings-sheet[open]'),'story opens');
  check(q('.journey-note').textContent==='Synthetic journal note','album note');
+ q('.settings-sheet .romantika-sheet-close').click();
+ await wait(()=>!q('dialog[open]')&&document.activeElement===q('.journey-story'),'story returns focus');
  function drag(dx,dy,cancel=false){
   const pointer=(name,x,y)=>stage.dispatchEvent(new PointerEvent(name,{bubbles:true,isPrimary:true,pointerType:'touch',pointerId:9,clientX:x,clientY:y}));
   pointer('pointerdown',130,80);pointer('pointermove',130+dx,80+dy);pointer(cancel?'pointercancel':'pointerup',130+dx,80+dy);
@@ -69,7 +73,12 @@ async function run(){
  const fixed=bounds(chrome);
  check(getComputedStyle(stage).touchAction==='none'&&getComputedStyle(q('.journey-album-details')).touchAction==='pan-y','separate gesture ownership');
  pinch(stage,80);await wait(()=>stage.classList.contains('zoomed'),'pinch');
- check(transform(visible()).a===2&&transform(visible()).e===-125&&transform(visible()).f===0,'pinch anchor, remaining finger pan, centered letterbox');
+ // The visible area now excludes the header and footer. A 2× landscape
+ // image can extend past this area, so vertical panning stops at its edge.
+ const area=visible().parentElement.getBoundingClientRect();
+ const limitY=Math.max(0,area.width*220/300-area.height/2);
+ const expectedY=Math.min(limitY,Math.max(-limitY,area.y+area.height/2-380)+10);
+ check(transform(visible()).a===2&&transform(visible()).e===-125&&Math.abs(transform(visible()).f-expectedY)<.1,'pinch anchor and bounded remaining finger pan');
  check(current()==='1/6'&&bounds(chrome)===fixed&&!q('dialog[open]'),'no swipe, overlay movement or ghost tap');
  check(getComputedStyle(q('.journey-slide[aria-hidden=true] img')).transform==='none','only active image transforms');
  key('ArrowLeft');await pause();check(transform(visible()).e===-77,'keyboard pan');
@@ -99,6 +108,13 @@ async function run(){
  q('.journey-next').click();await wait(()=>current()==='2/6','next button');
  q('.journey-prev').click();await wait(()=>current()==='1/6','previous button');
  stage.focus();stage.click();
+ await wait(()=>q('.journey-album-head').inert&&q('.journey-album-footer').inert,'controls hidden');
+ check(!q('dialog[open]')&&visible().getBoundingClientRect().height===innerHeight,'unobstructed complete frame');
+ drag(-96,0);await wait(()=>current()==='2/6','quiet swipe');
+ check(q('.journey-album-head').inert&&getComputedStyle(visible()).objectFit==='contain','quiet mode persists without cropping');
+ key('Escape');await wait(()=>!q('.journey-album-head').inert,'escape restores controls');
+ key('Home');await wait(()=>current()==='1/6','return to first');
+ q('.journey-expand').click();
  await wait(()=>q('dialog[open]'),'viewer opens');
  check(q('.journey-viewer-top span').textContent==='1 / 6','first photograph');
  const complete=q('.journey-viewer-image'),controls='.journey-viewer-top,.journey-byline,.journey-viewer-controls';
@@ -115,9 +131,9 @@ async function run(){
  await wait(()=>q('.journey-viewer-image.zoomed'),'zoom');
  q('.journey-viewer-top button').click();
  await wait(()=>!q('dialog[open]'),'viewer closes');
- check(document.activeElement===stage,'viewer return focus');
+ check(document.activeElement===q('.journey-expand'),'viewer return focus');
  check(current()==='2/6'&&visible().alt==='Synthetic photograph 1','full screen keeps place');
- stage.click();await wait(()=>q('.journey-viewer[open]'),'reopen');
+ q('.journey-expand').click();await wait(()=>q('.journey-viewer[open]'),'reopen');
  check(q('.journey-viewer-top span').textContent==='2 / 6'&&!q('.zoomed'),'reopen current, zoom reset');
  q('.journey-viewer-top button').click();await wait(()=>!q('dialog[open]'),'close again');
  q('.journey-add').click();check(adds[0]==='2026-12-12','add to same date');
@@ -128,11 +144,15 @@ async function run(){
  configure(s=>({...s,mode:'long'}));await pause();
  all('.journey-postcard')[1].click();await wait(()=>q('.journey-album-details'),'long caption album');
  const details=q('.journey-album-details');
- check(details.scrollHeight>details.clientHeight,'long caption and story scroll');
+ const more=await wait(()=>q('.journey-caption-row button'),'long caption action');
+ check(more.ariaExpanded==='false'&&q('.journey-caption').clientHeight<=46,'two line preview');
+ more.click();await wait(()=>more.ariaExpanded==='true'&&details.scrollHeight>details.clientHeight,'long caption scroll');
+ more.click();await wait(()=>more.ariaExpanded==='false','collapse');
+ more.click();await wait(()=>more.ariaExpanded==='true','expand again');
  check(q('.journey-album-footer').getBoundingClientRect().bottom===innerHeight,'footer stays reachable');
  details.scrollTop=details.scrollHeight;check(details.scrollTop>0,'story remains reachable');
  q('.journey-next').click();await wait(()=>current()==='2/6','next long caption');
- check(details.scrollTop===0,'new caption resets details scroll');
+ check(details.scrollTop===0&&q('.journey-caption-row button').ariaExpanded==='false','new caption resets details scroll');
  q('.journey-stage').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'Escape'}));await wait(()=>all('.journey-postcard').length===2,'escape from long caption album');
  configure(s=>({...s,mode:'ready'}));await pause();
  let cases=0;

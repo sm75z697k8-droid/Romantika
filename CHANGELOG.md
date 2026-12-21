@@ -1,5 +1,9 @@
 # Changelog
 
+## J6.2 — Let the Photos Speak · Unreleased
+- Tap the photo to hide or restore controls and use Expand for the complete viewer. Keep swiping in either album mode.
+- Add an uploader initial, adaptive backdrop, expandable captions and a separate Our story sheet in English and Malay.
+
 ## J6.1 — Our Story, In Focus · Unreleased
 - Move capture and refresh to the journal header. Add a localized Latest shortcut with keyboard focus and access to earlier dates.
 - Enlarge postcard covers, group dates, titles and photo counts, and simplify the trail in Pearl and Midnight.

@@ -14,7 +14,8 @@ const point=(e:{clientX:number;clientY:number}):Point=>({x:e.clientX,y:e.clientY
 function measure(surface:HTMLElement):Frame|null{
  const img=surface.querySelector<HTMLImageElement>('.journey-slide[aria-hidden=false] img, :scope > img');
  if(!img?.naturalWidth||!img.naturalHeight)return null;
- const {left,top,width,height}=surface.getBoundingClientRect();
+ // Contained photos use the unobscured area between the header and caption.
+ const {left,top,width,height}=(img.closest('[data-fit=contain]')??surface).getBoundingClientRect();
  if(!width||!height)return null;
  const fx=width/img.naturalWidth,fy=height/img.naturalHeight;
  const contain=Math.min(fx,fy),fit=img.closest('[data-fit=fill]')?Math.max(fx,fy):contain;

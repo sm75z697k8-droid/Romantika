@@ -100,7 +100,7 @@ html:has(.journey-album) body{background:#161513}
    sized to the text. All overlay elements reserve safe-area padding. */
 .journey-album-head,.journey-album-footer{position:relative;z-index:1;isolation:isolate}
 .journey-album-head{
- grid-row:1;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;
+ grid-row:1;display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;align-items:center;gap:2px;
  padding:calc(8px + env(safe-area-inset-top,0px)) max(var(--album-gutter),env(safe-area-inset-right,0px)) 8px max(var(--album-gutter),env(safe-area-inset-left,0px));
 }
 .journey-album-head::before,.journey-album-footer::before{
@@ -115,7 +115,9 @@ html:has(.journey-album) body{background:#161513}
  margin:0;min-width:0;color:var(--album-muted);font:400 .875rem/1.5 var(--font-ui);
  overflow-wrap:anywhere;max-height: min(20vh,5em);overflow:auto;
 }
-.journey-author-line strong{color:var(--album-text);font-weight:600}
+.journey-page .journey-author-line{display:flex;align-items:center;gap:8px}
+.journey-initial{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#ecd8da;color:var(--brand-plum);font-weight:600;text-transform:uppercase}
+.journey-author-line strong{min-width:0;color:var(--album-text);font-weight:600}
 .journey-icon{
  display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;
  background:none;color:var(--album-text);cursor:pointer;touch-action:manipulation;
@@ -132,12 +134,24 @@ html:has(.journey-album) body{background:#161513}
 .journey-stage{
  position:absolute;inset:0;display:block;width:100%;height:100%;
  padding:0;margin:0;border:0;overflow:hidden;isolation:isolate;background:var(--album-matte);
- cursor:zoom-in;
+ cursor:pointer;
 }
 .journey-slide{position:absolute;inset:0;overflow:hidden;display:grid;place-items:center;pointer-events:none;
  transform:translate3d(calc(var(--step) * 100% + var(--drag-x,0px)),0,0);
  transition:transform var(--duration-normal) var(--ease-standard)}
 .journey-stage[data-dragging] .journey-slide{transition:none}
+/* The matte uses only a tiny local sample of the active frame. */
+.journey-stage canvas{position:absolute;inset:-10%;width:120%;height:120%;filter:blur(40px);opacity:.46;pointer-events:none}
+.journey-stage::before{content:"";position:absolute;inset:0;background:linear-gradient(#241421,#130d10)}
+.journey-slide[data-fit=contain]{top:var(--head,0px);bottom:var(--foot,0px)}
+.journey-album[data-quiet=true] .journey-slide{inset:0}
+.journey-album-head,.journey-album-footer{transition:opacity var(--duration-normal) var(--ease-standard)}
+.journey-album[data-quiet=true] :is(.journey-album-head,.journey-album-footer){opacity:0;pointer-events:none}
+.journey-album:has(.journey-slide[data-fit=contain][aria-hidden=false]) :is(.journey-album-head,.journey-album-footer)::before{
+ background:linear-gradient(to bottom,transparent,#160f12db)
+}
+.journey-album:has(.journey-slide[data-fit=contain][aria-hidden=false]) .journey-album-head::before{background:linear-gradient(to bottom,#160f12db,transparent)}
+.journey-album:has(.journey-slide[data-fit=contain][aria-hidden=false]) :is(.journey-album-head,.journey-album-footer)::after{display:none}
 .journey-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .journey-slide[data-fit=fill] img{object-fit:cover}
 /* The two photo surfaces own their gestures. Caption scroll and the app's
@@ -166,11 +180,21 @@ html:has(.journey-album) body{background:#161513}
 .journey-album-details h1:focus{outline:0}
 .journey-album-date{display:block;font-size:.75rem;font-weight:400;color:var(--album-muted);margin-top:4px}
 .journey-page .journey-album-details .journey-caption{
- margin:8px 0 0;color:var(--album-text);font-size:.875rem;line-height:1.5;white-space:pre-wrap;
+ margin:0;min-width:0;color:var(--album-text);font-size:.9375rem;line-height:1.5;white-space:pre-wrap;
 }
-.journey-story{margin-top:12px;padding-top:12px;border-top:1px solid rgb(248 243 247 / .16)}
-.journey-story h2{font:500 .75rem/1.5 var(--font-ui);color:var(--album-muted);margin:0 0 4px}
-.journey-page .journey-note{color:var(--album-text);white-space:pre-wrap;font-size:.875rem;line-height:1.5}
+.journey-meta,.journey-caption-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.journey-meta{flex-wrap:wrap}
+.journey-meta:empty{display:none}
+.journey-caption-row{margin-top:6px;align-items:flex-end}
+.journey-caption.clipped{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.journey-read{
+ display:flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:44px;min-height:44px;
+ max-width:100%;padding:0 4px;color:#f4dbe6;background:none;border:0;font-size:.875rem;font-weight:600;cursor:pointer
+}
+.journey-caption-row:has([aria-expanded=true]){display:block}
+.journey-story{margin-left:auto;font-size:.8125rem;color:var(--album-muted)}
+.journey-page .journey-note{color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;font-size:1rem;line-height:1.6}
+.journey-actions .journey-manage-photo+.journey-edit-day{margin-top:12px;border-top:2px solid var(--border)}
 .journey-pager{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;justify-items:center;gap:8px;width:min(100%,248px);margin-inline:auto}
 .journey-page-indicator{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;min-width:0}
 .journey-dots{display:flex;align-items:center;justify-content:center;gap:8px}
@@ -185,6 +209,7 @@ html:has(.journey-album) body{background:#161513}
  .journey-album-footer{padding-block-start:4px}
 }
 @media(prefers-reduced-transparency:reduce){
+ .journey-stage canvas{display:none}
  .journey-album-head::before,.journey-album-footer::before{background:var(--album-matte)}
  .journey-album-head::after,.journey-album-footer::after{display:none}
 }
@@ -205,5 +230,5 @@ html:has(.journey-album) body{background:#161513}
  .journey-actions button:hover{background:var(--surface-soft)}
 }
 @media (prefers-reduced-motion:reduce){
- .journey-slide,.journey-dots span,.journey-icon{transition:none}
+ .journey-album-head,.journey-album-footer,.journey-slide,.journey-dots span,.journey-icon{transition:none}
 }

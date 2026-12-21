@@ -26,3 +26,13 @@ The original album and complete viewer both requested browser pinch zoom. The vi
 - Zoomed images pan with one finger. A remaining finger after a pinch cannot start a swipe. Returning to 1× restores horizontal swiping. The complete view keeps the zoom button. Keyboard users can zoom with +, reset with − or 0, and pan with arrows. Changing photos, closing the viewer or resizing the photo area resets the transform.
 - Gesture handling is scoped to the open album. Captions, including the byline in the complete view, keep native vertical scrolling. Form controls use at least 16px for text entry. Preserve browser zoom controls, text resizing and the viewport meta tag. No source image, caption, or zoom state is written during viewing.
 - Test with synthetic photographs only. Check both photo surfaces, caption position, browser scale, touch cancellation, focus and navigation. On a real iPhone, compare Safari and the installed app, especially pinch-to-pan, caption scrolling, keyboard focus, rotation and VoiceOver.
+
+## J6.2 — Let the Photos Speak
+
+In the album, one tap hides or restores the controls. Hidden controls are inert. Swiping preserves this mode and shows the complete composition. Escape resets zoom, restores controls, then returns to the trail. Expand beside the author opens the separate complete viewer with explicit zoom controls.
+
+A contained photo fits between the header and footer. Its backdrop uses a 16 × 24 canvas sampled from the loaded frame without a separate download or persistent storage. Reduced transparency uses a solid matte. The author initial comes from the existing display name.
+
+Long captions start at two lines. Expansion resets on photo change. Our story opens an accessible sheet only for a nonempty album note. Up to five photos use dots and longer sequences also show a counter. The accessible position remains available throughout.
+
+Device acceptance remains pending. Compare Safari and installed mode for tap versus double-tap, rotating during zoom, landscape captions, VoiceOver focus return, and bottom safe areas. Use synthetic memories only.

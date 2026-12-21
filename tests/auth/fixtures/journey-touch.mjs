@@ -30,7 +30,11 @@ export async function checkJourneyTouch(chrome,dir,url){
    await tap();await tap();
    await until("!document.querySelector('.zoomed,dialog[open]')",'second double tap resets');
    await tap();
-   await until("document.querySelector('dialog[open] img')?.naturalWidth>0",'single tap opens full view');
+   await until("document.querySelector('.journey-album-footer').inert",'single tap hides controls');
+   await tap();
+   await until("!document.querySelector('.journey-album-footer').inert",'single tap restores controls');
+   await read("document.querySelector('.journey-expand').click()");
+   await until("document.querySelector('dialog[open] img')?.naturalWidth>0",'expand opens full view');
    await pinch(380);
    await until("!!document.querySelector('.journey-viewer-image.zoomed')",'full photo accepts pinch');
    assert.equal(await scale(),1,'complete view keeps viewport fixed');
