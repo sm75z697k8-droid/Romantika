@@ -128,6 +128,7 @@ export function App(){
   },[login,gate,active,profileFlow,!!workspace]);
   const locale=profile?.locale??'en',c=shellCopy[locale],section=localizedSection(active,locale);
   const localizedProblem=problem==='Secure connection unavailable. Try again.'?c.connectionError:problem==='Sign-out could not be confirmed. Please try again.'?c.signOutError:problem;
+  const signOutFailed=problem==='Sign-out could not be confirmed. Please try again.';
   async function signOut(switchToken=''){
     if(signingOut.current)return;
     signingOut.current=true;setBusy(true);setProblem('');
@@ -157,7 +158,7 @@ export function App(){
     <button type="button" className="skip-to-main" onClick={()=>focusMain(true)}>{c.skip}</button>
     <Header locale={locale} pageTitle={section.label} notificationAction={<NotificationBell locale={profile.locale}/>}/><DesktopSidebar active={active} locale={locale}/>
     <main className={'preview-stage'+(active==='more'?' more-stage':active==='home'?' home-stage':active==='savings'?' finance-stage':'')} id="main-content" tabIndex={-1} aria-labelledby="section-title">
-      {active==='home'?<HomePage profile={profile} workspace={workspace}/>:active==='savings'?<SavingsPage locale={profile.locale}/>:active==='journey'&&journeyEnabled?<JourneyRoute locale={profile.locale}/>:active==='more'?<MorePage profileNotice={profileNotice} milestoneNotice={milestoneNotice} profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={localizedProblem} onOpen={(destination,focus)=>{returnScroll.current=window.scrollY;setReturnFocus(focus??destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
+      {active==='home'?<HomePage profile={profile} workspace={workspace}/>:active==='savings'?<SavingsPage locale={profile.locale}/>:active==='journey'&&journeyEnabled?<JourneyRoute locale={profile.locale}/>:active==='more'?<MorePage profileNotice={profileNotice} milestoneNotice={milestoneNotice} profile={profile} workspace={workspace} syncing={syncing} lastSynced={lastSynced} busy={busy} problem={signOutFailed?'':localizedProblem} signOutProblem={signOutFailed?localizedProblem:''} onOpen={(destination,focus)=>{returnScroll.current=window.scrollY;setReturnFocus(focus??destination);setProfileFlow(destination);window.scrollTo(0,0);}} onRefresh={()=>{lastActivity.current=Date.now();refreshCheck.current();}} onSignOut={()=>void signOut()} returnFocus={returnFocus} returnScroll={returnScroll.current} onFocusRestored={()=>setReturnFocus(null)}/>:<div className="section-preview" key={active}>
         <span className="preview-emblem"><section.Icon size={36} strokeWidth={1.5} aria-hidden="true"/></span>
         <small className="preview-note">{section.label} · {c.unbuilt}</small>
         <h1 id="section-title" tabIndex={-1}>{section.title}</h1>

@@ -11,7 +11,7 @@ const q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],re
 async function wait(fn,msg){for(let i=0;i<100;i++){const v=fn();if(v)return v;await pause()}throw Error(msg)}
 function App(){
  const [state,setState]=useState({locale:'en',name:'Synthetic Owner',role:'owner',busy:false,syncing:false,problem:'',lastSynced:1797000000000});config=setState;
- return <MorePage profileNotice={false} milestoneNotice={false} profile={{displayName:state.name,locale:state.locale,completedChapters:3}} workspace={{role:state.role,partnerName:'Synthetic Companion',anniversary:'2025-03-28',weddingDate:null}} syncing={state.syncing} lastSynced={state.lastSynced} busy={state.busy} problem={state.problem} onOpen={(d,f)=>actions.push([d,f])} onRefresh={()=>refreshes++} onSignOut={()=>signouts++} returnFocus={null} returnScroll={0} onFocusRestored={()=>{}}/>;
+ return <MorePage profileNotice={false} milestoneNotice={false} profile={{displayName:state.name,locale:state.locale,completedChapters:3}} workspace={{role:state.role,partnerName:'Synthetic Companion',anniversary:'2025-03-28',weddingDate:null}} syncing={state.syncing} lastSynced={state.lastSynced} busy={state.busy} problem={state.problem} signOutProblem={state.signOutProblem} onOpen={(d,f)=>actions.push([d,f])} onRefresh={()=>refreshes++} onSignOut={()=>signouts++} returnFocus={null} returnScroll={0} onFocusRestored={()=>{}}/>;
 }
 window.fetch=async()=>{throw Error('unexpected network request')};
 createRoot(host).render(<App/>);
@@ -43,6 +43,16 @@ async function run(){
  await sheet(2,'Appearance');await sheet(3,'Your account.');await sheet(4,'Private by nature.');
  row(2).click();await wait(()=>q('dialog[open]'),'appearance missing');q('.more-theme-options button:nth-child(2)').click();await wait(()=>q('.more-theme-options button:nth-child(2)')?.getAttribute('aria-pressed')==='true','dark selection committed');q('.more-dialog-out').click();await wait(()=>!q('dialog[open]')&&row(2).textContent.includes('Midnight'),'theme apply');
  check(document.activeElement===row(2),'theme apply focus');check(row(2).querySelector('.lucide-moon'),'theme icon');
+ check(row(5).querySelectorAll('.lucide-refresh-cw').length===1,'one refresh symbol');
+ check(q('.more-footer').querySelectorAll('button').length===1,'single release link');
+ q('.more-footer button').click();await wait(()=>q('dialog[open]')?.textContent.includes('Journey'),'current release');
+ q('.more-dialog-close').click();await wait(()=>!q('dialog[open]'),'release closed');
+ q('.more-signout').click();await wait(()=>q('dialog[open]'),'sign-out confirmation');
+ config(s=>({...s,signOutProblem:'Synthetic sign-out failure'}));
+ await wait(()=>q('dialog[open] [role=alert]')?.textContent==='Synthetic sign-out failure','sign-out error in sheet');
+ check(row(5).textContent.includes('Last checked'),'sign-out failure preserves refresh state');
+ q('.more-dialog-stay').click();await wait(()=>!q('dialog[open]'),'cancel sign-out');
+ config(s=>({...s,signOutProblem:''}));await pause();
  row(5).click();check(refreshes===1,'refresh callback');
  config(s=>({...s,syncing:true}));await wait(()=>row(5).disabled,'sync disabled');row(5).click();check(refreshes===1,'disabled refresh executed');check(row(5).querySelector('[role=status]').textContent==='Checking securely…','sync status');
  config(s=>({...s,syncing:false,problem:'Synthetic unavailable'}));await wait(()=>!row(5).disabled,'sync recovered');check(row(5).querySelector('[role=status]').textContent==='Connection status unavailable','error state');

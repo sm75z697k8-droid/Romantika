@@ -27,7 +27,7 @@ test('M1 actual More markup: compact geometry, bilingual roles, date states and 
    assert.ok(markup.includes('id="more-workspace-edit"'));
    assert.ok(markup.includes(locale==='en'?'aria-label="Edit our dates"':'aria-label="Ubah tarikh kita"'));
    assert.equal(markup.includes('id="more-invitation"'),role==='owner'||!!partnerName);
-   assert.ok(markup.includes(locale==='en'?'OUR MILESTONES':'DETIK PENTING KITA'));
+   assert.ok(markup.includes(locale==='en'?'Our milestones':'Detik penting kita'));
    if(partnerName)assert.ok(markup.includes(partnerName));
    if(!weddingDate)assert.ok(markup.includes(locale==='en'?'Not set yet':'Belum ditetapkan'));
    samples.push({locale,name,markup});
