@@ -140,6 +140,8 @@ async function run(){
   configure(s=>({...s,locale}));frameElement.style.width=width+'px';frameElement.style.height=(width===874?402:width===420?912:820)+'px';host.style.width='100%';document.documentElement.style.fontSize=16*scale+'px';document.documentElement.dataset.theme=theme;await pause();
   const section=q('.journey-page'),ctx=[locale,width,scale,theme].join('/');
   check(window.innerWidth===width,'viewport '+ctx);check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'page overflow '+ctx);check(section.scrollWidth<=section.clientWidth+1,'trail overflow '+ctx);
+  check(q('.journey-latest').textContent===(locale==='ms'?'Terkini':'Latest'),'localized latest '+ctx);
+  for(const e of all('.journey-shortcuts button'))check(e.clientHeight>=44&&e.scrollWidth<=e.clientWidth+1,'shortcut size '+ctx);
   for(const e of all('.journey-postcard')){check(e.getBoundingClientRect().height>=44,'tap '+ctx);check(e.scrollWidth<=e.clientWidth+1,'postcard overflow '+ctx);const a=e.getBoundingClientRect(),b=e.querySelector('.journey-print').getBoundingClientRect();check(b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1,'rotated print clearance '+ctx)}
   all('.journey-postcard')[1].click();await wait(()=>q('.journey-stage'),'album '+ctx);
   const frame=q('.journey-stage'),image=visible();
@@ -168,7 +170,7 @@ async function run(){
   check(section.scrollWidth<=section.clientWidth+1,'album overflow '+ctx);check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'album page overflow '+ctx);
   q('.journey-return').click();await wait(()=>all('.journey-postcard').length===2,'return '+ctx);cases++;
  }
- configure(s=>({...s,mode:'empty'}));await wait(()=>q('.journey-empty'),'empty state');check(!q('.journey-postcard'),'empty has fake posts');
+ configure(s=>({...s,mode:'empty'}));await wait(()=>q('.journey-empty'),'empty state');check(!q('.journey-postcard,.journey-latest'),'empty has fake posts');
  configure(s=>({...s,mode:'loading'}));await wait(()=>q('.journey-loading'),'loading state');check(!q('.journey-add'),'loading add action');
  result.textContent='J1_PASS '+cases;
 }

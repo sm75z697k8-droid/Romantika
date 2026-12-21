@@ -1,5 +1,9 @@
 # Changelog
 
+## J6.1 — Our Story, In Focus · Unreleased
+- Move capture and refresh to the journal header. Add a localized Latest shortcut with keyboard focus and access to earlier dates.
+- Enlarge postcard covers, group dates, titles and photo counts, and simplify the trail in Pearl and Midnight.
+
 ## 0.10.2.19 — Welcome Home · 22 December 2026
 - Simplify sign-in, keep the form steady during the initial check, and retain contextual invitation and session guidance.
 - Design review with UI/UX Pro Max and unslop by Damir Sokolovsky (@heydamir), CC BY 4.0, https://heydamir.design/unslop.

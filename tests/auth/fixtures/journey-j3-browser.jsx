@@ -125,6 +125,10 @@ async function run(){
  const template=rows[0];rows=[...rows,...Array.from({length:60},(_,i)=>({...template,id:key(100+i),date:'2025-03-28'})),...Array.from({length:45},(_,i)=>({...template,id:key(200+i),date:new Date(Date.UTC(2025,3,i+1)).toISOString().slice(0,10)}))];
  // Respect the API page contract for this larger synthetic fixture.
  q('.journey-sync button').click();await wait(()=>all('.journey-postcard').length===36,'bounded trail');
+ const newest=rows.map(row=>row.date).sort().at(-1);
+ q('.journey-latest').click();
+ await wait(()=>document.activeElement.querySelector('time')?.dateTime===newest&&document.activeElement.matches('.journey-postcard'),'focus latest date');
+ check(all('.journey-postcard').length===36,'bounded latest trail');
  q('.journey-more-days').click();await wait(()=>all('.journey-postcard').length===47,'remaining dates');
  all('.journey-postcard')[0].click();await wait(()=>position()==='1/62','all 62 photos reachable');
  const jump=key=>q('.journey-stage').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key}));

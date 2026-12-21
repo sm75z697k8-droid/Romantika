@@ -149,8 +149,9 @@ export function JourneyRoute({locale}:{locale:Locale}){
   {error&&!snapshot?<section className="journey-page journey-empty"><h1 id="section-title" tabIndex={-1}>{locale==='ms'?'Kisah kita, bersama.':'The story of us.'}</h1><p role="alert">{error}</p><button type="button" className="journey-add" onClick={()=>void refresh()} disabled={refreshing}>{c.retry}</button></section>:<>
    <JourneyPage locale={locale} photos={snapshot?.photos??[]} days={snapshot?.days??[]} loading={!snapshot}
     sync={<div className="journey-sync"><button className="journey-back" type="button"
+     aria-label={refreshing?c.refreshing:c.refresh} title={refreshing?c.refreshing:c.refresh}
      disabled={refreshing||!!editor} onClick={()=>void refresh()}><RefreshCw size={16} aria-hidden="true"/>
-     {refreshing?c.refreshing:c.refresh}</button></div>}
+     </button></div>}
     onAdd={snapshot?date=>open({kind:'upload',date}):undefined}
     onOptions={snapshot?(album,photo,trigger)=>open({kind:'options',album,photo},trigger):undefined}/>
   </>}
