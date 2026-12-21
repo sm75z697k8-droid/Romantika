@@ -109,6 +109,26 @@ test('C1 actual App: English/Malay, route focus and responsive shared navigation
     }
     await read("document.querySelector('#login-email').focus()");
     assert.equal(await read('document.activeElement.id'),'login-email');
+    assert.equal(await read("document.querySelector('.login-forgot').getAttribute('href')"),'/recover');
+    assert.equal(await read("document.querySelector('#login-password').autocomplete"),'current-password');
+    await read("document.querySelector('.login-eye').click()");
+    await until("document.querySelector('#login-password').type==='text'",'show password');
+    await read("document.querySelector('.login-eye').click()");
+    await until("document.querySelector('#login-password').type==='password'",'hide password');
+    await read("document.querySelector('.login-invite button').click()");
+    await until("!!document.querySelector('#activation-help a[href=\"/activate\"]')",'activation help');
+    for(const width of [320,390,430,1024]){
+     await send('Emulation.setDeviceMetricsOverride',{width,height:width===320?568:844,deviceScaleFactor:2,mobile:true});
+     for(const theme of ['light','dark'])for(const size of [16,32]){
+      await read("document.documentElement.dataset.theme='"+theme+"';document.documentElement.style.fontSize='"+size+"px'");
+      assert.equal(await read('document.documentElement.scrollWidth<=innerWidth+1'),true,'no page overflow '+[width,theme,size]);
+      assert.ok(await read("[...document.querySelectorAll('.login-field,.login-submit,.login-eye,.login-forgot,.login-invite button')].every(e=>e.getBoundingClientRect().height>=44)"));
+     }
+    }
+    await openPage(url+'login?session=ended');
+    await until("!!document.querySelector('#login-recovery-notice') && document.querySelector('.login-submit').textContent.includes('Sign in again')",'expired session');
+    await openPage(url+'login#invite='+'a'.repeat(64));
+    await until("document.querySelector('.login-subtitle')?.textContent.includes('accept your invitation')",'invitation guidance');
    });
   });
  }finally{if(server)await new Promise(resolve=>server.close(resolve));rmSync(dir,{recursive:true,force:true});}

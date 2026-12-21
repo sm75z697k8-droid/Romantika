@@ -160,3 +160,43 @@
  .login-page .login-wordmark { font-size:clamp(39px,10vw,48px); }
  .login-page .login-footer { padding-top:10px; }
 }
+
+/* Welcome Home — sign-in only. Recovery and activation share the base styles. */
+.welcome-home {
+  background:var(--bg);
+  overflow-wrap:anywhere;
+}
+.welcome-home .login-form-column > * { animation:none; }
+.welcome-home .login-form-column { animation:entrance-reveal var(--duration-normal) var(--ease-standard) both; }
+.welcome-home .login-intro { margin-bottom:24px; }
+.welcome-home .login-intro h1 { font-size:2rem; line-height:1.15; }
+.welcome-home .login-form { gap:20px; }
+.welcome-home .login-field-group { gap:8px; }
+.welcome-home .login-form label,.welcome-home .login-mobile-brand p,
+.welcome-home .login-forgot,.welcome-home .login-invite button,
+.welcome-home .login-preview-note,.welcome-home .login-recovery-notice>span { font-size:.8125rem; }
+.welcome-home .login-field {
+  min-height:52px; border-radius:16px; background:var(--surface);
+  gap:12px; box-shadow:none; scroll-margin-block:24px 100px;
+}
+.welcome-home .login-field input { letter-spacing:normal; }
+.welcome-home .login-field input::placeholder { color:var(--text-muted); opacity:1; }
+.welcome-home .login-forgot { margin-block:-16px -8px; display:flex; align-items:center; text-decoration:none; }
+.welcome-home .login-submit { min-height:52px; font-size:.9375rem; box-shadow:none; }
+.welcome-home .login-submit .login-submit-arrow { inset-inline-end:12px; background:transparent; box-shadow:none; }
+.welcome-home .login-invite { margin-top:16px; }
+.welcome-home .login-invite button { max-width:100%; overflow-wrap:anywhere; }
+.welcome-home .login-preview-note[role=alert] { color:var(--danger); }
+@media(max-width:1023px){
+  .welcome-home .login-mobile-brand { margin:clamp(12px,calc(30svh - 163px),96px) 0 clamp(24px,calc(16svh - 76px),60px); }
+  .welcome-home .login-wordmark { font-size:clamp(40px,12.4vw,48px); }
+}
+@media(max-height:740px){
+  .welcome-home .login-form { gap:16px; }
+  .welcome-home .login-forgot { margin-block:-12px -8px; }
+  .welcome-home .login-intro,.welcome-home .login-mobile-brand { margin-bottom:16px; }
+  .welcome-home .login-invite { margin-top:8px; }
+}
+@media(prefers-reduced-motion:reduce){
+  .welcome-home .login-form-column { animation:none; }
+}

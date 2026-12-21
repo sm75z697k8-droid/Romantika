@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased — More
+## 0.10.2.19 — Welcome Home · 22 December 2026
+- Simplify sign-in, keep the form steady during the initial check, and retain contextual invitation and session guidance.
+- Design review with UI/UX Pro Max and unslop by Damir Sokolovsky (@heydamir), CC BY 4.0, https://heydamir.design/unslop.
+
+## More refinements · 22 December 2026
 - Clarify workspace refresh and sign-out feedback, simplify the footer, and explain the device zoom setting in English and Bahasa Melayu.
 
 ## 0.10.2.18 — Page and photo gestures · 21 December 2026

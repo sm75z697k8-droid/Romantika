@@ -40,7 +40,7 @@ export function LoginScreen() {
     finally{setPassword('');setBusy(false);submitting.current=false;}
   }
   return (
-    <div className="login-page">
+    <div className="login-page welcome-home">
       <Header locale="en" pageTitle="Sign in"/>
       <main className="login-layout" aria-labelledby="login-title">
         <div className="login-editorial">
@@ -60,30 +60,28 @@ export function LoginScreen() {
           </div>
           {recovery&&<div className="login-recovery-notice" id="login-recovery-notice" role="status"><ShieldCheck size={22} aria-hidden="true"/><span><strong>Your session has ended.</strong><span>Sign in again to continue securely.</span></span></div>}
           <div className="login-intro">
-            <p className="login-eyebrow">Our private space</p>
             <h1 id="login-title">Welcome back, love.</h1>
-            <p className="login-subtitle">{/^#invite=[0-9a-f]{64}$/.test(window.location.hash)?"Sign in with your approved account to accept your invitation.":"Your next chapter awaits."}</p>
+            {/^#invite=[0-9a-f]{64}$/.test(window.location.hash)&&<p className="login-subtitle">Sign in with your approved account to accept your invitation.</p>}
           </div>
-          {(!ready||message)&&<div className="login-preview-note" role={message?"alert":"status"} id="login-preview-note">
+          {((!ready&&!checking)||message)&&<div className="login-preview-note" role={message?"alert":"status"} id="login-preview-note">
             <Info size={16} strokeWidth={1.7} aria-hidden="true"/>
             <span>{message||(checking?"Checking secure sign-in…":"Account access is not ready yet. Sign-in is disabled.")}</span>
           </div>}
           {!ready&&!checking&&<button type="button" className="login-status-retry" onClick={()=>setStatusAttempt(n=>n+1)}>Try secure connection again</button>}
-          <form className="login-form" onSubmit={signIn} aria-busy={busy} aria-describedby={[recovery?"login-recovery-notice":"",!ready||message?"login-preview-note":""].filter(Boolean).join(" ")||undefined}>
+          <form className="login-form" onSubmit={signIn} aria-busy={busy} aria-describedby={[recovery?"login-recovery-notice":"",(!ready&&!checking)||message?"login-preview-note":""].filter(Boolean).join(" ")||undefined}>
             <div className="login-field-group">
               <label htmlFor="login-email">Email address</label>
-              <div className="login-field"><Mail size={19} strokeWidth={1.45} aria-hidden="true"/><input id="login-email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" placeholder="Enter your email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} disabled={!ready||busy}/></div>
+              <div className="login-field"><Mail size={20} strokeWidth={1.5} aria-hidden="true"/><input id="login-email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" placeholder="Enter your email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} disabled={!ready||busy}/></div>
             </div>
             <div className="login-field-group">
               <label htmlFor="login-password">Password</label>
-              <div className="login-field"><LockKeyhole size={19} strokeWidth={1.45} aria-hidden="true"/><input id="login-password" type={visible?"text":"password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} required maxLength={1024} disabled={!ready||busy}/><button type="button" className="login-eye" aria-label={visible?"Hide password":"Show password"} aria-pressed={visible} disabled={!ready||busy} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19} strokeWidth={1.45}/>:<Eye size={19} strokeWidth={1.45}/>}</button></div>
+              <div className="login-field"><LockKeyhole size={20} strokeWidth={1.5} aria-hidden="true"/><input id="login-password" type={visible?"text":"password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} required maxLength={1024} disabled={!ready||busy}/><button type="button" className="login-eye" aria-label={visible?"Hide password":"Show password"} aria-pressed={visible} disabled={!ready||busy} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={20} strokeWidth={1.5}/>:<Eye size={20} strokeWidth={1.5}/>}</button></div>
             </div>
             <a className="login-forgot recovery-entry" href="/recover">Forgot password?</a>
-            <button className="login-submit" type="submit" disabled={!ready||busy}><span>{busy?"Signing in…":recovery?"Sign in again":"Sign in"}</span><span className="login-submit-arrow" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.65}/></span></button>
+            <button className="login-submit" aria-live="polite" type="submit" disabled={!ready||busy}><span>{checking?"Checking secure sign-in…":busy?"Signing in…":recovery?"Sign in again":"Sign in"}</span><span className="login-submit-arrow" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.65}/></span></button>
           </form>
-          <div className="login-invite"><span>Received an invitation?</span><button type="button" aria-expanded={activationHelp} aria-controls={activationHelp?"activation-help":undefined} onClick={()=>setActivationHelp(v=>!v)}>Account activation help</button></div>
+          <div className="login-invite"><button type="button" aria-expanded={activationHelp} aria-controls={activationHelp?"activation-help":undefined} onClick={()=>setActivationHelp(v=>!v)}>Need help activating your account?</button></div>
           {activationHelp&&<div className="login-preview-note" id="activation-help"><Info size={16} aria-hidden="true"/><span>Romantika is invitation-only. Ask the workspace owner to arrange your account invitation email. Open that email to activate your own account, then sign in and accept the separate workspace invitation. Never share your password. <a href="/activate">Account activation information</a></span></div>}
-          <footer className="login-footer"><span><Heart size={14} strokeWidth={1.5} aria-hidden="true"/> A private space for two.</span></footer>
         </section>
       </main>
     </div>
