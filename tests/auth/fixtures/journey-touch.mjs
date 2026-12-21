@@ -8,7 +8,7 @@ export async function checkJourneyTouch(chrome,dir,url){
     await read("localStorage.setItem('romantika.pagePinch','true')");
     await send('Page.reload');
    }
-   await until("document.documentElement.dataset.pagePinch==='"+mode+"'","album gesture preference "+mode);
+   await until("document.documentElement?.dataset.pagePinch==='"+mode+"'","album gesture preference "+mode);
    await until("document.querySelectorAll('.journey-postcard').length===2",'phone trail');
    await read("document.querySelectorAll('.journey-postcard')[1].click()");
    await until("document.querySelector('.journey-stage img')?.naturalWidth>0",'phone image');

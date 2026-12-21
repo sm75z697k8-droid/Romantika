@@ -75,11 +75,19 @@ test('C1 actual App: English/Malay, route focus and responsive shared navigation
     await until("!!document.querySelector('#login-email:enabled')",'sign-in');
     assert.equal(await read(mode),'on','preference survives a new page');
     assert.equal(await read("[...document.querySelectorAll('.login-field input')].every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)"),true);
+    // The new document must own the painted touch surface before sending input.
+    await read("requestAnimationFrame(()=>requestAnimationFrame(()=>window.loginPainted=true))");
+    await until("window.loginPainted && !document.getAnimations().some(a=>a.playState==='running')",'painted sign-in screen');
+    await read(`window.gestures=[]; for(const name of ['pointerdown','pointercancel','touchstart','touchmove']){
+     window.addEventListener(name,e=>window.gestures.push([name,e.touches?.length,e.cancelable,e.defaultPrevented,document.documentElement.dataset.pagePinch,visualViewport.scale]),{passive:true,capture:true});
+    }`);
+    const snapshot=()=>read(`[visualViewport.scale,document.documentElement.dataset.pagePinch,
+     getComputedStyle(document.documentElement).touchAction,document.elementFromPoint(195,380)?.tagName,document.activeElement?.id,
+     document.visibilityState,document.hasFocus(),navigator.maxTouchPoints,window.gestures.length]`);
+    const states=[await snapshot()];
     await pinch(380);
     await until('visualViewport.scale>1.05','opt-in pinch actually scales the page');
-    await read(`window.gestures=[]; for(const name of ['touchstart','touchmove']){
-     window.addEventListener(name,e=>window.gestures.push([name,e.touches.length,e.cancelable,e.defaultPrevented,document.documentElement.dataset.pagePinch,visualViewport.scale]),{passive:true});
-    }`);
+    states.push(await snapshot());
     for(const reset of ['touch','browser']){
      if(reset==='browser'){
       await toggle();
@@ -101,10 +109,21 @@ test('C1 actual App: English/Malay, route focus and responsive shared navigation
      }
      await until(mode+"==='off' && visualViewport.scale===1",'guard resumes at 1x via '+reset);
      await pinch(380);
-     assert.equal(await scale(),1,'immediate second pinch after '+reset+' reset '+JSON.stringify(await read('window.gestures.slice(-8)')));
-     assert.equal(await read("getComputedStyle(document.documentElement).touchAction"),'pan-x pan-y','page guard active');
+     const immediate=await snapshot();
+     states.push(immediate);
+     if(immediate[0]!==1){
+      await send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+      await until(mode+"==='off' && visualViewport.scale===1",'diagnostic reset');
+      await delay(300);
+     }
+     states.push(await snapshot());
      await pinch(380);
-     assert.equal(await scale(),1,'signed-out page fixed after paint');
+     const later=await snapshot();
+     states.push(later);
+     const details=JSON.stringify({reset,states,events:await read('window.gestures.slice(-8)')});
+     assert.equal(immediate[0],1,'second pinch immediately after reset '+details);
+     assert.equal(later[0],1,'signed-out page after paint '+details);
+     assert.equal(later[2],'pan-x pan-y','page guard active');
     }
     await read("document.querySelector('#login-email').focus()");
     assert.equal(await read('document.activeElement.id'),'login-email');
