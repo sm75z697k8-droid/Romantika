@@ -28,7 +28,7 @@ test('Mobile dock keeps native links when WebGL is unavailable and respects tran
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
   const url='http://127.0.0.1:'+server.address().port+'/?ms';
   await withMobileTouch(chrome,dir,url,async({read,send,tap,until})=>{
-   await until("!!document.querySelector('nav canvas')",'mobile glass chunk loaded');
+   await until("document.querySelectorAll('nav canvas').length===2",'mobile glass chunk loaded');
    assert.equal(await read("document.querySelector('nav').hasAttribute('data-glass-ready')"),false);
    assert.equal(await read("getComputedStyle(document.querySelector('nav')).backgroundColor!=='rgba(0, 0, 0, 0)'"),true);
    for(const id of ['savings','wedding','journey','more','home']){
@@ -37,7 +37,15 @@ test('Mobile dock keeps native links when WebGL is unavailable and respects tran
     assert.ok(r.width>=44&&r.height>=44);
     await tap(r.x+r.width/2,r.y+r.height/2);
     await until(selector+".ariaCurrent==='page'",id);
+    assert.equal(await read("document.querySelectorAll('nav [data-glass-highlight]').length"),1);
+    assert.ok(await read(selector+".querySelector('[data-glass-highlight]') !== null"));
+    assert.equal(await read(selector+".getAttribute('aria-label') === "+selector+".textContent"),true);
    }
+   await read("document.documentElement.style.fontSize='32px'");
+   await until("!document.querySelector('.bottom-nav-track canvas')",'two rows disable horizontal dragging');
+   assert.equal(await read("document.querySelectorAll('nav a').length"),5);
+   await read("document.documentElement.style.fontSize='16px'");
+   await until("!!document.querySelector('.bottom-nav-track canvas')",'lens returns for a single row');
    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
    await until("!document.querySelector('nav canvas')",'opaque dock');
    assert.equal(await read("document.querySelectorAll('nav a').length"),5);

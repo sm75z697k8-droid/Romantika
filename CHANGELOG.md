@@ -1,5 +1,8 @@
 # Changelog
 
+## Mobile dock · GlassLens (unreleased)
+- Replace the previous selection animation with the unmodified GlassLens from the same upstream revision as GlassLayer. Tap, hold or drag to select a destination. Keep named navigation links and a static highlight for large two-row layouts, reduced motion and unsupported devices.
+
 ## Mobile dock · Liquid Glass preview
 - Load clear glass for the five mobile links. Keep the existing selection bubble, native navigation, opaque accessibility settings and CSS frost without WebGL2.
 - Vendor the unmodified MIT-licensed GlassLayer, engine and DOM snapshot from bilalgursen/liquid-glass at eb79ea775ff7f099145a2731c4468dc756337fbf.
