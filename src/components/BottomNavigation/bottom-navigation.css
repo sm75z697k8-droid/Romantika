@@ -1,8 +1,8 @@
-/* The original frost remains until the mobile glass surface has drawn. */
+/* Keep the fixed surface live even during elastic scrolling. */
 .bottom-nav {
   --dock-surface: #FCF9FB;
   --dock-glass: rgba(252,249,251,.61);
-  --dock-border: rgb(52 48 57 / .15);
+  --dock-border: rgb(52 48 57 / .12);
   --dock-shine: rgb(255 255 255 / .78);
   --dock-muted: #25151F;
   --dock-active: #650000;
@@ -23,7 +23,7 @@
 :root[data-theme='dark'] .bottom-nav {
   --dock-surface: #2B1825;
   --dock-glass: rgba(43,24,37,.67);
-  --dock-border: rgb(248 243 247 / .15);
+  --dock-border: rgb(248 243 247 / .12);
   --dock-shine: rgb(255 255 255 / .13);
   --dock-muted: #FFFFFF;
   --dock-active: #F8F3F7;
@@ -35,7 +35,7 @@
   :root:not([data-theme]) .bottom-nav {
     --dock-surface: #2B1825;
     --dock-glass: rgba(43,24,37,.67);
-    --dock-border: rgb(248 243 247 / .15);
+    --dock-border: rgb(248 243 247 / .12);
     --dock-shine: rgb(255 255 255 / .13);
     --dock-muted: #FFFFFF;
     --dock-active: #F8F3F7;
@@ -61,12 +61,6 @@
   content: "";
   position: absolute; inset: 0; border-radius: inherit;
   box-shadow: inset 0.6px 1.4px 2px var(--dock-shine);
-  pointer-events: none;
-}
-.bottom-nav[data-glass-ready]::before {
-  content: "";
-  position: absolute; inset: -1px; border-radius: inherit;
-  box-shadow: var(--dock-shadow);
   pointer-events: none;
 }
 @media (prefers-contrast: more), (forced-colors: active), print {

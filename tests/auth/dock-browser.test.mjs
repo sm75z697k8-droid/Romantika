@@ -28,10 +28,16 @@ test('Mobile dock keeps native links when WebGL is unavailable and respects tran
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
   const url='http://127.0.0.1:'+server.address().port+'/?ms';
   await withMobileTouch(chrome,dir,url,async({read,send,tap,until})=>{
-   await until("document.querySelectorAll('nav canvas').length===2",'mobile glass chunk loaded');
+   await until("!!document.querySelector('.bottom-nav-track canvas')",'mobile selection lens loaded');
    assert.equal(await read("document.querySelector('nav').hasAttribute('data-glass-ready')"),false);
    assert.equal(await read("getComputedStyle(document.querySelector('nav')).backgroundColor!=='rgba(0, 0, 0, 0)'"),true);
    await until("document.querySelectorAll('[data-control-glass] canvas').length===2",'utility glass mounted');
+   for(const y of [800,120,650,0]){
+    await read("window.scrollTo({top:"+y+",behavior:'instant'})");
+    await until(y===0?"scrollY===0":"scrollY>0",'dock scroll position');
+    assert.equal(await read("document.querySelector('nav > canvas')===null"),true,'no cached outer surface');
+    assert.match(await read("getComputedStyle(document.querySelector('nav')).backdropFilter"),/blur/);
+   }
    const back=await read("document.querySelector('button[data-control-glass]').getBoundingClientRect().toJSON()");
    assert.ok(back.width>=44&&back.height>=44);
    await read("window.exits=[];document.addEventListener('animationstart',e=>{if(e.animationName==='back-exit')window.exits.push(e.pseudoElement)})");

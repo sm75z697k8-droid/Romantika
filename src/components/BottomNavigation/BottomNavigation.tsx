@@ -5,23 +5,14 @@ import './bottom-navigation.css';
 
 type Props = { active: SectionId; locale?:ShellLocale };
 
-// Keep the light fixed as a finger moves. The dock CSS supplies a single
-// contact shadow for both the rendered glass and the low-transparency surface.
-const dockOptics = {
-  cursorLight: false, shadow: 0,
-  bevel: 0.48, rim: 0.22, rimWidth: 0.62, fresnel: 0.24,
-  inner: 0.18, reflection: 0.35, caustic: 0.08, mirror: 0.16,
-  outlineColor: '#343039', outlineAlpha: 0.19, outlineWidth: 0.7,
-  dark: { tint: 0.67, outlineColor: '#F8F3F7', outlineAlpha: 0.17 },
-};
-
+// A fixed dock needs the compositor's live backdrop during momentum scrolling.
+// Only the moving selection lens samples the tab track.
 type Glass = {
-  Layer: typeof import('../liquid-glass/glass-layer').GlassLayer;
   Lens: typeof import('../liquid-glass/glass-lens').GlassLens;
 };
 
 // Load the renderer only for a visible mobile dock. Keep navigation independent
-// of chunk availability, GPU support and the first painted glass frame.
+// of chunk availability, GPU support and the first lens frame.
 function useDockGlass() {
   const [glass, setGlass] = useState<Glass>();
   useEffect(() => {
@@ -31,9 +22,9 @@ function useDockGlass() {
     const enabled = () => mounted && media.matches && !opaque.matches;
     function sync() {
       if (!enabled()) return setGlass(undefined);
-      Promise.all([import('../liquid-glass/glass-layer'), import('../liquid-glass/glass-lens')])
-      .then(([{ GlassLayer }, { GlassLens }]) => {
-        if (enabled()) setGlass({ Layer: GlassLayer, Lens: GlassLens });
+      import('../liquid-glass/glass-lens')
+      .then(({ GlassLens }) => {
+        if (enabled()) setGlass({ Lens: GlassLens });
       }).catch(() => { /* The CSS surface remains fully functional offline. */ });
     }
     sync();
@@ -67,8 +58,7 @@ export function BottomNavigation({ active,locale='en' }: Props) {
   }, []);
 
   return (
-    <nav data-glass-host="" className="bottom-nav" aria-label={shellCopy[locale].navigation}>
-      {glass && <glass.Layer material="clear" optics={dockOptics} tint={0.61} blur={1.6} swell={false} pull={false}/>}
+    <nav className="bottom-nav" aria-label={shellCopy[locale].navigation}>
       <div ref={track} data-glass-host="" className="bottom-nav-track">
         {glass && !wrapped && <glass.Lens value={active} orientation="horizontal"/>}
         {sections.map(({ id, Icon }) => {

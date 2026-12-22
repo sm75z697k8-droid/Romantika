@@ -8,8 +8,8 @@ const optics = {
   cursorLight:false, shadow:0.24, shadowOffset:0.38, shadowSoftness:0.65,
   bevel:0.58, rim:0.46, rimWidth:0.7, inner:0.25, fresnel:0.36,
   caustic:0.13, mirror:0.18, reflection:0.5,
-  outlineColor:'#38202F', outlineAlpha:0.19, outlineWidth:0.75,
-  dark:{outlineColor:'#FFFFFF',outlineAlpha:0.24},
+  outlineColor:'#38202F', outlineAlpha:0.16, outlineWidth:0.75,
+  dark:{outlineColor:'#FFFFFF',outlineAlpha:0.21},
 };
 
 // Use the same first-child GlassLayer as the kit's clear button. Keep native

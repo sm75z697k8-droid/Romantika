@@ -1,5 +1,8 @@
 # Changelog
 
+## Live dock backdrop
+- Use the live page under the fixed dock during fast scrolling, retain the animated glass selection lens and soften the dock and utility control outlines.
+
 ## Mobile control spacing
 - Keep Savings and More controls accessible while scrolling. Give Home and album actions more room, separate password recovery from the input and compact the Wedding introduction on short screens.
 
