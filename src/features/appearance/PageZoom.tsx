@@ -37,7 +37,35 @@ export function setPagePinch(next: boolean) {
   update(next);
 }
 
+// A dialog can hand focus back after a tap and still match :focus-visible.
+// Keep the actual focus for navigation. Only change how actions are painted.
+function usePointerFocus() {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    function reset() { delete root.dataset.pointerFocus; }
+    function pointer(event: PointerEvent) {
+      if (event.isPrimary && event.button === 0) root.dataset.pointerFocus = '';
+    }
+    function activate(event: MouseEvent) {
+      // Keyboard and assistive activations can arrive without a pointer.
+      if (event.isTrusted && event.detail === 0) reset();
+    }
+    window.addEventListener('pointerdown', pointer, true);
+    window.addEventListener('keydown', reset, true);
+    window.addEventListener('click', activate, true);
+    window.addEventListener('blur', reset);
+    return () => {
+      window.removeEventListener('pointerdown', pointer, true);
+      window.removeEventListener('keydown', reset, true);
+      window.removeEventListener('click', activate, true);
+      window.removeEventListener('blur', reset);
+      reset();
+    };
+  }, []);
+}
+
 export function usePageGestures() {
+  usePointerFocus();
   const allow = usePagePinch();
   useLayoutEffect(() => {
     const root = document.documentElement;

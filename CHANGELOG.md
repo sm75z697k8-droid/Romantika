@@ -1,5 +1,8 @@
 # Changelog
 
+## Pointer focus · Unreleased
+- Keep restored button and link focus after taps without a lingering rectangle. Preserve keyboard outlines, high contrast mode, form fields and selected controls.
+
 ## J6.4 — Memory editing
 - Separate uploader controls from shared album actions and show the selected photo when editing a caption or moving it.
 - Choose a cover from paged thumbnails or restore automatic selection. Confirm discards and preserve stale drafts for review.

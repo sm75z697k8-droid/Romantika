@@ -12,6 +12,20 @@ export async function checkJourneyTouch(chrome,dir,url){
    await until("document.querySelectorAll('.journey-postcard').length===2",'phone trail');
    await read("document.querySelectorAll('.journey-postcard')[1].click()");
    await until("document.querySelector('.journey-stage img')?.naturalWidth>0",'phone image');
+   const tapControl=async selector=>{
+    const bounds=await read("document.querySelector("+JSON.stringify(selector)+").getBoundingClientRect().toJSON()");
+    await tap(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+   };
+   await tapControl('.journey-story');
+   await until("!!document.querySelector('dialog[open] .romantika-sheet-close')",'story opens by touch');
+   await until("document.querySelector('dialog[open]').getAnimations().every(a=>a.playState!=='running')",'story sheet settled');
+   await tapControl('dialog[open] .romantika-sheet-close');
+   await until("!document.querySelector('dialog[open]')&&document.activeElement.matches('.journey-story')",'touch close restores focus');
+   assert.equal(await read("getComputedStyle(document.activeElement).outlineStyle"),'none','no touch rectangle');
+   assert.equal(await read("document.documentElement.hasAttribute('data-pointer-focus')"),true);
+   for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+   await until("document.activeElement.matches('.journey-prev:focus-visible')",'keyboard navigation resumes');
+   assert.equal(await read("getComputedStyle(document.activeElement).outlineStyle"),'solid','keyboard outline preserved');
    const caption="document.querySelector('.journey-caption').getBoundingClientRect()";
    const box=await read(caption+'.toJSON()');
    assert.equal(await scale(),1);

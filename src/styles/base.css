@@ -3,6 +3,14 @@ html,body,#root { margin:0; min-height:100%; }
 body { background:var(--bg); color:var(--text); font:400 1rem/1.5 var(--font-ui); }
 button { font:inherit; color:inherit; }
 button:focus-visible,a:focus-visible { outline:2px solid var(--focus); outline-offset:4px; }
+/* Only suppress the lingering pointer outline. Preserve field focus, selection
+   borders, high contrast mode and the keyboard-only skip link. */
+@media (forced-colors: none) {
+  :root[data-pointer-focus] :is(button, a[href], [role="button"], summary):focus:not(.skip-to-main),
+  :root[data-pointer-focus] .home-countdown a:focus::after {
+    outline: none;
+  }
+}
 .preview-stage { max-width:1080px; margin:0 auto; padding:clamp(42px,10vw,100px) max(24px,env(safe-area-inset-left)); }
 .preview-stage small { color:var(--text-muted); font-size:11px; letter-spacing:.18em; font-weight:600; text-transform:uppercase; }
 .preview-stage h1 { font:italic 500 clamp(36px,7vw,56px)/1.06 var(--font-display); margin:14px 0; }
