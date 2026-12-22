@@ -1,14 +1,19 @@
 # Changelog
 
+## J6.4 — Memory editing
+- Separate uploader controls from shared album actions and show the selected photo when editing a caption or moving it.
+- Choose a cover from paged thumbnails or restore automatic selection. Confirm discards and preserve stale drafts for review.
+- Adapt the sheets to keyboard height, safe areas and reduced motion in English and Malay.
+
 ## J6.3 — Visual photo uploader
 - Review local thumbnails, add more photos or remove unsaved selections before uploading to one shared date.
 - Show confirmed progress, retry one unconfirmed photo or all remaining photos, and reuse prepared request keys. Keep the existing limits of 12 photos and 20 MB per original.
 
-## J6.2 — Let the Photos Speak · Unreleased
+## J6.2 — Let the Photos Speak
 - Tap the photo to hide or restore controls and use Expand for the complete viewer. Keep swiping in either album mode.
 - Add an uploader initial, adaptive backdrop, expandable captions and a separate Our story sheet in English and Malay.
 
-## J6.1 — Our Story, In Focus · Unreleased
+## J6.1 — Our Story, In Focus
 - Move capture and refresh to the journal header. Add a localized Latest shortcut with keyboard focus and access to earlier dates.
 - Enlarge postcard covers, group dates, titles and photo counts, and simplify the trail in Pearl and Midnight.
 
