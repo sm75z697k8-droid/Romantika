@@ -181,7 +181,7 @@
 }
 .welcome-home .login-field input { letter-spacing:normal; }
 .welcome-home .login-field input::placeholder { color:var(--text-muted); opacity:1; }
-.welcome-home .login-forgot { margin-block:-16px -8px; display:flex; align-items:center; text-decoration:none; }
+.welcome-home .login-forgot { margin-block:-12px -8px; display:flex; align-items:center; text-decoration:none; }
 .welcome-home .login-submit { min-height:52px; font-size:.9375rem; box-shadow:none; }
 .welcome-home .login-submit .login-submit-arrow { inset-inline-end:12px; background:transparent; box-shadow:none; }
 .welcome-home .login-invite { margin-top:16px; }
@@ -193,7 +193,7 @@
 }
 @media(max-height:740px){
   .welcome-home .login-form { gap:16px; }
-  .welcome-home .login-forgot { margin-block:-12px -8px; }
+  .welcome-home .login-forgot { margin-block:-8px -8px; }
   .welcome-home .login-intro,.welcome-home .login-mobile-brand { margin-bottom:16px; }
   .welcome-home .login-invite { margin-top:8px; }
 }

@@ -79,3 +79,22 @@
 .section-preview p{font-size:1rem;line-height:1.55;margin:0 auto 28px}
 .section-preview a{display:inline-flex;justify-content:center;align-items:center;min-height:48px;padding:12px 24px;background:var(--accent);color:var(--bg);font:600 .9375rem/1.4 var(--font-ui);text-decoration:none;border-radius:var(--radius-pill)}
 .section-preview a:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+
+/* Keep mobile controls clear of fixed chrome, including keyboard navigation. */
+@media (max-width: 1023px) {
+  html:has(.app-shell) {
+    scroll-padding-block: calc(76px + env(safe-area-inset-top, 0px)) calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-shell:has(> .finance-stage, > .more-stage) > .app-header {
+    position: relative;
+  }
+  html:has(.app-shell > :is(.finance-stage, .more-stage)) {
+    scroll-padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+}
+@media (max-width: 1023px) and (max-height: 700px) {
+  .app-shell > .preview-stage:has(> .section-preview) { padding-top: 16px; }
+  .app-shell .section-preview { margin-top: 12px; }
+}
+.duet-fund .duet-fund-heading > .finance-info { margin-inline-end: 8px; }
+.journey-album .journey-album-head .album-tools { gap: 8px; }

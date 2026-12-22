@@ -1,6 +1,9 @@
 # Changelog
 
-## Mobile Back navigation (unreleased)
+## Mobile control spacing
+- Keep Savings and More controls accessible while scrolling. Give Home and album actions more room, separate password recovery from the input and compact the Wedding introduction on short screens.
+
+## Mobile Back navigation
 - Slide the outgoing page right when returning from Journey albums, account details and settings. Preserve native history, modal confirmation, focus and scroll restoration. Use instant navigation with reduced motion or without View Transitions.
 
 ## Glass controls and a clearer dock
