@@ -90,18 +90,28 @@
   gap: 1px; padding: 3px 0; border-radius: 999px;
 }
 .bottom-nav-icon,.bottom-nav-label { position: relative; z-index: 1; }
+/* The glass follows this same 1 / 1.15 / 1.30 / 1.15 / 1 profile.
+   Do not enlarge the links or move their hit regions. */
+@container dock (width > 16.95rem) {
+  .bottom-nav-link:is([href="#savings"],[href="#journey"]) .bottom-nav-indicator { inset-inline: -7.5%; }
+  .bottom-nav-link[href="#wedding"] .bottom-nav-indicator { inset-inline: -15%; }
+}
+.bottom-nav-icon > svg { grid-area: 1 / 1; }
+.bottom-nav-icon [data-lens-fill] { opacity: 0; }
+.bottom-nav-track:not([data-glass-moving]) .bottom-nav-link[aria-current] .bottom-nav-icon > svg { opacity: 0; }
+.bottom-nav-track:not([data-glass-moving]) .bottom-nav-link[aria-current] .bottom-nav-icon [data-lens-fill] { opacity: 1; }
 /* Match the lens measurement and colour through the entire spring. */
 .bottom-nav-track[data-glass-moving] .bottom-nav-indicator { opacity: 0; }
-.bottom-nav-track[data-glass-traveling] .bottom-nav-link[aria-current] :is(.bottom-nav-icon,.bottom-nav-label) {
+.bottom-nav-track[data-glass-moving] .bottom-nav-link[aria-current] :is(.bottom-nav-icon,.bottom-nav-label) {
   color: var(--dock-muted); transition: none;
 }
 .bottom-nav-icon {
   display: grid; place-items: center; height: 26px; width: 36px;
-  transition: transform 260ms cubic-bezier(.2,.85,.25,1.18), color var(--duration-fast);
+  transition: transform 180ms ease-out;
 }
 .bottom-nav-link[aria-current='page'] { color: var(--dock-active); }
 .bottom-nav-link[aria-current='page'] .bottom-nav-icon {
-  color: var(--dock-icon-active); transform: translateY(-1px) scale(1.06);
+  color: var(--dock-icon-active);
 }
 .bottom-nav-link:active .bottom-nav-icon { transform: scale(.91); }
 .bottom-nav-label {

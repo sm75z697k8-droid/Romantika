@@ -28,9 +28,9 @@
 // release to select. While the lens is visible the container carries:
 //   data-glass-moving     — hide the flat highlight:  [[data-glass-moving]_&]:opacity-0
 //   data-glass-traveling  — paint the selected label as unselected, so it reads under clear glass
-// Without WebGL2 or with reduced motion the highlight simply jumps. COPY VERBATIM. MIT.
+// Without WebGL2 or with reduced motion the highlight simply jumps. MIT. Romantika dock adaptations use data-dock-lens.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { drawAround } from './dom-snapshot'
 import { GlassStyles } from './glass-layer'
@@ -107,6 +107,22 @@ function paintOptions(
     const y = r.top - o.top
     if (el instanceof SVGSVGElement) {
       if (r.width < 1 || r.height < 1) return
+      // The shader masks both textures to the actual curved outline. Paint the
+      // solid variant on both so the fill follows every pixel of the moving rim.
+      if (el.hasAttribute('data-lens-fill')) return
+      const path = el.parentElement?.querySelector('[data-lens-fill] path')?.getAttribute('d')
+      if (path) {
+        const shape = new Path2D(path)
+        for (const ctx of [back, front]) {
+          ctx.save()
+          ctx.translate(x, y)
+          ctx.scale(r.width / 24, r.height / 24)
+          ctx.fillStyle = getComputedStyle(root).getPropertyValue('--dock-icon-active').trim() || selectedColor
+          ctx.fill(shape, 'evenodd')
+          ctx.restore()
+        }
+        return
+      }
       drawSvg(back, el, through(st.color), x, y, r.width, r.height, redraw)
       drawSvg(front, el, selectedColor, x, y, r.width, r.height, redraw)
       return
@@ -174,6 +190,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     const ctx = canvas?.getContext('2d')
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !root || !ctx || !engine) return
+    const dock = root.hasAttribute('data-dock-lens')
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     let target: Box | null = null
@@ -316,7 +333,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           const near = nearest(px, py, all)
           if (near && all.length) goal = clampGoal(px, py, all, near, target.r)
         } else if (apart) goal = { x: mx.x, y: my.x, w: mw.x, h: mh.x, r: target.r } // Let go, it stays where it appeared.
-        const spring = dragging ? SPRINGS.drag : SPRINGS.slide
+        const spring = !dock ? (dragging ? SPRINGS.drag : SPRINGS.slide)
+          : dragging ? { omega: 38, zeta: 0.82 } : { omega: 18, zeta: 0.66 }
         const a = stepSpring(mx, goal.x, spring, dt)
         const b = stepSpring(my, goal.y, spring, dt)
         const c = stepSpring(mw, goal.w, spring, dt)
@@ -361,7 +379,13 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         // The optics follow the lens's own height, so they scale as it changes size.
         const unit = (mh.x / OPTION_UNITS) * s
         const swell = 1 + TRAVEL_H * p
-        const hx = (mw.x / 2) * (1 + TRAVEL_W * p) * s
+        // Interpolate across the physical track, including tabs crossed on a long tap.
+        // Limit overshoot at the outside edges without stopping the spring.
+        const mid = box.width / 2
+        const x = dock ? clamp(mx.x, mw.x / 2 - 2, box.width - mw.x / 2 + 2) : mx.x
+        const center = dock ? clamp(1 - Math.abs(x - mid) / Math.max(1, mid - mw.x / 2)) : 0
+        const width = dock ? 1 + 0.30 * center + 0.08 * p : 1 + TRAVEL_W * p
+        const hx = (mw.x / 2) * width * s
         const hy = (mh.x / 2) * swell * s
         const bevel = lerp(OPTION_UNITS * 0.42, 62 * OPTICS, pc)
         const pill = target.r === null
@@ -373,7 +397,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           width: root.offsetWidth + 2 * padX,
           height: root.offsetHeight + padTop + padBottom,
           unit,
-          cx: padX + mx.x,
+          cx: padX + x,
           cy: padTop + my.x,
           hx,
           hy,
@@ -399,9 +423,9 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
                 engine.wake()
               })
             },
-            refract: lerp(6, 37, pc) * OPTICS * lerp(0.06, 1, pc),
-            magnify: 0.12 * pc,
-            dispersion: 0.12 * pc,
+            refract: lerp(6, dock ? 8 : 37, pc) * OPTICS * lerp(0.06, 1, pc),
+            magnify: (dock ? 0.02 : 0.12) * pc,
+            dispersion: (dock ? 0.07 : 0.12) * pc,
             blurCenter: lerp(0.35, 4, frost),
             blurEdge: lerp(2.2, 4, frost),
             frost,
@@ -421,7 +445,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
               })
             },
           },
-          screenX: box.left + mx.x,
+          screenX: box.left + x,
           screenY: box.top + my.x,
         }
       },
@@ -513,6 +537,12 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       const y = dragY ?? downY
       const near = nearest(x, y, all)
       if (!near) return
+      if (dock) {
+        start()
+        dragX = x
+        engine.wake()
+        return
+      }
       place(clampGoal(x, y, all, near, target.r))
       bud.x = bud.v = 0
       press.x = 1
@@ -548,6 +578,16 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       }
       engine.wake()
     }
+    // Touch browsers can dispatch a compatibility click back to the
+    // original link after a drag has already selected a different one.
+    let ignoreClick = false
+    const afterDrag = (e: MouseEvent) => {
+      if (ignoreClick && e.isTrusted && e.detail > 0) {
+        ignoreClick = false
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
     const onUp = (e: PointerEvent) => {
       if (e.pointerId !== finger) return
       finger = -1
@@ -558,6 +598,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       holdTimer = 0
       pressed = false
       if (moved && (dragX !== null || dragY !== null) && e.type === 'pointerup') {
+        ignoreClick = dock
         const near = nearest(dragX ?? mx.x, dragY ?? my.x)
         if (near && !near.el.querySelector('[data-glass-highlight]')) {
           near.el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
@@ -574,6 +615,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       engine.wake()
     }
     const onDown = (e: PointerEvent) => {
+      ignoreClick = false
       byKey = false
       if (e.button !== 0 || finger !== -1 || reduced.matches || !target || !view.visible) return
       const option = e.target instanceof Element ? e.target.closest('[role="radio"], [role="tab"]') : null
@@ -605,6 +647,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     const onDragStart = (e: DragEvent) => {
       if (finger !== -1) e.preventDefault()
     }
+    root.addEventListener('click', afterDrag, true)
     root.addEventListener('pointerdown', onDown)
     root.addEventListener('keydown', onKey, { capture: true })
     root.addEventListener('dragstart', onDragStart)
@@ -629,6 +672,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       io.disconnect()
       ro.disconnect()
       mo.disconnect()
+      root.removeEventListener('click', afterDrag, true)
       root.removeEventListener('pointerdown', onDown)
       root.removeEventListener('keydown', onKey, { capture: true })
       root.removeEventListener('dragstart', onDragStart)
@@ -645,7 +689,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     }
   }, [disabled, orientation])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     syncRef.current?.(true)
   }, [value])
 

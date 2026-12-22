@@ -1,5 +1,8 @@
 # Changelog
 
+## Adaptive mobile dock
+- Widen the lens toward the middle, spring into place after taps and drags, and reveal filled icons only under the lens. Keep the live backdrop and native link targets.
+
 ## Live dock backdrop
 - Use the live page under the fixed dock during fast scrolling, retain the animated glass selection lens and soften the dock and utility control outlines.
 
