@@ -91,7 +91,11 @@ async function run(){
  await scenario('dock retargets without accumulated animations',async()=>{
   for(const tab of ['savings','more','wedding','journey','home'])set('T',tab);
   check(document.querySelector('.bottom-nav-link[aria-current="page"]').getAttribute('href')==='#home','active link');
-  const bubble=document.querySelector('.bottom-nav-indicator span');check(bubble.getAnimations().length<=(reduce?0:1),'accumulated dock animations');await wait(()=>bubble.getAnimations().every(a=>a.playState==='finished'||a.playState==='idle'),'dock animation did not settle');
+  const bubble=document.querySelector('.bottom-nav-track [data-glass-highlight]');check(bubble.getAnimations().length<=(reduce?0:1),'accumulated dock animations');await wait(()=>bubble.getAnimations().every(a=>a.playState==='finished'||a.playState==='idle'),'dock animation did not settle');
+  const track=bubble.closest('.bottom-nav-track');
+  check(track.querySelectorAll('[data-glass-highlight]').length===1 && bubble.closest('a').getAttribute('href')==='#home','one highlight on the final link');
+  check(track.querySelectorAll('canvas').length<=1,'duplicate lenses');
+  await wait(()=>!track.hasAttribute('data-glass-moving'),'lens did not settle');
   check(bubble.getAnimations().length<=1,'animation retained across transitions');
  });
  // Actual Savings page, no backend writes. Simulate keyboard viewport events,

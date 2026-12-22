@@ -42,7 +42,7 @@ window.r1={
  theme(t){document.documentElement.dataset.theme=t;},
  async locale(lang){profile={...profile,locale:lang};document.dispatchEvent(new Event('visibilitychange'));for(let i=0;i<100&&document.documentElement.lang!==lang;i++)await pause(30);if(document.documentElement.lang!==lang)throw Error('locale');},
  colors(){
-  const dock=q('.bottom-nav'),bubble=q('.bottom-nav-indicator span'),active=q('.bottom-nav-link[aria-current="page"]'),inactive=q('.bottom-nav-link:not([aria-current])'),style=getComputedStyle(dock),bg=rgb(style.backgroundColor),fg=rgb(getComputedStyle(active).color),icon=rgb(getComputedStyle(active.querySelector('.bottom-nav-icon')).color),muted=rgb(getComputedStyle(inactive).color),stops=colors(getComputedStyle(bubble).backgroundImage);
+  const dock=q('.bottom-nav'),bubble=q('.bottom-nav-track [data-glass-highlight]'),active=q('.bottom-nav-link[aria-current="page"]'),inactive=q('.bottom-nav-link:not([aria-current])'),style=getComputedStyle(dock),bg=rgb(style.backgroundColor),fg=rgb(getComputedStyle(active).color),icon=rgb(getComputedStyle(active.querySelector('.bottom-nav-icon')).color),muted=rgb(getComputedStyle(inactive).color),stops=colors(getComputedStyle(bubble).backgroundImage);
   if(stops.length!==3)throw Error('unexpected gradient '+getComputedStyle(bubble).backgroundImage);
   const backdrops=[[0,0,0],[255,255,255]].map(x=>mix(bg,x));
   const actual=backdrops.flatMap(base=>stops.map(stop=>mix(stop,base)));

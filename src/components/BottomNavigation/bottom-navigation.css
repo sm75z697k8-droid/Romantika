@@ -6,7 +6,7 @@
   --dock-muted: #594653;
   --dock-active: #650000;
   --dock-icon-active: #650000;
-  --dock-indicator: #EDE3EB;
+  --dock-indicator: #EDE3EB linear-gradient(135deg,#EBDEDF,#EDE5EA,#E6DDEB);
   --bubble-highlight: rgba(255,255,255,.34);
   --bubble-glow: #5B2A860D;
   --dock-shadow: 0 5px 24px rgba(31,11,22,.055);
@@ -28,7 +28,7 @@
   --dock-muted: #DAC3CF;
   --dock-active: #F8F3F7;
   --dock-icon-active: #D8C7E8;
-  --dock-indicator: #482943;
+  --dock-indicator: #482943 linear-gradient(135deg,#492436,#3D2139,#4C2E59);
   --bubble-highlight: rgba(255,255,255,.055);
   --bubble-glow: #9861D110;
   --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
@@ -41,7 +41,7 @@
     --dock-muted: #DAC3CF;
     --dock-active: #F8F3F7;
     --dock-icon-active: #D8C7E8;
-    --dock-indicator: #482943;
+    --dock-indicator: #482943 linear-gradient(135deg,#492436,#3D2139,#4C2E59);
     --bubble-highlight: rgba(255,255,255,.055);
     --bubble-glow: #9861D110;
     --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
