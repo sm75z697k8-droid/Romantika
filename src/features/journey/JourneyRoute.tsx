@@ -1,3 +1,4 @@
+import {GlassButton} from '../../components/GlassButton';
 import {type RefObject,useLayoutEffect,useCallback,useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,Check,CircleCheck,Clock3,LoaderCircle,LockKeyhole,Plus,RotateCcw,X,BookOpen,CalendarDays,ImagePlus,Pencil,RefreshCw} from 'lucide-react';
 import {useSheetMotion} from '../../components/SettingsEditor/useSheetMotion';
@@ -126,7 +127,7 @@ function UploadEditor({date:initial,c,ms,onFinish,onClose,onDenied}:{date?:strin
   onSubmit={e=>{e.preventDefault();if(!items.length)picker.current?.click();else if(!complete)void run()}}>
   <div className="upload-body">
    <header><h2 id="upload-heading">{title}</h2>
-    {!busy&&!started&&<button type="button" className="upload-close" aria-label={c.cancel} onClick={onClose}><X size={18}/></button>}
+    {!busy&&!started&&<GlassButton type="button" className="upload-close" aria-label={c.cancel} onClick={onClose}><X size={18}/></GlassButton>}
    </header>
    <label className="upload-date"><span><CalendarDays size={18} aria-hidden="true"/>{c.date}</span>
     <input type="date" min="1900-01-01" max={today()} value={date} required disabled={!!initial||started||busy} onChange={e=>setDate(e.target.value)}/>
@@ -280,7 +281,7 @@ function MemoryEditor({editor,locale,trigger,onFinish,onClose,onDenied}:{editor:
   <form className="journey-form memory-form" hidden={confirm} onSubmit={e=>{e.preventDefault();void save()}}>
    <div className="memory-body">
     <header className="memory-line"><h2 ref={heading} id="memory-heading" tabIndex={-1}>{headingText}</h2>
-     <button ref={cancel} className="journey-back romantika-sheet-close" type="button" aria-label={c.cancel} disabled={busy} onClick={dismiss}><X size={18}/></button>
+     <GlassButton ref={cancel} className="journey-back romantika-sheet-close" type="button" aria-label={c.cancel} disabled={busy} onClick={dismiss}><X size={18}/></GlassButton>
     </header>
     {album?<time dateTime={date}>{memoryDate(date,locale)}</time>:<div className="memory-reference">
      <Picture photo={editor.photo} missing={c.photo}/>

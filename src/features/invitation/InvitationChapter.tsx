@@ -1,3 +1,4 @@
+import {GlassButton} from '../../components/GlassButton';
 import {recoveryUrl} from '../auth/session-navigation';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {ArrowRight,Clock,ShieldCheck,LockKeyhole,Mail,Share2,Copy,Heart,RefreshCw,XCircle,LoaderCircle,Ellipsis,Check,KeyRound,UserRound,ChevronRight,CircleHelp} from 'lucide-react';
@@ -87,7 +88,7 @@ export function OwnerInvitationChapter({locale,displayName,joining,token,signing
    <button className="chapter-primary" disabled={disabled||!email.trim()} type="submit">{busy?c.busy:emailEnabled?v.ready:replaceMode||status==='expired'||status==='revoked'?c.replace:c.create}<span>{busy?<LoaderCircle size={19} className="workspace-saving-icon"/>:<ArrowRight size={19}/>}</span></button>
    {replaceMode&&<button type="button" className="chapter-secondary" disabled={disabled} onClick={()=>{setReplaceMode(false);setEmail(invite?.email??'');}}>{locale==='ms'?'Kembali':'Back'}</button>}
   </form>:<>
-   <div className="invite-progress-card"><div className="invite-progress-head"><span className="invite-step-icon"><Mail size={22}/></span><div><h2>{emailLabels.prepared}</h2><p>{invite?.email}</p></div><button type="button" className="invite-menu" aria-label={c.manage} disabled={disabled} onClick={e=>{manageTrigger.current=e.currentTarget;setManage(true);}}><Ellipsis size={23}/></button></div>
+   <div className="invite-progress-card"><div className="invite-progress-head"><span className="invite-step-icon"><Mail size={22}/></span><div><h2>{emailLabels.prepared}</h2><p>{invite?.email}</p></div><GlassButton type="button" className="invite-menu" aria-label={c.manage} disabled={disabled} onClick={e=>{manageTrigger.current=e.currentTarget;setManage(true);}}><Ellipsis size={23}/></GlassButton></div>
     <ol className="invite-progress-steps">{[{label:v.prepared,note:locale==='ms'?'Pautan peribadi dicipta':'Private link created',done:true,Icon:Check},{label:emailLabels.label,note:emailLabels[emailView.state],done:emailView.complete,Icon:Mail},{label:v.activated,note:progress?.activated?v.accepted:v.waiting,done:progress?.activated===true,Icon:KeyRound},{label:v.connected,note:v.awaiting,done:false,Icon:Heart}].map(({label,note,done,Icon})=><li key={label} data-complete={done}><span className="invite-step-icon">{done?<Check size={17}/>:<Icon size={17}/>}</span><div><strong>{label}</strong><small>{note}</small></div></li>)}</ol>
     {emailStatus&&<p className="invite-mail-note" role="status">{mail[emailStatus as 'submitted'|'account_exists'|'rate_limited'|'failed'|'unknown']}</p>}
     {!emailEnabled&&!progress?.activated&&<p className="invite-mail-note">{v.noMail}</p>}

@@ -1,3 +1,4 @@
+import {GlassButton} from '../../components/GlassButton';
 import {recoveryUrl} from '../auth/session-navigation';
 import {useEffect,useRef,useState,type FormEvent,type KeyboardEvent} from 'react';
 import {ArrowRight,LockKeyhole,UserRound,ArrowLeft} from 'lucide-react';
@@ -62,7 +63,7 @@ export function ProfileOnboarding({initial,editing,onSaved,onFinish,onSignOut,si
  return <div className="chapter-page" lang={locale}>
    <Header locale={locale} pageTitle={locale==='ms'?'Persediaan profil':'Profile setup'}/>
    <main className="chapter-main" aria-labelledby="chapter-title">
-     {settingsMode?<button className="chapter-secondary settings-return" type="button" onClick={onFinish} disabled={saving||workspaceSaving||signingOut}><ArrowLeft size={17} aria-hidden="true"/>{locale==='ms'?'Kembali ke tetapan':'Back to settings'}</button>:<div className="chapter-progress" aria-label={lang.progress+': '+completed+' / 3'}>
+     {settingsMode?<GlassButton className="chapter-secondary settings-return" type="button" onClick={onFinish} disabled={saving||workspaceSaving||signingOut}><ArrowLeft size={17} aria-hidden="true"/>{locale==='ms'?'Kembali ke tetapan':'Back to settings'}</GlassButton>:<div className="chapter-progress" aria-label={lang.progress+': '+completed+' / 3'}>
        <div className="chapter-counter"><span>{lang.chapter}</span><span>{String(currentChapter).padStart(2,'0')} — 03</span></div>
        <div className="chapter-track" aria-hidden="true">{[1,2,3].map(n=><span key={n} className={n<=completed?'done':n===currentChapter?'current':''}/>)}</div>
      </div>}

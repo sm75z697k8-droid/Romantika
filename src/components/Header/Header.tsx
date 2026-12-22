@@ -1,3 +1,4 @@
+import {GlassButton} from '../../components/GlassButton';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import './header.css';
@@ -22,10 +23,10 @@ export function Header({notificationAction,locale='en',pageTitle}:{notificationA
         <div className="header-actions">
           {notificationAction}
           <div className="theme-wrap" ref={wrap}>
-            <button ref={trigger} className="theme-button" aria-label={c.appearance}
+            <GlassButton ref={trigger} className="theme-button" aria-label={c.appearance}
               aria-expanded={open} aria-controls="appearance-panel" onClick={()=>setOpen(v=>!v)}>
               <span className="theme-button-face"><Active size={19} strokeWidth={1.65} aria-hidden="true"/></span>
-            </button>
+            </GlassButton>
             <div id="appearance-panel" className="theme-panel" hidden={!open} role="group" aria-label={c.appearanceOptions}>
               <div className="theme-heading">{c.appearance}</div>
               <div className="theme-description">{c.appearanceHint}</div>

@@ -1,3 +1,4 @@
+import {GlassButton,GlassGroup} from '../../components/GlassButton';
 import {useRef,useState,type Ref} from 'react';
 import {Plus,ArrowUpRight,CheckCircle2,Eye,EyeOff,Info,LoaderCircle,RefreshCw,Wallet,WifiOff,LockKeyhole} from 'lucide-react';
 import {formatSen,formatProgress,type FinanceSummary} from './finance-state.mjs';
@@ -48,10 +49,10 @@ export function SavingsBalanceCard({view,locale,hidden,onToggle,onRefresh,eyeRef
  if(!s&&view.status==='loading')return <FundSkeleton locale={locale} compact/>;
  if(!s)return <WeddingFundCard view={view} locale={locale} hidden={hidden} onToggle={onToggle} onRefresh={onRefresh} compact/>;
  return <section className="finance-fund savings-balance-card content-reveal" aria-labelledby="savings-balance-title"><div className="finance-fund-body">
-  <div className="savings-balance-top"><h2 id="savings-balance-title">{locale==='ms'?'Simpanan perkahwinan tersedia':'Available wedding savings'}</h2><button type="button" ref={eyeRef} className="finance-icon" aria-label={hidden?c.show:c.hide} aria-pressed={hidden} onClick={onToggle}>{hidden?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</button></div>
+  <div className="savings-balance-top"><h2 id="savings-balance-title">{locale==='ms'?'Simpanan perkahwinan tersedia':'Available wedding savings'}</h2><GlassButton tone="fund" type="button" ref={eyeRef} className="finance-icon" aria-label={hidden?c.show:c.hide} aria-pressed={hidden} onClick={onToggle}>{hidden?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</GlassButton></div>
   <StableFundAmount summary={s} hidden={hidden} locale={locale}/>
   <FundGoal summary={s} hidden={hidden} locale={locale}/>
-  <div className="savings-balance-bottom"><Freshness view={view} locale={locale}/><div className="savings-balance-tools"><button type="button" className="finance-icon" aria-label={c.info} aria-expanded={info} aria-controls="savings-balance-explanation" onClick={()=>setInfo(v=>!v)}><Info size={18} aria-hidden="true"/></button><button type="button" className="finance-icon" aria-label={c.refresh} disabled={view.status==='updating'} onClick={onRefresh}><RefreshCw size={18} aria-hidden="true"/></button></div></div>
+  <div className="savings-balance-bottom"><Freshness view={view} locale={locale}/><GlassGroup tone="fund" className="savings-balance-tools"><button type="button" className="finance-icon" aria-label={c.info} aria-expanded={info} aria-controls="savings-balance-explanation" onClick={()=>setInfo(v=>!v)}><Info size={18} aria-hidden="true"/></button><button type="button" className="finance-icon" aria-label={c.refresh} disabled={view.status==='updating'} onClick={onRefresh}><RefreshCw size={18} aria-hidden="true"/></button></GlassGroup></div>
   {info&&<p id="savings-balance-explanation" className="finance-explanation">{c.explanation}</p>}
  </div></section>;
 }
@@ -83,7 +84,7 @@ export function WeddingFundCard({view,locale,hidden,onToggle,onRefresh,home=fals
    <div className="duet-fund-heading">
     <h2 id="finance-fund-title">{ms?c.available:'Available wedding savings'}</h2>
     <button type="button" className="finance-info" aria-label={c.info} aria-expanded={info} aria-controls="finance-balance-explanation" onClick={()=>setInfo(v=>!v)}><Info size={16} aria-hidden="true"/></button>
-    <button ref={eye} type="button" className="finance-icon" aria-label={hidden?c.show:c.hide} aria-pressed={hidden} onClick={onToggle}>{hidden?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</button>
+    <GlassButton tone="fund" ref={eye} type="button" className="finance-icon" aria-label={hidden?c.show:c.hide} aria-pressed={hidden} onClick={onToggle}>{hidden?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</GlassButton>
    </div>
    {info&&<p id="finance-balance-explanation" className="finance-explanation">{c.explanation}</p>}
    <StableFundAmount summary={s} hidden={hidden} locale={locale}/>

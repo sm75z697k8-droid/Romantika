@@ -31,6 +31,13 @@ test('Mobile dock keeps native links when WebGL is unavailable and respects tran
    await until("document.querySelectorAll('nav canvas').length===2",'mobile glass chunk loaded');
    assert.equal(await read("document.querySelector('nav').hasAttribute('data-glass-ready')"),false);
    assert.equal(await read("getComputedStyle(document.querySelector('nav')).backgroundColor!=='rgba(0, 0, 0, 0)'"),true);
+   await until("document.querySelectorAll('[data-control-glass] canvas').length===2",'utility glass mounted');
+   const back=await read("document.querySelector('button[data-control-glass]').getBoundingClientRect().toJSON()");
+   assert.ok(back.width>=44&&back.height>=44);
+   await tap(back.x+back.width/2,back.y+back.height/2);
+   await until("document.body.dataset.pressed==='yes'",'native button receives taps');
+   assert.equal(await read("document.querySelectorAll('.test-pair button').length"),2);
+   assert.equal(await read("document.querySelector('.test-pair button').disabled"),true);
    for(const id of ['savings','wedding','journey','more','home']){
     const selector="document.querySelector('nav a[href=\"#"+id+"\"]')";
     const r=await read(selector+'.getBoundingClientRect().toJSON()');
@@ -48,6 +55,7 @@ test('Mobile dock keeps native links when WebGL is unavailable and respects tran
    await until("!!document.querySelector('.bottom-nav-track canvas')",'lens returns for a single row');
    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
    await until("!document.querySelector('nav canvas')",'opaque dock');
+   await until("!document.querySelector('[data-control-glass] canvas')",'opaque controls');
    assert.equal(await read("document.querySelectorAll('nav a').length"),5);
   });
  } finally {

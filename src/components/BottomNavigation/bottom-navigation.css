@@ -1,10 +1,10 @@
 /* The original frost remains until the mobile glass surface has drawn. */
 .bottom-nav {
   --dock-surface: #FCF9FB;
-  --dock-glass: rgba(252,249,251,.74);
+  --dock-glass: rgba(252,249,251,.61);
   --dock-border: rgb(52 48 57 / .15);
   --dock-shine: rgb(255 255 255 / .78);
-  --dock-muted: #352530;
+  --dock-muted: #25151F;
   --dock-active: #650000;
   --dock-icon-active: #650000;
   --dock-indicator: #EEE8EE;
@@ -22,10 +22,10 @@
 }
 :root[data-theme='dark'] .bottom-nav {
   --dock-surface: #2B1825;
-  --dock-glass: rgba(43,24,37,.76);
+  --dock-glass: rgba(43,24,37,.67);
   --dock-border: rgb(248 243 247 / .15);
   --dock-shine: rgb(255 255 255 / .13);
-  --dock-muted: #FFF7FC;
+  --dock-muted: #FFFFFF;
   --dock-active: #F8F3F7;
   --dock-icon-active: #D8C7E8;
   --dock-indicator: #482943;
@@ -34,23 +34,23 @@
 @media(prefers-color-scheme:dark) {
   :root:not([data-theme]) .bottom-nav {
     --dock-surface: #2B1825;
-    --dock-glass: rgba(43,24,37,.76);
+    --dock-glass: rgba(43,24,37,.67);
     --dock-border: rgb(248 243 247 / .15);
     --dock-shine: rgb(255 255 255 / .13);
-    --dock-muted: #FFF7FC;
+    --dock-muted: #FFFFFF;
     --dock-active: #F8F3F7;
     --dock-icon-active: #D8C7E8;
     --dock-indicator: #482943;
     --dock-shadow: 0 2px 8px rgba(0,0,0,.13);
   }
 }
-/* Soft frost: the surface remains tinted, while scrolling content is gently diffused.
+/* Keep background lettering visible through the lightly tinted dock.
    Opaque default above is the fallback for browsers without backdrop filtering. */
-@supports (backdrop-filter: blur(7px)) or (-webkit-backdrop-filter: blur(7px)) {
+@supports (backdrop-filter: blur(1.6px)) or (-webkit-backdrop-filter: blur(1.6px)) {
   .bottom-nav {
     background: var(--dock-glass);
-    -webkit-backdrop-filter: blur(7px) saturate(108%);
-    backdrop-filter: blur(7px) saturate(108%);
+    -webkit-backdrop-filter: blur(1.6px) saturate(108%);
+    backdrop-filter: blur(1.6px) saturate(108%);
   }
   @media (prefers-reduced-transparency: reduce) {
     .bottom-nav { background: var(--dock-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }

@@ -17,7 +17,7 @@ test('dock frost preserves geometry, sharp labels and contrast in both themes',{
  const dims=()=>[dock.offsetWidth,dock.offsetHeight,...links.map(x=>x.offsetWidth),...links.map(x=>x.offsetHeight)];
  for(const theme of ['light','dark']){
  document.documentElement.dataset.theme=theme;const s=getComputedStyle(dock),bg=rgb(s.backgroundColor),fg=rgb(getComputedStyle(label).color),size=dims();
- if(!s.backdropFilter.includes('blur(7px)')||bg.length!==4||bg[3] !== (theme==='light' ? .74 : .76))errors.push(theme+' frost');
+ if(!s.backdropFilter.includes('blur(1.6px)')||bg.length!==4||bg[3] !== (theme==='light' ? .61 : .67))errors.push(theme+' frost');
  if(getComputedStyle(label).filter!=='none'||s.filter!=='none')errors.push(theme+' foreground blur');
  for(const base of [0,255]){const mixed=bg.slice(0,3).map(x=>x*bg[3]+base*(1-bg[3]));if(contrast(fg,mixed)<4.5)errors.push(theme+' contrast '+contrast(fg,mixed));}
  dock.style.background='var(--dock-surface)';dock.style.backdropFilter='none';if(JSON.stringify(size)!==JSON.stringify(dims()))errors.push(theme+' geometry');dock.style.removeProperty('background');dock.style.removeProperty('backdrop-filter');

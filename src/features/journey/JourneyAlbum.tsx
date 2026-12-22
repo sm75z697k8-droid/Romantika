@@ -1,3 +1,4 @@
+import {GlassButton,GlassGroup} from '../../components/GlassButton';
 import {useLayoutEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type RefObject} from 'react';
 import {SettingsSheet} from "../../components/SettingsEditor/SettingsEditor";
 import {BookOpen,Maximize2,ChevronLeft,ChevronRight,Ellipsis,Image as ImageIcon,Plus,X,ZoomIn,ZoomOut} from 'lucide-react';
@@ -179,16 +180,18 @@ export function JourneyAlbum({album,locale,dateLabel,heading,onBack,onOptions,on
   }
  }}>
   <header className="journey-album-head" ref={head} inert={quiet}>
-   <button type="button" className="journey-icon journey-return" aria-label={c.back} onClick={onBack}>
+   <GlassButton tone="photo" type="button" className="journey-icon journey-return" aria-label={c.back} onClick={onBack}>
     <ChevronLeft size={20} strokeWidth={1.7} aria-hidden="true"/>
-   </button>
+   </GlassButton>
    <p className="journey-author-line"><span className="journey-sr">{c.by} </span>
     <span className="journey-initial" aria-hidden="true">{Array.from(photo.author.trim())[0]}</span>
     <strong className="journey-author">{photo.author}</strong></p>
+   <GlassGroup tone="photo" className="album-tools">
    <button type="button" className="journey-icon journey-expand" ref={expand} aria-label={c.open} aria-haspopup="dialog"
     onClick={()=>setViewer(true)}><Maximize2 size={18} aria-hidden="true"/></button>
    {onOptions&&<button type="button" className="journey-icon journey-options" aria-label={c.options} aria-haspopup="dialog"
     onClick={e=>onOptions(album,photo,e.currentTarget)}><Ellipsis size={20} strokeWidth={1.7} aria-hidden="true"/></button>}
+   </GlassGroup>
   </header>
   <button type="button" ref={preview} className={'journey-stage'+(stage.zoomed?' zoomed':'')}
    aria-label={(stage.zoomed?c.unzoom:quiet?c.show:c.hide)+', '+position+', '+photo.alt}
@@ -236,15 +239,15 @@ export function JourneyAlbum({album,locale,dateLabel,heading,onBack,onOptions,on
    onCancel={e=>{e.preventDefault();dismiss()}} onKeyDown={e=>{e.stopPropagation();keys(e)}}>
    {viewer&&<>
     <div className="journey-viewer-top"><span aria-live="polite">{index+1} / {total}</span>
-     <button type="button" ref={close} aria-label={c.close} onClick={dismiss}><X aria-hidden="true"/></button>
+     <GlassButton tone="photo" type="button" ref={close} aria-label={c.close} onClick={dismiss}><X aria-hidden="true"/></GlassButton>
     </div>
     <div ref={complete} className={'journey-viewer-image'+(full.zoomed?' zoomed':'')} key={photo.id} {...full.events}>
      <Picture photo={photo} full missing={c.missing}/>
     </div>
     <div className="journey-viewer-controls">
-     <button type="button" aria-label={c.prev} aria-disabled={index===0} onClick={()=>move(-1)}><ChevronLeft aria-hidden="true"/></button>
-     <button type="button" aria-label={full.zoomed?c.unzoom:c.zoom} aria-pressed={full.zoomed} onClick={()=>full.toggle()}>{full.zoomed?<ZoomOut aria-hidden="true"/>:<ZoomIn aria-hidden="true"/>}</button>
-     <button type="button" aria-label={c.next} aria-disabled={index===total-1} onClick={()=>move(1)}><ChevronRight aria-hidden="true"/></button>
+     <GlassButton tone="photo" type="button" aria-label={c.prev} aria-disabled={index===0} onClick={()=>move(-1)}><ChevronLeft aria-hidden="true"/></GlassButton>
+     <GlassButton tone="photo" type="button" aria-label={full.zoomed?c.unzoom:c.zoom} aria-pressed={full.zoomed} onClick={()=>full.toggle()}>{full.zoomed?<ZoomOut aria-hidden="true"/>:<ZoomIn aria-hidden="true"/>}</GlassButton>
+     <GlassButton tone="photo" type="button" aria-label={c.next} aria-disabled={index===total-1} onClick={()=>move(1)}><ChevronRight aria-hidden="true"/></GlassButton>
     </div>
     {byline}
    </>}

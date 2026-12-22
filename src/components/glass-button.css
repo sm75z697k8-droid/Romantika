@@ -1,0 +1,40 @@
+/* Restrict glass to utility controls. Allow the entire 44px button to respond. */
+[data-control-glass][data-glass-host] {
+  --glass-tint:var(--surface);
+  --control-shine:rgb(255 255 255 / .46);
+  --control-fill:var(--surface-soft);
+  position:relative; isolation:isolate;
+  border-radius:999px;
+  background:var(--control-fill);
+  box-shadow:inset 0 1px 1px var(--control-shine),0 1px 5px rgb(31 11 22 / .06);
+}
+[data-control-glass="photo"][data-glass-host] {
+  --glass-tint:#292325; --control-fill:#332E30; --control-shine:rgb(255 255 255 / .18);
+  color:#fff;
+}
+[data-control-glass="fund"][data-glass-host] {
+  --glass-tint:#472039; --control-fill:#512541; --control-shine:rgb(255 255 255 / .2);
+}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+  [data-control-glass][data-glass-host]:not([data-glass-ready]) {
+    background:color-mix(in srgb,var(--control-fill) 80%,transparent);
+    -webkit-backdrop-filter:blur(1.5px); backdrop-filter:blur(1.5px);
+  }
+}
+button[data-control-glass].theme-button .theme-button-face { background:none; border-color:transparent; }
+button[data-control-glass]:is(.milestone-back,.finance-back,.notification-back,.settings-return) {
+  padding-inline:12px; min-height:44px; border-radius:999px;
+}
+.journey-album-head .album-tools {
+  grid-column:3 / -1; display:flex; align-items:center; gap:2px;
+}
+.album-tools .journey-icon, .notification-tools .notification-icon-action { border-radius:999px; }
+.notification-intro .notification-tools { display:flex; align-items:center; }
+.notification-tools .notification-icon-action { min-width:44px; }
+.journey-album button[data-control-glass="photo"] { border-radius:50%; }
+@media (forced-colors:active),(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  [data-control-glass][data-glass-host]:not([data-glass-ready]) {
+    background:var(--control-fill); box-shadow:none;
+    -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+}

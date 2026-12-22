@@ -12,7 +12,7 @@ const dockOptics = {
   bevel: 0.48, rim: 0.22, rimWidth: 0.62, fresnel: 0.24,
   inner: 0.18, reflection: 0.35, caustic: 0.08, mirror: 0.16,
   outlineColor: '#343039', outlineAlpha: 0.19, outlineWidth: 0.7,
-  dark: { outlineColor: '#F8F3F7', outlineAlpha: 0.17 },
+  dark: { tint: 0.67, outlineColor: '#F8F3F7', outlineAlpha: 0.17 },
 };
 
 type Glass = {
@@ -68,7 +68,7 @@ export function BottomNavigation({ active,locale='en' }: Props) {
 
   return (
     <nav data-glass-host="" className="bottom-nav" aria-label={shellCopy[locale].navigation}>
-      {glass && <glass.Layer material="clear" optics={dockOptics} tint={0.68} blur={7} swell={false} pull={false}/>}
+      {glass && <glass.Layer material="clear" optics={dockOptics} tint={0.61} blur={1.6} swell={false} pull={false}/>}
       <div ref={track} data-glass-host="" className="bottom-nav-track">
         {glass && !wrapped && <glass.Lens value={active} orientation="horizontal"/>}
         {sections.map(({ id, Icon }) => {
