@@ -1,12 +1,12 @@
 /* The original frost remains until the mobile glass surface has drawn. */
 .bottom-nav {
   --dock-surface: #FCF9FB;
-  --dock-glass: rgba(252,249,251,.86);
+  --dock-glass: rgba(252,249,251,.74);
   --dock-border: #EAE0E7;
-  --dock-muted: #594653;
+  --dock-muted: #352530;
   --dock-active: #650000;
   --dock-icon-active: #650000;
-  --dock-indicator: #EDE3EB linear-gradient(135deg,#EBDEDF,#EDE5EA,#E6DDEB);
+  --dock-indicator: #EDE3EB linear-gradient(135deg,#E5CDD3,#E9D9E2,#DFD1E9);
   --bubble-highlight: rgba(255,255,255,.34);
   --bubble-glow: #5B2A860D;
   --dock-shadow: 0 5px 24px rgba(31,11,22,.055);
@@ -23,12 +23,12 @@
 }
 :root[data-theme='dark'] .bottom-nav {
   --dock-surface: #2B1825;
-  --dock-glass: rgba(43,24,37,.88);
+  --dock-glass: rgba(43,24,37,.76);
   --dock-border: #3F2938;
-  --dock-muted: #DAC3CF;
+  --dock-muted: #FFF7FC;
   --dock-active: #F8F3F7;
   --dock-icon-active: #D8C7E8;
-  --dock-indicator: #482943 linear-gradient(135deg,#492436,#3D2139,#4C2E59);
+  --dock-indicator: #482943 linear-gradient(135deg,#582A43,#482441,#563765);
   --bubble-highlight: rgba(255,255,255,.055);
   --bubble-glow: #9861D110;
   --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
@@ -36,12 +36,12 @@
 @media(prefers-color-scheme:dark) {
   :root:not([data-theme]) .bottom-nav {
     --dock-surface: #2B1825;
-    --dock-glass: rgba(43,24,37,.88);
+    --dock-glass: rgba(43,24,37,.76);
     --dock-border: #3F2938;
-    --dock-muted: #DAC3CF;
+    --dock-muted: #FFF7FC;
     --dock-active: #F8F3F7;
     --dock-icon-active: #D8C7E8;
-    --dock-indicator: #482943 linear-gradient(135deg,#492436,#3D2139,#4C2E59);
+    --dock-indicator: #482943 linear-gradient(135deg,#582A43,#482441,#563765);
     --bubble-highlight: rgba(255,255,255,.055);
     --bubble-glow: #9861D110;
     --dock-shadow: 0 5px 24px rgba(0,0,0,.10);
@@ -49,11 +49,11 @@
 }
 /* Soft frost: the surface remains tinted, while scrolling content is gently diffused.
    Opaque default above is the fallback for browsers without backdrop filtering. */
-@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
+@supports (backdrop-filter: blur(7px)) or (-webkit-backdrop-filter: blur(7px)) {
   .bottom-nav {
     background: var(--dock-glass);
-    -webkit-backdrop-filter: blur(12px) saturate(108%);
-    backdrop-filter: blur(12px) saturate(108%);
+    -webkit-backdrop-filter: blur(7px) saturate(108%);
+    backdrop-filter: blur(7px) saturate(108%);
   }
   @media (prefers-reduced-transparency: reduce) {
     .bottom-nav { background: var(--dock-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -108,9 +108,9 @@
 }
 .bottom-nav-link:active .bottom-nav-icon { transform: scale(.91); }
 .bottom-nav-label {
-  font-size: min(.75rem,3.9cqi); line-height: 1.35; font-weight: 500; max-width:100%; text-align:center; white-space:normal; overflow-wrap:anywhere;
+  font-size: min(.75rem,3.9cqi); line-height: 1.35; font-weight: 600; max-width:100%; text-align:center; white-space:normal; overflow-wrap:anywhere;
 }
-.bottom-nav-link[aria-current='page'] .bottom-nav-label { font-weight: 600; }
+.bottom-nav-link[aria-current='page'] .bottom-nav-label { font-weight: 700; }
 .bottom-nav-link:focus-visible { outline-offset: -3px; }
 @media (hover:hover) {
   .bottom-nav-link:not([aria-current='page']):hover { color: var(--dock-active); background: var(--surface-soft); }

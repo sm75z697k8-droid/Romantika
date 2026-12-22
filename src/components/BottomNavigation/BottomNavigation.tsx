@@ -58,7 +58,7 @@ export function BottomNavigation({ active,locale='en' }: Props) {
 
   return (
     <nav data-glass-host="" className="bottom-nav" aria-label={shellCopy[locale].navigation}>
-      {glass && <glass.Layer material="clear" tint={0.72} blur={12} swell={false} pull={false}/>}
+      {glass && <glass.Layer material="clear" tint={0.68} blur={7} swell={false} pull={false}/>}
       <div ref={track} data-glass-host="" className="bottom-nav-track">
         {glass && !wrapped && <glass.Lens value={active} orientation="horizontal"/>}
         {sections.map(({ id, Icon }) => {
@@ -70,7 +70,7 @@ export function BottomNavigation({ active,locale='en' }: Props) {
               {/* The lens measures visual tab faces. Assistive technology sees only the native links. */}
               <span className="bottom-nav-face" role="tab" aria-hidden="true">
                 {selected && <span data-glass-highlight="" className="bottom-nav-indicator"/>}
-                <span className="bottom-nav-icon"><Icon size={21} strokeWidth={selected ? 1.9 : 1.55} aria-hidden="true"/></span>
+                <span className="bottom-nav-icon"><Icon size={21} strokeWidth={selected ? 2.15 : 1.8} aria-hidden="true"/></span>
                 <span className="bottom-nav-label">{label}</span>
               </span>
             </a>

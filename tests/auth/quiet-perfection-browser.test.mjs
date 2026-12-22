@@ -54,7 +54,7 @@ test('R1 integrated Home: dock export-safe contrast, edge clearance and native t
     check(color.export>=4.5&&color.exportIcon>=3,theme+' export-alpha-loss contrast '+JSON.stringify(color));
     check(color.edgeHueSafe&&color.maskHueSafe,theme+' edge/mask gradient contains incorrect hue when alpha removed '+JSON.stringify([color.edge,color.mask]));
     check(color.moving>=4.5,theme+' moving bubble contrast '+color.moving);
-    check(color.glass.includes('blur(12px)'),theme+' frosted container changed');
+    check(color.glass.includes('blur(7px)'),theme+' frosted container changed');
     for(const [width,height] of [[320,568],[390,844],[844,390]]){
      await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
      const edge=await evaluate('r1.edge()');

@@ -1,5 +1,8 @@
 # Changelog
 
+## Mobile dock · Clarity (unreleased)
+- Reduce the glass blur from 12px to 7px and lighten the tint coverage from 72% to 68%. Strengthen icon strokes, label weight, contrast and the selected gradient in both themes. Keep the existing GlassLens and opaque accessibility modes.
+
 ## Mobile dock · GlassLens (unreleased)
 - Replace the previous selection animation with the unmodified GlassLens from the same upstream revision as GlassLayer. Tap, hold or drag to select a destination. Keep named navigation links and a static highlight for large two-row layouts, reduced motion and unsupported devices.
 
