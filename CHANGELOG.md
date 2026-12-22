@@ -1,5 +1,8 @@
 # Changelog
 
+## Mobile dock · Lighter rim
+- Fix the reflection at the upper left, soften the inner shading and use one short contact shadow. Preserve the lens, selection pill, blur and navigation geometry.
+
 ## Mobile dock · Soft pill and bounce
 - Restore the full GlassLens spring. Match the resting pill to the lens width and use one soft fill without a gradient or extra shadow.
 
