@@ -43,6 +43,24 @@ export function BottomNavigation({ active,locale='en' }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const [wrapped, setWrapped] = useState(false);
 
+  // The spring can cross the arrival threshold several times. Only reveal
+  // the traveling lens again for a new gesture or a new destination.
+  useLayoutEffect(() => {
+    const row = track.current!;
+    if (!glass || wrapped) return;
+    const reset = () => { delete row.dataset.arrived; };
+    const changes = new MutationObserver(() => {
+      if (!row.hasAttribute('data-glass-traveling')) row.dataset.arrived = '';
+    });
+    changes.observe(row, { attributes: true, attributeFilter: ['data-glass-traveling'] });
+    row.addEventListener('pointerdown', reset, true);
+    return () => {
+      changes.disconnect();
+      row.removeEventListener('pointerdown', reset, true);
+      reset();
+    };
+  }, [active, glass, wrapped]);
+
   // The horizontal lens cannot resolve two rows at enlarged text sizes.
   useLayoutEffect(() => {
     const row = track.current!;

@@ -97,6 +97,26 @@ async function run(){
   check(track.querySelectorAll('canvas').length<=1,'duplicate lenses');
   await wait(()=>!track.hasAttribute('data-glass-moving'),'lens did not settle');
   check(bubble.getAnimations().length<=1,'animation retained across transitions');
+  // Reproduce the gap between arriving and the renderer stopping, even without WebGL.
+  const lens=track.querySelector('canvas');
+  if(lens){
+   const resting=()=>[getComputedStyle(bubble).opacity,getComputedStyle(bubble).background,bubble.getBoundingClientRect().width,bubble.getBoundingClientRect().height].join('|');
+   const final=resting();
+   try{
+    delete track.dataset.arrived;
+    track.dataset.glassMoving='';
+    track.dataset.glassTraveling='';
+    check(getComputedStyle(lens).opacity==='1' && getComputedStyle(bubble).opacity==='0','lens visible during travel');
+    delete track.dataset.glassTraveling;
+    check(getComputedStyle(lens).opacity==='0' && getComputedStyle(bubble).opacity==='1' && resting()===final,'static pill at arrival');
+    await Promise.resolve();
+    track.dataset.glassTraveling='';
+    check(getComputedStyle(lens).opacity==='0' && resting()===final,'no second lens when the spring overshoots');
+   }finally{
+    delete track.dataset.glassTraveling;
+    delete track.dataset.glassMoving;
+   }
+  }
  });
  // Actual Savings page, no backend writes. Simulate keyboard viewport events,
  // not a real OS keyboard; document focus is provided by real DOM elements.

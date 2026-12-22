@@ -1,5 +1,8 @@
 # Changelog
 
+## Mobile dock · Static selection on arrival (unreleased)
+- Show the final selection pill as soon as the glass lens reaches its destination. Keep the lens visible during movement, press and drag.
+
 ## Mobile dock · Clarity (unreleased)
 - Reduce the glass blur from 12px to 7px and lighten the tint coverage from 72% to 68%. Strengthen icon strokes, label weight, contrast and the selected gradient in both themes. Keep the existing GlassLens and opaque accessibility modes.
 
