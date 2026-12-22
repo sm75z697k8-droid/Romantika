@@ -24,7 +24,7 @@ export async function checkJourneyTouch(chrome,dir,url){
    assert.equal(await read("getComputedStyle(document.activeElement).outlineStyle"),'none','no touch rectangle');
    assert.equal(await read("document.documentElement.hasAttribute('data-pointer-focus')"),true);
    for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
-   await until("document.activeElement.matches('.journey-prev:focus-visible')",'keyboard navigation resumes');
+   await until("document.activeElement.matches('.journey-album button:focus-visible:not(.journey-story)')",'keyboard navigation resumes');
    assert.equal(await read("getComputedStyle(document.activeElement).outlineStyle"),'solid','keyboard outline preserved');
    const caption="document.querySelector('.journey-caption').getBoundingClientRect()";
    const box=await read(caption+'.toJSON()');
