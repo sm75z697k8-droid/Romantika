@@ -1,3 +1,4 @@
+import {slideBack} from '../../app/slide-back';
 import {GlassButton} from '../../components/GlassButton';
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode,type Ref,type MouseEvent} from 'react';
 import {ArrowLeft,Archive,ArrowDownLeft,ChevronRight,CheckCircle2,History,Pencil,RotateCcw,Wallet,Landmark,LockKeyhole,Eye,ChevronDown,FileClock,Banknote,ChartNoAxesCombined,SlidersHorizontal,ArchiveRestore} from 'lucide-react';
@@ -42,7 +43,14 @@ export function AccountManager({locale,summary,ready,refresh,onDetailChange,onHi
  const allowed=ready&&!loading&&!!a&&a.revision===revision&&(!(!keep&&goalRevision!==summary.revision))&&!busy&&!notice&&valid&&!!action&&!!eligibility?.[action];
  function begin(x:Action){if(!a||!ready||loading||!eligibility?.[x])return;setAction(x);setDraft(x==='rename'?a.label:input(a.balanceSen));setKeep(true);setRevision(a.revision);setGoalRevision(summary.revision);setNotice(false);setReceipt(null);}
  function close(){if(busy)return;if(dirty){trigger.current=document.activeElement as HTMLElement;setDiscard(true);}else setAction(null);}
- function back(){restoreAccountFocus.current=true;setSelected(null);setHistoryOpen(false);onDetailChange(false);}
+ function back(){
+  slideBack(()=>{
+   restoreAccountFocus.current=true;
+   setSelected(null);
+   setHistoryOpen(false);
+   onDetailChange(false);
+  });
+ }
  // Restore after React commits the newly mounted overview and nested panels,
  // rather than racing concurrent rendering in a single animation frame.
  useLayoutEffect(()=>{if(selected||!restoreAccountFocus.current||!accountsRoot.current)return;restoreAccountFocus.current=false;const root=accountsRoot.current;const row=Array.from(root.querySelectorAll<HTMLButtonElement>('[data-account-focus]')).find(el=>el.dataset.accountFocus===returnButton.current&&!el.closest('[inert]'));window.scrollTo(0,returnY.current);(row??root.querySelector<HTMLButtonElement>('[aria-controls="finance-manage-panel"]'))?.focus({preventScroll:true});},[selected,data]);

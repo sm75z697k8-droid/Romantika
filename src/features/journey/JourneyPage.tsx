@@ -1,3 +1,4 @@
+import {slideBack} from '../../app/slide-back';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ArrowDown,Camera,Images,LockKeyhole,Plus} from 'lucide-react';
 import {JourneyAlbum,Picture} from './JourneyAlbum';
@@ -62,7 +63,7 @@ export function JourneyPage({locale,photos,days=[],loading=false,onAdd,onOptions
  useEffect(()=>{if(date&&!album)setDate(null)},[date,album]);
  return <section className="journey-page" lang={locale}>
   {album?<JourneyAlbum key={album.date} album={album} locale={locale} dateLabel={formatDate(album.date,locale)}
-    heading={heading} onBack={()=>setDate(null)} onOptions={onOptions} onAdd={onAdd}/>
+    heading={heading} onBack={()=>slideBack(()=>setDate(null))} onOptions={onOptions} onAdd={onAdd}/>
    :<>
     <header className="journey-intro">
      <h1 id="section-title" ref={heading} tabIndex={-1}>{c.title}</h1>

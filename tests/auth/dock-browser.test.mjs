@@ -34,8 +34,14 @@ test('Mobile dock keeps native links when WebGL is unavailable and respects tran
    await until("document.querySelectorAll('[data-control-glass] canvas').length===2",'utility glass mounted');
    const back=await read("document.querySelector('button[data-control-glass]').getBoundingClientRect().toJSON()");
    assert.ok(back.width>=44&&back.height>=44);
+   await read("window.exits=[];document.addEventListener('animationstart',e=>{if(e.animationName==='back-exit')window.exits.push(e.pseudoElement)})");
    await tap(back.x+back.width/2,back.y+back.height/2);
    await until("document.body.dataset.pressed==='yes'",'native button receives taps');
+   await until("!document.documentElement.hasAttribute('data-slide-back')",'back completed');
+   assert.equal(await read("window.exits.length"),1,'one slide on mobile back');
+   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+   assert.equal(await read("delete document.body.dataset.pressed;document.querySelector('button[data-control-glass]').click();document.body.dataset.pressed"),'yes','reduced motion commits immediately');
+   await send('Emulation.setEmulatedMedia',{features:[]});
    assert.equal(await read("document.querySelectorAll('.test-pair button').length"),2);
    assert.equal(await read("document.querySelector('.test-pair button').disabled"),true);
    for(const id of ['savings','wedding','journey','more','home']){
@@ -48,6 +54,7 @@ test('Mobile dock keeps native links when WebGL is unavailable and respects tran
     assert.ok(await read(selector+".querySelector('[data-glass-highlight]') !== null"));
     assert.equal(await read(selector+".getAttribute('aria-label') === "+selector+".textContent"),true);
    }
+   assert.equal(await read("window.exits.length"),1,'tab changes never start back transitions');
    await read("document.documentElement.style.fontSize='32px'");
    await until("!document.querySelector('.bottom-nav-track canvas')",'two rows disable horizontal dragging');
    assert.equal(await read("document.querySelectorAll('nav a').length"),5);

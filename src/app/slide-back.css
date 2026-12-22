@@ -1,0 +1,30 @@
+/* Reveal the restored screen below the outgoing one, without a crossfade. */
+:root[data-slide-back]::view-transition-group(root) {
+  animation: none;
+}
+:root[data-slide-back]::view-transition-image-pair(root) {
+  isolation: isolate;
+}
+:root[data-slide-back]::view-transition-old(root) {
+  z-index: 2;
+  mix-blend-mode: normal;
+  box-shadow: -6px 0 22px rgb(31 11 22 / .12);
+  animation: back-exit 260ms cubic-bezier(.22,.72,.22,1) both;
+}
+:root[data-slide-back]::view-transition-new(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: back-reveal 260ms cubic-bezier(.22,.72,.22,1) both;
+}
+@keyframes back-exit {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+@keyframes back-reveal {
+  from { transform: translateX(-12%); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-slide-back]::view-transition-old(root),
+  :root[data-slide-back]::view-transition-new(root) { animation: none; }
+}

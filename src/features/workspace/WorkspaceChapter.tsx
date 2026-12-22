@@ -1,3 +1,4 @@
+import {slideBack} from '../../app/slide-back';
 import {recoveryUrl} from '../auth/session-navigation';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ArrowRight,CalendarDays,Heart,Check,ArrowLeft,X,Gem,UserRound,Info,LoaderCircle} from 'lucide-react';
@@ -84,6 +85,6 @@ export function WorkspaceChapter({displayName,partnerName,draft,onDraftChange,lo
    <p className="workspace-date-hint"><Info size={15} aria-hidden="true"/><span>{lang.hint}</span></p>
   </div>
   {error&&<p role="alert" className="chapter-error">{error}</p>}
-  <div className="chapter-actions"><button className="chapter-primary" type="submit" disabled={saving||signingOut}>{saving?lang.saving:editing?lang.save:lang.create}<span>{saving?<LoaderCircle size={19} className="workspace-saving-icon" aria-hidden="true"/>:<ArrowRight size={19}/>}</span></button><button className="chapter-secondary" type="button" onClick={onBack} disabled={saving||signingOut}><ArrowLeft size={16}/>{editing?lang.back:lang.previous}</button></div>
+  <div className="chapter-actions"><button className="chapter-primary" type="submit" disabled={saving||signingOut}>{saving?lang.saving:editing?lang.save:lang.create}<span>{saving?<LoaderCircle size={19} className="workspace-saving-icon" aria-hidden="true"/>:<ArrowRight size={19}/>}</span></button><button className="chapter-secondary" type="button" onClick={()=>slideBack(onBack)} disabled={saving||signingOut}><ArrowLeft size={16}/>{editing?lang.back:lang.previous}</button></div>
  </form>;
 }

@@ -1,5 +1,8 @@
 # Changelog
 
+## Mobile Back navigation (unreleased)
+- Slide the outgoing page right when returning from Journey albums, account details and settings. Preserve native history, modal confirmation, focus and scroll restoration. Use instant navigation with reduced motion or without View Transitions.
+
 ## Glass controls and a clearer dock
 - Share the existing Liquid Glass button renderer across utility buttons and grouped tools. Preserve native controls, names, disabled states and the solid accessibility appearance.
 - Reduce dock blur to 1.6px and move the 1px edge treatment below the labels. Preserve the moving lens and high-contrast navigation.
