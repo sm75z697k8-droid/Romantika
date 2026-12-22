@@ -79,12 +79,31 @@ async function run(){
  const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24;const ctx=canvas.getContext('2d');ctx.fillStyle='#9a6981';ctx.fillRect(0,0,32,24);
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));const dt=new DataTransfer();dt.items.add(new File([blob],'one.png',{type:'image/png'}));dt.items.add(new File([blob],'two.png',{type:'image/png'}));
  const picker=q('input[type=file]');picker.files=dt.files;picker.dispatchEvent(new Event('change',{bubbles:true}));
- await wait(()=>all('.journey-upload-list li').length===2,'queue');
+ await wait(()=>all('.journey-upload-list canvas').length===2,'thumbnail queue');
+ const chooseFiles=files=>{const batch=new DataTransfer();files.forEach(f=>batch.items.add(f));picker.files=batch.files;picker.dispatchEvent(new Event('change',{bubbles:true}))};
+ const extra=i=>new File([blob],'extra'+i+'.png',{type:'image/png'});
+ chooseFiles(Array.from({length:11},(_,i)=>extra(i)));
+ await wait(()=>q('.upload-panel [role=alert]'),'reject over 12');
+ check(all('.upload-remove').length===2,'invalid batch preserves existing selection');
+ chooseFiles([extra(0)]);
+ await wait(()=>all('.upload-remove').length===3,'append to selection');
+ check(attempts.length===0&&all('.upload-remove').every(b=>b.clientWidth>=44&&b.clientHeight>=44),'local only before save');
+ for(const width of [320,390,430]){
+  frameElement.style.width=width+'px';await pause();
+  const panel=q('.journey-editor[open]');
+  check(panel.scrollWidth<=panel.clientWidth+1,'uploader reflow '+width);
+ }
+ frameElement.style.width='390px';
+ all('.upload-remove')[2].click();
+ await wait(()=>all('.journey-upload-list li').length===2,'remove selection');
+ check(!q('.upload-panel [role=alert]')&&attempts.length===0,'selection is local');
  q('.journey-editor button[type=submit]').click();
  await wait(()=>q('.journey-editor [role=alert]')&&!q('.journey-editor button[type=submit]').disabled,'partial failure');
  check(attempts.length===2,'sequential attempts');check(q('.journey-editor [role=status]').textContent.includes('1 / 2'),'confirmed count only');
- q('.journey-editor button[type=submit]').click();
+ check(!q('.upload-remove,.upload-picker')&&all('.upload-check').length===1&&all('.upload-retry').length===1,'retry only unconfirmed');
+ q('.upload-retry').click();
  await wait(()=>q('.journey-editor [role=status]')?.textContent.includes('2 / 2'),'retry success');
+ check(all('.upload-check').length===2&&q('.upload-success')&&!q('.upload-retry'),'completion');
  check(attempts.length===3&&attempts[2]===attempts[1],'retry key retained');
  q('.journey-editor .journey-add').click();await wait(()=>!q('.journey-editor[open]')&&position()==='1/3','refresh confirmed album');
  check(!(await menu()).querySelector('.journey-edit-caption,.journey-manage-photo'),'new uploads never grant edits on partner photos');

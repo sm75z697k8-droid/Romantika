@@ -76,10 +76,67 @@
 .journey-form [role=alert]{color:var(--danger)}
 .journey-form .journey-add,.journey-form .journey-back{width:100%;margin:0}
 .journey-form button:disabled,.journey-sync button:disabled{opacity:.55;cursor:default}
-.journey-upload-list{display:grid;gap:6px;list-style:none;margin:0;padding:0}
-.journey-upload-list li{display:grid;gap:2px;padding:8px;border-radius:8px;background:var(--surface-soft);font-size:.75rem;overflow-wrap:anywhere}
-.journey-upload-list li span:last-child{color:var(--text-muted)}
-
+/* J6.3 — keep the action reachable while a long selection scrolls. */
+.journey-editor:has(.upload-panel){
+ margin:auto auto 0;width:min(100%,500px);max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 12px);
+ padding:0;border:0;border-radius:28px 28px 0 0;background:var(--bg);overscroll-behavior:contain
+}
+.journey-editor[open]:has(.upload-panel){animation:upload-arrive 240ms var(--ease-standard)}
+@keyframes upload-arrive{from{transform:translateY(18px);opacity:0}}
+@media(min-width:768px){.journey-editor:has(.upload-panel){margin:auto;border-radius:24px}}
+.upload-panel{
+ --pad:max(18px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+ gap:0;grid-template-columns:minmax(0,1fr)
+}
+.upload-body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:22px var(--pad) 28px}
+.upload-body header,.upload-summary,.upload-body .upload-date,.upload-date span,.upload-success,#journey-sharing{
+ display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:0
+}
+.upload-body h2{margin:0;color:var(--text)}
+.upload-body svg{flex:none}
+.upload-close,.upload-remove,.upload-check{
+ display:grid;place-items:center;width:44px;height:44px;flex:none;border:0;padding:0;border-radius:50%;cursor:pointer
+}
+.upload-close{background:radial-gradient(circle,var(--surface-soft) 54%,transparent 56%)}
+.upload-body .upload-date{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:4px 12px;flex-wrap:wrap}
+.upload-date span{padding-block:6px}
+.upload-date svg{color:var(--accent)}
+.upload-body .upload-date input{background:none;border:0;padding:4px;width:auto;max-width:100%;text-align:right;color:var(--accent)}
+.upload-summary{flex-wrap:wrap;margin-top:6px}
+.upload-summary span{font-size:.8125rem;color:var(--text-muted)}
+.upload-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;min-width:0}
+.journey-upload-list{display:contents;list-style:none}
+.upload-grid li,.upload-grid .upload-picker{position:relative;aspect-ratio:1;min-width:0;border-radius:14px;overflow:hidden;background:var(--surface-soft);font-size:.8125rem}
+.upload-grid canvas{position:absolute;inset:0;width:100%;height:100%}
+.upload-grid .upload-picker,.upload-wait,.upload-retry,.upload-fallback{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:5px
+}
+.upload-grid .upload-picker{cursor:pointer;background:transparent;border:1px dashed var(--accent);color:var(--accent)}
+.journey-upload-list:empty + .upload-picker{grid-column:1/-1;aspect-ratio:auto;min-height:136px}
+.upload-picker:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.upload-picker input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+.upload-remove,.upload-check{position:absolute;right:-1px;top:-1px;background:radial-gradient(circle,#21121cd9 46%,transparent 49%);color:white}
+.upload-check{cursor:default;background:radial-gradient(circle,#175339 46%,transparent 49%);animation:upload-arrive 200ms var(--ease-standard)}
+.upload-fallback{padding-top:38px;font-size:.75rem}
+.upload-wait,.upload-retry{position:absolute;inset:0;width:100%;height:100%;color:white;background:#190b17ac;border:0;font-weight:600;overflow:auto}
+.upload-retry{background:#490e21c9;cursor:pointer;border:2px solid #ffbec8;border-radius:inherit}
+.upload-grid button:focus-visible{outline:2px solid white;outline-offset:-5px}
+.upload-wait .lucide-loader-circle{animation:upload-spin 950ms linear infinite}
+@keyframes upload-spin{to{transform:rotate(360deg)}}
+.upload-body progress{accent-color:var(--accent);width:100%;height:8px}
+.upload-panel .upload-success,#journey-sharing{justify-content:flex-start;align-items:flex-start}
+.upload-panel .upload-success{color:var(--success)}
+.upload-panel footer{
+ position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--border);
+ padding:16px var(--pad) max(20px,env(safe-area-inset-bottom,0px));display:grid;gap:8px;grid-template-columns:minmax(0,1fr)
+}
+.upload-panel footer .journey-add{min-height:52px;border:0}
+:root[data-theme=dark] .upload-panel .journey-add{background:var(--accent);color:var(--bg)}
+@media(prefers-color-scheme:dark){:root:not([data-theme]) .upload-panel .journey-add{background:var(--accent);color:var(--bg)}}
+@media(max-height:460px){.upload-panel footer{position:static}}
+@media(prefers-reduced-motion:reduce){
+ .journey-editor[open]:has(.upload-panel),.upload-check,.upload-wait .lucide-loader-circle{animation:none}
+}
 .journey-more-days{margin:16px auto;max-width:100%}
 
 /* The album is an immersive contextual page. Restore the shell when it closes.

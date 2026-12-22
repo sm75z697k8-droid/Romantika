@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {BookOpen,CalendarDays,ImagePlus,Pencil,RefreshCw} from 'lucide-react';
+import {Check,CircleCheck,Clock3,LoaderCircle,LockKeyhole,Plus,RotateCcw,X,BookOpen,CalendarDays,ImagePlus,Pencil,RefreshCw} from 'lucide-react';
 import {SettingsSheet} from '../../components/SettingsEditor/SettingsEditor';
 import {JourneyPage,type Album,type JourneyDay,type JourneyPhoto} from './JourneyPage';
-import {prepareJourneyPhoto,uploadJourneyPhoto,type PreparedPhoto} from './upload';
+import {MAX_SOURCE_BYTES,prepareJourneyPhoto,uploadJourneyPhoto,type PreparedPhoto} from './upload';
 import './journey.css';
 type Locale='en'|'ms';
 const words={
@@ -40,22 +40,47 @@ async function patchJourney(body:object,signal:AbortSignal){
  const data=await responseJson(await fetch('/api/journey',{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal}));
  if(!data?.saved||!int(data.saved.revision))throw Error('unconfirmed');
 }
-type Item={file:File;prepared?:PreparedPhoto;state:'ready'|'working'|'done'|'failed'};
-function UploadEditor({date:initial,c,onFinish,onClose,onDenied}:{date?:string;c:Copy;onFinish:()=>void;onClose:()=>void;onDenied:()=>void}){
+// Decode one original at a time and retain only a small canvas for each selection.
+function Thumbnail({file,queue}:{file:File;queue:{current:Promise<void>}}){
+ const canvas=useRef<HTMLCanvasElement>(null);
+ const [failed,setFailed]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  queue.current=queue.current.then(async()=>{
+   if(!active)return;
+   const url=URL.createObjectURL(file);
+   try{
+    const img=new Image();
+    img.src=url;
+    await img.decode();
+    const ctx=canvas.current?.getContext('2d');
+    if(!active||!ctx)return;
+    const side=Math.min(img.naturalWidth,img.naturalHeight);
+    ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,256,256);
+   }finally{URL.revokeObjectURL(url)}
+  }).catch(()=>{if(active)setFailed(true)});
+  return ()=>{active=false};
+ },[file,queue]);
+ return failed?<span className="upload-fallback">{file.name}</span>:
+  <canvas width="256" height="256" ref={canvas} role="img" aria-label={file.name}/>;
+}
+type Item={id:number;file:File;prepared?:PreparedPhoto;state:'ready'|'working'|'done'|'failed'};
+function UploadEditor({date:initial,c,ms,onFinish,onClose,onDenied}:{date?:string;c:Copy;ms:boolean;onFinish:()=>void;onClose:()=>void;onDenied:()=>void}){
  const [date,setDate]=useState(initial??today()),[items,setItems]=useState<Item[]>([]),[busy,setBusy]=useState(false),[started,setStarted]=useState(false),[error,setError]=useState('');
+ const picker=useRef<HTMLInputElement>(null),nextId=useRef(0),queue=useRef(Promise.resolve());
  const running=useRef(false),abort=useRef<AbortController|null>(null);
  useEffect(()=>()=>{abort.current?.abort()},[]);
  const confirmed=items.filter(x=>x.state==='done').length;
- async function run(){
+ async function run(only?:number){
   if(running.current||!validDate(date)||date>today()||!items.length)return;
   running.current=true;setBusy(true);setStarted(true);setError('');
   const controller=new AbortController();abort.current=controller;
   const update=(i:number,item:Item)=>setItems(list=>list.map((p,j)=>i===j?item:p));
-  let failed=false;
+
   try{
    for(let i=0;i<items.length;i++){
     if(controller.signal.aborted)break;
-    const item=items[i];if(item.state==='done')continue;
+    const item=items[i];if(item.state==='done'||(only!==undefined&&i!==only))continue;
     let prepared=item.prepared;
     update(i,{...item,state:'working'});
     try{
@@ -65,19 +90,85 @@ function UploadEditor({date:initial,c,onFinish,onClose,onDenied}:{date?:string;c
      await uploadJourneyPhoto(prepared,date,controller.signal);
      if(controller.signal.aborted)break;
      update(i,{...item,prepared:undefined,state:'done'});
-    }catch(e){if(controller.signal.aborted)break;failed=true;update(i,{...item,prepared,state:'failed'});if(e instanceof Error&&['unauthorized','not_permitted'].includes(e.message)){onDenied();break}}
+    }catch(e){if(controller.signal.aborted)break;update(i,{...item,prepared,state:'failed'});if(e instanceof Error&&['unauthorized','not_permitted'].includes(e.message)){onDenied();break}}
    }
-   if(!controller.signal.aborted){if(failed)setError(c.uploadError)}
+
   }finally{running.current=false;if(!controller.signal.aborted)setBusy(false)}
  }
- return <form className="journey-form" onSubmit={e=>{e.preventDefault();void run()}}>
-  <label>{c.date}<input type="date" required min="1900-01-01" max={today()} value={date} disabled={!!initial||started||busy} onChange={e=>setDate(e.target.value)}/></label>
-  <p id="journey-sharing">{c.sharing}</p>
-  <label>{c.pick}<input type="file" aria-describedby="journey-sharing" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple disabled={started||busy} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>12||!files.length){setError(c.selectionError);setItems([]);e.target.value='';return}setItems(files.map(file=>({file,state:'ready'})));setError('')}}/></label><p>{c.limit}</p>
-  {items.length>0&&<><p role="status">{confirmed} / {items.length} · {c.done}</p><ul className="journey-upload-list">{items.map((item,i)=><li key={i}><span>{item.file.name}</span><span>{item.state==='done'?c.done:item.state==='failed'?c.failed:item.state==='working'?c.working:c.ready}</span></li>)}</ul></>}
-  {error&&<p role="alert">{error}</p>}
-  {confirmed===items.length&&confirmed>0?<button type="button" className="journey-add" onClick={onFinish}>{c.finish}</button>:<button type="submit" className="journey-add" disabled={busy||!items.length||!validDate(date)}><ImagePlus size={18} aria-hidden="true"/>{busy?c.working:started?c.retry:c.upload}</button>}
-  <button type="button" className="journey-back" disabled={busy} onClick={onClose}>{started&&confirmed<items.length?c.discard:c.cancel}</button>
+ const complete=items.length>0&&confirmed===items.length;
+ const left=items.length-confirmed;
+ const working=items.findIndex(item=>item.state==='working');
+ const amount=(n:number)=>ms?n+' gambar':n+(n===1?' photo':' photos');
+ const saving=ms?'Menyimpan gambar':'Saving photos';
+ const title=complete?(ms?'Kenangan disimpan':'Memory saved'):busy?saving:started?
+  (ms?'Baki '+amount(left):amount(left)+' left'):c.add;
+ const submit=busy?saving+'…':started?(ms?'Cuba lagi':'Retry '+amount(left)):
+  items.length?(ms?'Simpan ':'Save ')+amount(items.length):c.pick;
+ function choose(files:File[]){
+  if(!files.length||started||running.current)return;
+  if(items.length+files.length>12){setError(c.selectionError);return}
+  if(files.some(f=>!f.size||f.size>MAX_SOURCE_BYTES||!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.type))){
+   setError(ms?'Pilih gambar JPEG, PNG, WebP atau HEIC sehingga 20 MB setiap satu.':'Choose JPEG, PNG, WebP or HEIC photos up to 20 MB each.');
+   return;
+  }
+  setItems([...items,...files.map(file=>({file,id:nextId.current++,state:'ready' as const}))]);
+  setError('');
+ }
+ function remove(id:number){
+  if(started||running.current)return;
+  setItems(list=>list.filter(item=>item.id!==id));
+  setError('');
+  picker.current?.focus({preventScroll:true});
+ }
+ return <form className="journey-form upload-panel" lang={ms?'ms':'en'}
+  onSubmit={e=>{e.preventDefault();if(!items.length)picker.current?.click();else if(!complete)void run()}}>
+  <div className="upload-body">
+   <header><h2 id="upload-heading">{title}</h2>
+    {!busy&&!started&&<button type="button" className="upload-close" aria-label={c.cancel} onClick={onClose}><X size={18}/></button>}
+   </header>
+   <label className="upload-date"><span><CalendarDays size={18} aria-hidden="true"/>{c.date}</span>
+    <input type="date" min="1900-01-01" max={today()} value={date} required disabled={!!initial||started||busy} onChange={e=>setDate(e.target.value)}/>
+   </label>
+   <div className="upload-summary"><strong>{ms?'Gambar':'Photos'}</strong>
+    <span role="status">{started?confirmed+' / '+items.length+(ms?' disimpan':' saved'):items.length+' / 12'+(ms?' dipilih':' selected')}</span>
+   </div>
+   <div className="upload-grid">
+    <ul className="journey-upload-list">{items.map((item,i)=>{
+     const label=c.selectCover+' '+(i+1);
+     return <li key={item.id} data-state={item.state}>
+      <Thumbnail file={item.file} queue={queue}/>
+      {!started?<button type="button" className="upload-remove" aria-label={(ms?'Keluarkan ':'Remove ')+label} onClick={()=>remove(item.id)}><X size={16}/></button>
+       :item.state==='done'?<span className="upload-check" role="img" aria-label={c.done}><Check size={17}/></span>
+       :item.state==='failed'?<button type="button" className="upload-retry" disabled={busy} aria-label={c.retry+' · '+label} onClick={()=>void run(i)}><RotateCcw size={16}/>{c.retry}</button>
+       :<span className="upload-wait">{item.state==='working'?<LoaderCircle size={22}/>:<Clock3 size={20}/>}
+        {item.state==='working'?(ms?'Menyimpan':'Saving'):(ms?'Menunggu':'Waiting')}</span>}
+     </li>
+    })}</ul>
+    {!started&&items.length<12&&<label className="upload-picker">
+     <Plus size={24} aria-hidden="true"/>{ms?'Tambah gambar':'Add photos'}
+     <input ref={picker} type="file" aria-describedby="journey-sharing" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple
+      onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';choose(files)}}/>
+    </label>}
+   </div>
+   {!started&&<>
+    <p>{c.limit}</p>
+    <p id="journey-sharing"><LockKeyhole size={16} aria-hidden="true"/>{c.sharing}</p>
+   </>}
+   {busy&&<>
+    <p>{ms?'Biarkan skrin ini terbuka semasa menyimpan.':'Keep this screen open while saving.'}</p>
+    <progress aria-label={saving} value={confirmed} max={items.length}/>
+   </>}
+   {!busy&&started&&!complete&&<p role="alert">{c.uploadError}</p>}
+   {complete&&<p className="upload-success"><CircleCheck size={19} aria-hidden="true"/>{ms?'Gambar disimpan dalam jurnal anda.':'Your photos are in the journal.'}</p>}
+   {error&&<p role="alert">{error}</p>}
+  </div>
+  <footer>
+   {complete?<button type="button" className="journey-add" onClick={onFinish}>{c.finish}</button>:
+    <button type="submit" className="journey-add" disabled={busy||!validDate(date)||date>today()}>
+     {busy&&working>=0?(ms?'Menyimpan gambar ':'Saving photo ')+(working+1)+(ms?' daripada ':' of ')+items.length+'…':submit}
+    </button>}
+   {started&&!busy&&!complete&&<button type="button" className="journey-back" onClick={onClose}>{c.discard}</button>}
+  </footer>
  </form>
 }
 function EditEditor({editor,c,onFinish,onClose,onDenied}:{editor:Extract<Editor,{kind:'day'|'caption'}>;c:Copy;onFinish:()=>void;onClose:()=>void;onDenied:()=>void}){
@@ -180,8 +271,8 @@ export function JourneyRoute({locale}:{locale:Locale}){
     </button>
    </div>}
   </SettingsSheet>}
-  <dialog className="journey-editor" ref={dialog} aria-label={editor?.kind==='upload'?c.add:editor?.kind==='day'?c.edit:editor?.kind==='manage'?moveLabel:c.caption} onCancel={e=>e.preventDefault()}>
-   {editor&&editor.kind!=='options'&&<><h2>{editor.kind==='upload'?c.add:editor.kind==='day'?c.edit:editor.kind==='manage'?moveLabel:c.caption}</h2>{editor.kind==='upload'?<UploadEditor c={c} date={editor.date} onFinish={finish} onClose={finish} onDenied={deny}/>:editor.kind==='manage'?<ManageEditor photo={editor.photo} locale={locale} onFinish={finish} onClose={close} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
+  <dialog className="journey-editor" aria-labelledby={editor?.kind==='upload'?'upload-heading':undefined} ref={dialog} aria-label={editor?.kind==='upload'?c.add:editor?.kind==='day'?c.edit:editor?.kind==='manage'?moveLabel:c.caption} onCancel={e=>e.preventDefault()}>
+   {editor&&editor.kind!=='options'&&<>{editor.kind!=='upload'&&<h2>{editor.kind==='day'?c.edit:editor.kind==='manage'?moveLabel:c.caption}</h2>}{editor.kind==='upload'?<UploadEditor ms={ms} c={c} date={editor.date} onFinish={finish} onClose={finish} onDenied={deny}/>:editor.kind==='manage'?<ManageEditor photo={editor.photo} locale={locale} onFinish={finish} onClose={close} onDenied={deny}/>:<EditEditor c={c} editor={editor} onFinish={finish} onClose={close} onDenied={deny}/>}</>}
   </dialog>
  </div>
 }

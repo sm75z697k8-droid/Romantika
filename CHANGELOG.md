@@ -1,5 +1,9 @@
 # Changelog
 
+## J6.3 — Visual photo uploader
+- Review local thumbnails, add more photos or remove unsaved selections before uploading to one shared date.
+- Show confirmed progress, retry one unconfirmed photo or all remaining photos, and reuse prepared request keys. Keep the existing limits of 12 photos and 20 MB per original.
+
 ## J6.2 — Let the Photos Speak · Unreleased
 - Tap the photo to hide or restore controls and use Expand for the complete viewer. Keep swiping in either album mode.
 - Add an uploader initial, adaptive backdrop, expandable captions and a separate Our story sheet in English and Malay.
