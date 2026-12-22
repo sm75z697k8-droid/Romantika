@@ -423,9 +423,10 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
                 engine.wake()
               })
             },
-            refract: lerp(6, dock ? 8 : 37, pc) * OPTICS * lerp(0.06, 1, pc),
+            refract: lerp(6, 37, pc) * OPTICS * lerp(0.06, 1, pc),
+            verticalBend: dock ? 0.11 : 1,
             magnify: (dock ? 0.02 : 0.12) * pc,
-            dispersion: (dock ? 0.07 : 0.12) * pc,
+            dispersion: 0.12 * pc,
             blurCenter: lerp(0.35, 4, frost),
             blurEdge: lerp(2.2, 4, frost),
             frost,

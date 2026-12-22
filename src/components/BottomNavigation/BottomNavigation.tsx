@@ -80,8 +80,8 @@ export function BottomNavigation({ active,locale='en' }: Props) {
               <span className="bottom-nav-face" role="tab" aria-hidden="true">
                 {selected && <span data-glass-highlight="" className="bottom-nav-indicator"/>}
                 <span className="bottom-nav-icon">
-                  <Icon size={21} strokeWidth={1.8} aria-hidden="true"/>
-                  <svg data-lens-fill="" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24">
+                  <Icon size={26} strokeWidth={1.8} aria-hidden="true"/>
+                  <svg data-lens-fill="" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24">
                     <path fill="currentColor" fillRule="evenodd" d={solidIcon[id]}/>
                   </svg>
                 </span>

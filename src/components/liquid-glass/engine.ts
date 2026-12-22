@@ -114,6 +114,8 @@ export type GlassLens = {
      */
     paint: (back: CanvasRenderingContext2D, front: CanvasRenderingContext2D) => void | boolean
     refract: number
+    /** Fraction of the bend retained at horizontal edges. Defaults to uniform refraction. */
+    verticalBend?: number
     magnify: number
     dispersion: number
     blurCenter: number
@@ -984,7 +986,7 @@ uniform float uBorderWidth, uBorderAlpha;
 uniform vec4 uOutline;
 uniform float uOutlineWidth;
 uniform sampler2D uBack, uFront;
-uniform float uTextured, uRefract, uMag, uDisp, uBlurCenter, uBlurEdge, uBlurShift, uFrost, uFrostBlur, uFrostMix;
+uniform float uTextured, uRefract, uVerticalBend, uMag, uDisp, uBlurCenter, uBlurEdge, uBlurShift, uFrost, uFrostBlur, uFrostMix;
 uniform float uFrostEdge, uSaturation, uBendCurve, uEdgeBand;
 uniform vec2 uRadial;
 uniform vec4 uBezel;
@@ -1498,7 +1500,9 @@ void main() {
       bendEdge = 1.0 - smoothstep(0.0, uBand, -fd);
     }
     vec2 magnified = local / (uMag * h + 1.0);
-    vec2 bend = -bendDir * refract * pow(bendEdge, bendCurve);
+    // Follow the local normal so the transition wraps smoothly around the capsule.
+    float rimScale = mix(uVerticalBend, 1.0, smoothstep(0.18, 0.91, abs(bendDir.x)));
+    vec2 bend = -bendDir * (refract * rimScale) * pow(bendEdge, bendCurve);
     float split = uDisp * 0.35 * (1.0 - own);
     float lod = max(mix(uBlurCenter, uBlurEdge, pow(bendEdge, 1.3)) + blurShift, 0.0);
     vec2 at = uCenter + magnified;
@@ -2853,6 +2857,7 @@ function createEngine(): GlassEngine | null {
     }
     set('uTextured', r ? 1 : 0)
     set('uRefract', r?.refract ?? 0)
+    set('uVerticalBend', r?.verticalBend ?? 1)
     set('uMag', r?.magnify ?? 0)
     set('uDisp', r?.dispersion ?? 0)
     set('uBlurCenter', r?.blurCenter ?? 0)

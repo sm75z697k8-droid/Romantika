@@ -59,6 +59,8 @@ test('Mobile dock keeps native links when WebGL is unavailable and respects tran
     assert.equal(await read("document.querySelectorAll('nav [data-glass-highlight]').length"),1);
     const ratio = {home:1,savings:1.15,wedding:1.3,journey:1.15,more:1}[id];
     const width = await read(selector+".querySelector('[data-glass-highlight]').getBoundingClientRect().width");
+    const icon = await read(selector+".querySelector('.bottom-nav-icon svg').getBoundingClientRect().toJSON()");
+    assert.ok(icon.width===26 && icon.height===26, id+' icon size');
     assert.ok(Math.abs(width-r.width*ratio)<0.5,id+' resting width');
     assert.equal(await read("getComputedStyle("+selector+".querySelector('[data-lens-fill]')).opacity"),'1');
     assert.equal(await read("getComputedStyle(document.querySelector('nav a:not([aria-current]) [data-lens-fill]')).opacity"),'0');

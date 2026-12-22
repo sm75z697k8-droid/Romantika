@@ -1,5 +1,8 @@
 # Changelog
 
+## Dock optics and icon size
+- Restore full refraction at the sides of the moving lens and soften the top and bottom. Increase dock icons from 21px to 26px while preserving the link layout.
+
 ## Adaptive mobile dock
 - Widen the lens toward the middle, spring into place after taps and drags, and reveal filled icons only under the lens. Keep the live backdrop and native link targets.
 
