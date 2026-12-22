@@ -1,12 +1,15 @@
 # Changelog
 
-## Mobile dock · Static selection on arrival (unreleased)
+## Mobile dock · Soft pill and bounce
+- Restore the full GlassLens spring. Match the resting pill to the lens width and use one soft fill without a gradient or extra shadow.
+
+## Mobile dock · Static selection on arrival
 - Show the final selection pill as soon as the glass lens reaches its destination. Keep the lens visible during movement, press and drag.
 
-## Mobile dock · Clarity (unreleased)
+## Mobile dock · Clarity
 - Reduce the glass blur from 12px to 7px and lighten the tint coverage from 72% to 68%. Strengthen icon strokes, label weight, contrast and the selected gradient in both themes. Keep the existing GlassLens and opaque accessibility modes.
 
-## Mobile dock · GlassLens (unreleased)
+## Mobile dock · GlassLens
 - Replace the previous selection animation with the unmodified GlassLens from the same upstream revision as GlassLayer. Tap, hold or drag to select a destination. Keep named navigation links and a static highlight for large two-row layouts, reduced motion and unsupported devices.
 
 ## Mobile dock · Liquid Glass preview

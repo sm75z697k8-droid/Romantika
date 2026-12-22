@@ -97,25 +97,22 @@ async function run(){
   check(track.querySelectorAll('canvas').length<=1,'duplicate lenses');
   await wait(()=>!track.hasAttribute('data-glass-moving'),'lens did not settle');
   check(bubble.getAnimations().length<=1,'animation retained across transitions');
-  // Reproduce the gap between arriving and the renderer stopping, even without WebGL.
+  const face=bubble.parentElement;
+  check(bubble.offsetWidth===face.offsetWidth && bubble.offsetHeight===face.offsetHeight,'resting pill matches the full lens bounds');
   const lens=track.querySelector('canvas');
   if(lens){
-   const resting=()=>[getComputedStyle(bubble).opacity,getComputedStyle(bubble).background,bubble.getBoundingClientRect().width,bubble.getBoundingClientRect().height].join('|');
-   const final=resting();
    try{
-    delete track.dataset.arrived;
     track.dataset.glassMoving='';
     track.dataset.glassTraveling='';
     check(getComputedStyle(lens).opacity==='1' && getComputedStyle(bubble).opacity==='0','lens visible during travel');
     delete track.dataset.glassTraveling;
-    check(getComputedStyle(lens).opacity==='0' && getComputedStyle(bubble).opacity==='1' && resting()===final,'static pill at arrival');
     await Promise.resolve();
-    track.dataset.glassTraveling='';
-    check(getComputedStyle(lens).opacity==='0' && resting()===final,'no second lens when the spring overshoots');
+    check(getComputedStyle(lens).opacity==='1' && getComputedStyle(bubble).opacity==='0','lens stays visible through bounce');
    }finally{
     delete track.dataset.glassTraveling;
     delete track.dataset.glassMoving;
    }
+   check(getComputedStyle(bubble).opacity==='1','pill visible when spring finishes');
   }
  });
  // Actual Savings page, no backend writes. Simulate keyboard viewport events,
