@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'vite';
+import react from '@vitejs/plugin-react';
+import {fileURLToPath} from 'node:url';
+import {mkdtempSync,rmSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from 'node:http';
+import {withMobileTouch} from './fixtures/mobile-touch.mjs';
+
+const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
+test('Mobile dock keeps native links when WebGL is unavailable and respects transparency preferences',{skip:!chrome,timeout:60000},async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'romantika-dock-'));
+ let server;
+ try {
+  const bundle=await build({configFile:false,plugins:[react()],define:{'process.env.NODE_ENV':'"production"'},logLevel:'silent',
+   build:{write:false,cssCodeSplit:false,rollupOptions:{input:fileURLToPath(new URL('./fixtures/dock-browser.jsx',import.meta.url))}}});
+  const files=new Map(bundle.output.map(f=>['/'+f.fileName,f.type==='chunk'?f.code:f.source]));
+  const entry=bundle.output.find(f=>f.isEntry).fileName;
+  const css=bundle.output.find(f=>f.fileName.endsWith('.css')).fileName;
+  files.set('/','<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/'+css+'"><div id="root"></div><script>const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==="webgl2"?null:get.call(this,type,...args)}</script><script type="module" src="/'+entry+'"></script>');
+  server=createServer((req,res)=>{
+   const path=new URL(req.url,'http://localhost').pathname;
+   res.writeHead(files.has(path)?200:404,{'content-type':path==='/'?'text/html':path.endsWith('.css')?'text/css':'text/javascript'});
+   res.end(files.get(path));
+  });
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+  const url='http://127.0.0.1:'+server.address().port+'/?ms';
+  await withMobileTouch(chrome,dir,url,async({read,send,tap,until})=>{
+   await until("!!document.querySelector('nav canvas')",'mobile glass chunk loaded');
+   assert.equal(await read("document.querySelector('nav').hasAttribute('data-glass-ready')"),false);
+   assert.equal(await read("getComputedStyle(document.querySelector('nav')).backgroundColor!=='rgba(0, 0, 0, 0)'"),true);
+   for(const id of ['savings','wedding','journey','more','home']){
+    const selector="document.querySelector('nav a[href=\"#"+id+"\"]')";
+    const r=await read(selector+'.getBoundingClientRect().toJSON()');
+    assert.ok(r.width>=44&&r.height>=44);
+    await tap(r.x+r.width/2,r.y+r.height/2);
+    await until(selector+".ariaCurrent==='page'",id);
+   }
+   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
+   await until("!document.querySelector('nav canvas')",'opaque dock');
+   assert.equal(await read("document.querySelectorAll('nav a').length"),5);
+  });
+ } finally {
+  server?.close();
+  rmSync(dir,{recursive:true,force:true});
+ }
+});

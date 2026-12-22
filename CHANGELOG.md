@@ -1,6 +1,10 @@
 # Changelog
 
-## Pointer focus · Unreleased
+## Mobile dock · Liquid Glass preview
+- Load clear glass for the five mobile links. Keep the existing selection bubble, native navigation, opaque accessibility settings and CSS frost without WebGL2.
+- Vendor the unmodified MIT-licensed GlassLayer, engine and DOM snapshot from bilalgursen/liquid-glass at eb79ea775ff7f099145a2731c4468dc756337fbf.
+
+## Pointer focus
 - Keep restored button and link focus after taps without a lingering rectangle. Preserve keyboard outlines, high contrast mode, form fields and selected controls.
 
 ## J6.4 — Memory editing
